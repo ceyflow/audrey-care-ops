@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
-<meta name="app-build" content="20261126130000">
+<meta name="app-build" content="20261201130000">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -10232,6 +10232,40 @@ async function advanceRndProject(id){
   logActivity(`Moved R&D product ${p.name} to ${RND_STAGES[p.stage]}`);
   showToast(p.stage===lastStage ? 'Marked as completed' : 'Moved to '+RND_STAGES[p.stage]);
 }
+// A completed product can be marked Success or Quarantined (Quarantined asks for the reason), or sent BACK to Review
+// (owner, 2026-11-26: "can we transfer from completed to success or quarantined or reset to review again?"). Back to Review
+// clears the outcome and the quarantine reason, adds a history entry, and puts everything back if the save fails.
+async function rndSetSuccess(id){
+  const p = byId(state.rndProjects, id); if(!p || !canEditRndProject() || p.stage!==RND_STAGES.length-1) return;
+  const snap = {outcome:p.outcome, quarantineReason:p.quarantineReason};
+  p.outcome = 'success'; delete p.quarantineReason;
+  render();
+  if(!(await save('rndProjects'))){ p.outcome = snap.outcome; if(snap.quarantineReason!==undefined) p.quarantineReason = snap.quarantineReason; render(); return; }
+  logActivity(`Marked R&D product ${p.name} as Success`);
+  showToast('Marked as Success');
+}
+function rndBackToReview(id){
+  const p = byId(state.rndProjects, id); if(!p || !canMoveRnd() || p.stage!==RND_STAGES.length-1) return;
+  const review = RND_STAGES.length-2;
+  const was = p.outcome==='success' ? 'Success' : p.outcome==='quarantined' ? 'Quarantined' : 'no outcome';
+  openConfirmModal({
+    title: 'Move back to '+RND_STAGES[review],
+    message: `Move "${p.name}" back to ${RND_STAGES[review]}? Its outcome (${was}) will be cleared.`,
+    confirmLabel: 'Move back',
+    onConfirm: ()=>{
+      const snap = {stage:p.stage, outcome:p.outcome, quarantineReason:p.quarantineReason, hlen:(p.history||[]).length};
+      p.stage = review; p.outcome = ''; delete p.quarantineReason;
+      if(!Array.isArray(p.history)) p.history = [];
+      p.history.push({stage:review, at:new Date().toISOString(), by:state.session.name});
+      render();
+      save('rndProjects').then(ok=>{
+        if(ok){ logActivity(`Moved R&D product ${p.name} back to ${RND_STAGES[review]}`); showToast('Moved back to '+RND_STAGES[review]); return; }
+        p.stage = snap.stage; p.outcome = snap.outcome; if(snap.quarantineReason!==undefined) p.quarantineReason = snap.quarantineReason; p.history.length = snap.hlen;
+        render();
+      });
+    },
+  });
+}
 async function submitRndEdit(e){
   e.preventDefault();
   const f = e.target; const id = f.dataset.projectId;
@@ -10243,6 +10277,7 @@ async function submitRndEdit(e){
     sampleDate: f.sampleDate.value || '',
     outcome: f.outcome ? f.outcome.value : (p.outcome||''),
   });
+  if(p.outcome!=='quarantined') delete p.quarantineReason;
   if(!(await save('rndProjects'))) return;
   closeModal();
   logActivity(`Edited R&D product ${p.name}`);
@@ -10273,10 +10308,11 @@ async function moveRndToStage(id, newStage, orderedIds){
 async function quarantineRndProject(id, reason){
   const p = byId(state.rndProjects, id); if(!p) return;
   const lastStage = RND_STAGES.length-1;
+  const wasLast = p.stage===lastStage;   // already Completed (outcome change only): no second "Completed" history line
   p.stage = lastStage;
   p.outcome = 'quarantined';
   p.quarantineReason = reason;
-  p.history.push({stage:lastStage, at:new Date().toISOString(), by:state.session.name});
+  if(!wasLast) p.history.push({stage:lastStage, at:new Date().toISOString(), by:state.session.name});
   if(!(await save('rndProjects'))) return;
   logActivity(`Quarantined R&D product ${p.name}: ${reason}`);
   showToast('Product moved to Quarantined');
@@ -27741,6 +27777,9 @@ function renderRndDrawer(id){
         ${!ro && p.stage===RND_STAGES.length-2 ? `<button type="button" class="btn" id="btn-back-rnd">Transfer to ${esc(RND_STAGES[p.stage-1])}</button>` : ''}
         ${!ro && canAdv && RND_NEXT_ACTION_LABEL[p.stage] ? `<button type="button" class="btn" id="btn-advance-rnd">${RND_NEXT_ACTION_LABEL[p.stage]}</button>` : ''}
         ${!ro && p.stage===RND_STAGES.length-2 ? `<button type="button" class="btn btn-danger" id="btn-quarantine-rnd">Transfer to Quarantined</button>` : ''}
+        ${p.stage===RND_STAGES.length-1 && canMoveRnd() ? `<button type="button" class="btn" id="btn-rnd-to-review">Back to ${esc(RND_STAGES[RND_STAGES.length-2])}</button>` : ''}
+        ${!ro && p.stage===RND_STAGES.length-1 && p.outcome!=='success' ? `<button type="button" class="btn" id="btn-rnd-success">Mark as Success</button>` : ''}
+        ${!ro && p.stage===RND_STAGES.length-1 && p.outcome!=='quarantined' ? `<button type="button" class="btn btn-danger" id="btn-quarantine-rnd">Mark as Quarantined</button>` : ''}
         ${!ro ? `<button type="submit" form="form-rnd-edit" class="btn btn-primary">Save</button>` : `<button type="button" class="btn" id="btn-cancel-modal-2">Close</button>`}
       </div>
     </div>
@@ -29453,6 +29492,8 @@ function attachShellHandlers(){
     });
   }
   if(byIdEl('btn-advance-rnd')) byIdEl('btn-advance-rnd').onclick = ()=>{ const id=state.modal.split(':')[1]; advanceRndProject(id); };
+  if(byIdEl('btn-rnd-success')) byIdEl('btn-rnd-success').onclick = ()=>{ rndSetSuccess(state.modal.split(':')[1]); };
+  if(byIdEl('btn-rnd-to-review')) byIdEl('btn-rnd-to-review').onclick = ()=>{ rndBackToReview(state.modal.split(':')[1]); };
   if(byIdEl('btn-back-rnd')) byIdEl('btn-back-rnd').onclick = ()=>{
     const id = state.modal.split(':')[1];
     const p = byId(state.rndProjects, id); if(!p) return;

@@ -3128,7 +3128,23 @@ html{ visibility:hidden; }
   .bc-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;}
   .bc-pill{display:inline-flex;gap:4px;align-items:baseline;font-size:11.5px;background:#fff;border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--ink);white-space:nowrap;}
   .bc-pill b{font-weight:800;}
-  .bc-card-meta{color:var(--muted);font-size:11px;margin-top:6px;}
+  .bc-card-meta{color:var(--muted);font-size:12px;margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .bc-kg-chip{background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;}
+  .bc-card-acts{display:flex;gap:6px;flex:none;align-items:center;}
+  .bc-ib{width:32px;height:32px;padding:0 !important;border-radius:9px;background:#E6ECFA;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;border:none;}
+  .bc-ib-del{background:#FCEEEB;color:#C15B4E;}
+  .bc-pill.bc-t0{background:#E3EDFF;border-color:transparent;color:#2B5BEB;}
+  .bc-pill.bc-t1{background:#FCEFD9;border-color:transparent;color:#9A6208;}
+  .bc-pill.bc-t2{background:#DDF5EC;border-color:transparent;color:#087A5B;}
+  .bc-pill.bc-t3{background:#EEE7FB;border-color:transparent;color:#6A3FC4;}
+  .bc-pill.bc-t4{background:#FCEEEB;border-color:transparent;color:#A33F32;}
+  .bc-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(135deg,var(--accent-dark),var(--accent));color:#fff;border-radius:16px;padding:14px 16px;margin:0 0 12px;}
+  .bc-hero-n b{display:block;font-size:34px;font-weight:800;line-height:1;}
+  .bc-hero-n span{font-size:12px;opacity:.88;}
+  .bc-hero-types{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+  .bc-hero-t{background:rgba(255,255,255,.2);border-radius:12px;padding:6px 10px;text-align:center;min-width:58px;}
+  .bc-hero-t b{display:block;font-size:17px;font-weight:800;}
+  .bc-hero-t span{font-size:11px;opacity:.92;}
   .bc-edit{display:block;}
   .bc-edit-in{display:flex;flex-direction:column;gap:2px;}
   .bc-edit-btns{display:flex;gap:6px;}
@@ -18180,7 +18196,8 @@ function boxCountFields(items, totalKg){
   const boxes = items.filter(x=>x.qty>0).map(x=>({type:x.type, qty:x.qty})).sort((x,y)=>order(x.type)-order(y.type));
   return {boxes, boxCount: boxes.reduce((n,x)=>n+x.qty, 0), boxType: boxes.length===1 ? boxes[0].type : boxes.map(x=>x.type+' '+x.qty).join(', '), totalKg};
 }
-function boxCountPillsHtml(b){ return boxCountItems(b).map(x=>`<span class="bc-pill"><b>${x.qty}</b> ${esc(x.type)}</span>`).join(''); }
+function boxCountTypeCls(t){ const i = BOX_COUNT_TYPES.indexOf(t); return i<0 ? '' : ' bc-t'+i; }   // one colour per box type (Large blue, Medium amber, Small green, Soap purple, Sample red)
+function boxCountPillsHtml(b){ return boxCountItems(b).map(x=>`<span class="bc-pill${boxCountTypeCls(x.type)}"><b>${x.qty}</b> ${esc(x.type)}</span>`).join(''); }
 function boxCountBoxesWord(n){ return n+' box'+(n===1?'':'es'); }
 // One typing tile per box type: a label, the quantity (blank = none), and on a phone a - / + stepper around it.
 function boxCountTypeTilesHtml(idPrefix, qtyOf){
@@ -18261,13 +18278,10 @@ function boxCountGoToDate(key){
   const dp = document.getElementById('bc-date-pick'); if(dp) dp.value = key || today;
 }
 function boxCountSavedRowHtml(b, readOnly){
-  const total = boxCountTotal(b);
-  const meta = `${b.totalKg!=null ? b.totalKg+' kg — ' : ''}${esc(b.enteredBy)}, ${fmtTimeOnly(b.at)}`;
   const body = `
       <div class="bc-card-main-in">
-        <div class="bc-card-name"><span class="bc-card-cust">${esc(b.customerName)}</span><span class="bc-card-total">${boxCountBoxesWord(total)}</span></div>
-        <div class="bc-pills">${boxCountPillsHtml(b)}</div>
-        <div class="bc-card-meta">${meta}</div>
+        <div class="bc-card-name"><span class="bc-card-cust">${esc(b.customerName)}</span>${boxCountItems(b).map(x=>`<span class="bc-pill${boxCountTypeCls(x.type)}"><b>${x.qty}</b> ${esc(x.type)}</span>`).join('')}</div>
+        <div class="bc-card-meta">${b.totalKg!=null ? `<span class="bc-kg-chip">${esc(String(b.totalKg))} kg</span>` : ''}<span>${esc(b.enteredBy)} &middot; ${fmtTimeOnly(b.at)}</span></div>
       </div>`;
   if(readOnly) return `<div class="bc-card"><div class="bc-card-main">${body}</div></div>`;
   if(state._boxCountEditId===b.id){
@@ -18294,9 +18308,9 @@ function boxCountSavedRowHtml(b, readOnly){
     <div class="bc-card-main">
       ${canBulk ? `<input type="checkbox" data-select-box-count="${b.id}" ${checked?'checked':''} aria-label="Select ${escAttr(b.customerName)}" style="flex:none;width:16px;height:16px;margin-top:2px;accent-color:var(--accent);">` : ''}${body}
     </div>
-    <div style="display:flex;gap:2px;flex:none;">
-      ${canEditBoxCount(b) ? `<button type="button" class="btn-text" data-edit-box-count="${b.id}" style="flex:none;color:var(--muted);padding:5px;" aria-label="Edit">${BOX_COUNT_ICON_EDIT}</button>` : ''}
-      ${canDeleteBoxCount() ? `<button type="button" class="btn-text" data-delete-box-count="${b.id}" style="color:#C15B4E;flex:none;padding:5px;" aria-label="Delete">${BOX_COUNT_ICON_DELETE}</button>` : ''}
+    <div class="bc-card-acts">
+      ${canEditBoxCount(b) ? `<button type="button" class="btn-text bc-ib" data-edit-box-count="${b.id}" aria-label="Edit">${BOX_COUNT_ICON_EDIT}</button>` : ''}
+      ${canDeleteBoxCount() ? `<button type="button" class="btn-text bc-ib bc-ib-del" data-delete-box-count="${b.id}" aria-label="Delete">${BOX_COUNT_ICON_DELETE}</button>` : ''}
     </div>
   </div>`;
 }
@@ -18369,7 +18383,7 @@ function boxCountModal(){
   const bcCustomers = new Set(todays.map(b=>String(b.customerName==null ? '' : b.customerName).trim().toLowerCase())).size;
   const bcBoxes = todays.reduce((s,b)=>s+boxCountTotal(b), 0);
   const byType = {}; todays.forEach(b=>boxCountItems(b).forEach(x=>{ byType[x.type] = (byType[x.type]||0) + x.qty; }));
-  const byTypeHtml = Object.keys(byType).sort((x,y)=>{ const i = t=>{ const k = BOX_COUNT_TYPES.indexOf(t); return k<0?99:k; }; return i(x)-i(y); }).map(t=>`<span class="bc-pill"><b>${byType[t]}</b> ${esc(t)}</span>`).join('');
+  const byTypeHtml = Object.keys(byType).sort((x,y)=>{ const i = t=>{ const k = BOX_COUNT_TYPES.indexOf(t); return k<0?99:k; }; return i(x)-i(y); }).map(t=>`<div class="bc-hero-t"><b>${byType[t]}</b><span>${esc(t)}</span></div>`).join('');
   if(!state._bcRows || !state._bcRows.length) state._bcRows = [uid('BCR')];
   const bcKg = Math.round(todays.reduce((s,b)=>s+(Number(b.totalKg)||0), 0)*10)/10;
   return `
@@ -18409,7 +18423,7 @@ function boxCountModal(){
           </div>` : ''}
         </div>
         ${todays.length===0 ? `<div class="hint" style="font-size:12.5px;">${isPast?'No box counts were logged on this day.':'Nothing logged yet today.'}</div>` : `
-        ${byTypeHtml ? `<div class="bc-bytype" aria-label="Boxes by type"><span class="bc-bytype-l">${boxCountBoxesWord(bcBoxes)}</span>${byTypeHtml}</div>` : ''}
+        <div class="bc-hero" aria-label="Boxes by type"><div class="bc-hero-n"><b>${bcBoxes}</b><span>${isPast?'boxes that day':'boxes today'}</span></div><div class="bc-hero-types">${byTypeHtml}</div></div>
         <div class="bc-saved-list" style="max-height:280px;overflow-y:auto;">
           ${todays.map(b=>boxCountSavedRowHtml(b, isPast)).join('')}
         </div>`}

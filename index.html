@@ -19965,7 +19965,7 @@ const CUSTOMER_COLUMN_DEFS = [
   {key:'salesman', label:'Sales person', filter:(f)=>`<select class="col-filter-select" id="customer-filter-salesman"><option value="">All</option>${f.allSalesmen.map(s=>`<option value="${escAttr(s)}" ${s===f.salesmanF?'selected':''}>${esc(s)}</option>`).join('')}</select>`, cell:c=>{ if(!c.salesman) return '<span class="hint">—</span>';
     const spColor = (state.salesPersonColors||{})[c.salesman];
     return `<span class="pill" style="${spColor?`background:${spColor};color:${readableTextOn(spColor)};`:'background:var(--accent-soft);color:var(--accent-dark);'}">${esc(c.salesman)}</span>`; }},
-  {key:'status', label:'Status', filter:(f)=>`<select class="col-filter-select" id="customer-filter-status"><option value="">All</option><option value="Active" ${f.statusF==='Active'?'selected':''}>Active</option><option value="Inactive" ${f.statusF==='Inactive'?'selected':''}>Inactive</option></select>`, cell:c=>`<span class="pill ${c.status==='Active'?'pill-active':'pill-inactive'}">${c.status}</span>`},
+  {key:'status', label:'Status', filter:(f)=>`<select class="col-filter-select" id="customer-filter-status"><option value="">All</option><option value="Active" ${f.statusF==='Active'?'selected':''}>Active</option><option value="Inactive" ${f.statusF==='Inactive'?'selected':''}>Inactive</option></select>`, cell:c=>`<span class="pill ${c.status==='Active'?'pill-active':'pill-inactive'}">${esc(c.status||'Inactive')}</span>`},
   {key:'salesGroup', label:'Sales Group', cell:c=>esc(c.salesGroup)||'<span class="hint">—</span>'},
   {key:'createdAt', label:'Added', cell:c=>fmtDate(c.createdAt)},
 ];
@@ -21068,8 +21068,8 @@ function renderComplaintsTable(rows, opts){
         <tr class="clickable" data-complaint-row="${c.id}">
           ${canSelect?`<td onclick="event.stopPropagation()"><input type="checkbox" class="complaint-select-row" data-complaint-id="${c.id}" ${state.selectedComplaints.has(c.id)?'checked':''}></td>`:''}
           <td>${esc(c.customer)||'—'}</td><td>${esc(c.category)||'—'}</td>
-          <td><span class="pill pill-${c.priority.toLowerCase()}">${c.priority}</span></td>
-          <td><span class="pill pill-${c.status.toLowerCase().replace(' ','-').replace('in-progress','progress')}">${c.status}</span></td>
+          <td><span class="pill pill-${String(c.priority||'medium').toLowerCase()}">${esc(c.priority||'Medium')}</span></td>
+          <td><span class="pill pill-${String(c.status||'open').toLowerCase().replace(' ','-').replace('in-progress','progress')}">${esc(c.status||'Open')}</span></td>
           <td class="row-actions" onclick="event.stopPropagation()">
             <button class="btn btn-sm" data-edit-complaint="${c.id}">${opts && opts.ongoingOnly ? 'View' : 'Open'}</button>
             ${opts && opts.ongoingOnly ? '' : `<button class="btn btn-sm" data-view-as-customer="${c.id}">Customer view</button>`}

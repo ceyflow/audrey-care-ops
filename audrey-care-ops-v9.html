@@ -1223,16 +1223,13 @@ html{ visibility:hidden; }
   /* Staggered-cascade open (picked from 10 opening-animation mockups): the popup itself settles
      in quickly, then its head, next-up card and each row follow in sequence instead of all
      popping in at once. Each piece gets its own animation-delay set inline per render (the row
-     count varies per user) so this stays one declarative animation, not JS-timed. Only plays on
-     open — the popup is removed from the DOM on close, not hidden, so there's nothing to animate
-     out, and a fresh mount re-triggers the entrance every time it reopens. */
-  .notes-fab-popup{animation:notes-panel-in .22s cubic-bezier(.2,.8,.3,1) both;}
+     count varies per user) so this stays one declarative animation, not JS-timed. Plays ONLY on the
+     render that opens the popup (class .nf-anim, set once from state._notesFabFresh): render() rebuilds the whole page, and an
+     entrance that ran on every redraw made the panel pop in twice on open and again after every outside click. */
+  .nf-anim.notes-fab-popup{animation:notes-panel-in .22s cubic-bezier(.2,.8,.3,1) both;}
   @keyframes notes-panel-in{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
-  .notes-fab-popup-head,.notes-next-card,.notes-row,.notes-compose{animation:notes-row-in .32s cubic-bezier(.2,.8,.3,1) both;}
+  .nf-anim .notes-fab-popup-head,.nf-anim .notes-next-card,.nf-anim .notes-row,.nf-anim .notes-compose{animation:notes-row-in .32s cubic-bezier(.2,.8,.3,1) both;}
   @keyframes notes-row-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
-  @media (prefers-reduced-motion:reduce){
-    .notes-fab-popup,.notes-fab-popup-head,.notes-next-card,.notes-row,.notes-compose{animation:none;}
-  }
   .notes-fab-popup-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
   .notes-fab-popup-head h3{margin:0;font-size:14px;font-weight:700;}
   .notes-fab-close{width:36px;height:36px;border-radius:50%;background:var(--bg);border:none;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;flex-shrink:0;}
@@ -15871,13 +15868,15 @@ function renderNotesFab(){
     return ar - br;
   });
   const open = !!state._notesFabOpen;
+  const nfAnim = open && state._notesFabFresh;      // entrance only on the render that opened it, never on a redraw
+  state._notesFabFresh = false;
   const next = notes.find(n=>n.remindAt && !n.fired);
   const draft = state._noteComposeDraft || {text:'', color:NOTE_COLOR_PALETTE[0], date:'', time:'', sharedWith:[]};
   return `
   <div class="notes-fab-wrap">
     ${open ? `<div class="notes-fab-backdrop" id="notes-fab-backdrop"></div>` : ''}
     ${open ? `
-    <div class="notes-fab-popup" id="notes-fab-popup">
+    <div class="notes-fab-popup ${nfAnim?'nf-anim':''}" id="notes-fab-popup">
       <div class="notes-fab-popup-head" style="animation-delay:0ms;">
         <h3>Reminders</h3>
         <button type="button" class="notes-fab-close" id="notes-fab-close" aria-label="Close">${icon('close')}</button>
@@ -28955,6 +28954,7 @@ function attachShellHandlers(){
     // color click, which re-renders) never loses a draft someone was mid-way through typing.
     captureNoteComposeDraft();
     state._notesFabOpen = !state._notesFabOpen;
+    state._notesFabFresh = state._notesFabOpen;
     render();
   };
   // Header bell (mobile): same notes panel, same toggle logic, just triggered from the new
@@ -28962,13 +28962,14 @@ function attachShellHandlers(){
   if(byIdEl('btn-header-notes-toggle')) byIdEl('btn-header-notes-toggle').onclick = ()=>{
     captureNoteComposeDraft();
     state._notesFabOpen = !state._notesFabOpen;
+    state._notesFabFresh = state._notesFabOpen;
     render();
   };
   // Panel closing Rule: this popup holds the note-compose textarea (a form someone may be
   // mid-way through typing), so the dim backdrop must not throw that away on a stray click —
   // only the explicit X (notes-fab-close) or re-toggling the bell closes it. The backdrop still
   // closes the (non-form) share-staff dropdown, same as any other picker.
-  if(byIdEl('notes-fab-backdrop')) byIdEl('notes-fab-backdrop').onclick = ()=>{ captureNoteComposeDraft(); state._noteShareOpen = false; render(); };
+  if(byIdEl('notes-fab-backdrop')) byIdEl('notes-fab-backdrop').onclick = ()=>{ if(!state._noteShareOpen) return; captureNoteComposeDraft(); state._noteShareOpen = false; render(); };   // an outside click redraws ONLY to close the share list; otherwise nothing happens
   if(byIdEl('notes-fab-close')) byIdEl('notes-fab-close').onclick = ()=>{ state._notesFabOpen = false; state._noteShareOpen = false; render(); };
   document.querySelectorAll('[data-note-color]').forEach(b=>b.addEventListener('click', ()=>{
     captureNoteComposeDraft();

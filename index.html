@@ -4053,23 +4053,50 @@ html{ visibility:hidden; }
   /* ---------- Dashboard: date card + week strip ---------- */
   .page-dashboard{--dash-line:rgba(var(--accent-rgb),.13);--dash-card:rgba(255,255,255,.84);--dash-shadow:0 1px 2px rgba(20,30,80,.04),0 16px 36px -14px rgba(var(--accent-rgb),.22);--c-due:var(--clay);--c-recv:var(--accent);--c-done:var(--s-delivered);}
   .dash-top{display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:18px;margin-bottom:18px;align-items:stretch;}
-  .dash-date{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:260px;padding:22px 24px 18px;border-radius:26px;color:#fff;
-    background:radial-gradient(110% 80% at 100% 0%,rgba(255,255,255,.26),transparent 58%),linear-gradient(180deg,rgba(6,14,36,.04),rgba(6,14,36,.26)),linear-gradient(205deg,var(--accent) -20%,var(--ui-deep) 52%,var(--ui-deeper) 100%);
-    box-shadow:0 24px 46px -20px rgba(var(--accent-rgb),.6);}
-  .dd-ring{position:absolute;z-index:-1;right:-80px;bottom:-100px;width:270px;height:270px;border-radius:50%;border:1px solid rgba(255,255,255,.2);pointer-events:none;}
-  .dd-ring.b{right:-36px;bottom:-56px;width:182px;height:182px;border-color:rgba(255,255,255,.15);}
+  /* Date card = "Sunrise Horizon" (owner picked design 2 of 10 animated samples, 2026-12-02). Pure CSS + SVG, no Lottie. The sky follows the time of day
+     (data-tod = sunrise / sun / sunset / night, same hours as dashTodKey): colours, where the sun sits, a moon + stars at night. Ambient motion (turning rays,
+     breathing glow, twinkling stars) starts from the real clock (--ph*) so a redraw never makes it jump; the entrance (.dd-play) only runs on a fresh visit. */
+  .dash-date{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;min-height:288px;padding:22px 24px 16px;border-radius:26px;color:#fff;
+    --sky:linear-gradient(180deg,#1B2A6B 0%,#4B5FBF 38%,#F2A46B 78%,#FBD3A2 100%);--hill1:#4A3A7A;--hill2:#2B2260;--sun-y:84px;
+    background:var(--sky);box-shadow:0 24px 46px -20px rgba(var(--accent-rgb),.55);}
+  .dash-date[data-tod="sun"]{--sky:linear-gradient(180deg,#2A66DB 0%,#5B9CEF 46%,#A9D4F7 82%,#DCEEFB 100%);--hill1:#3C6FB6;--hill2:#244C93;--sun-y:70px;}
+  .dash-date[data-tod="sunset"]{--sky:linear-gradient(180deg,#241A57 0%,#7C3A8C 36%,#EE6F5B 74%,#FFC27A 100%);--hill1:#5A2F6E;--hill2:#2E1B52;--sun-y:92px;}
+  .dash-date[data-tod="night"]{--sky:linear-gradient(180deg,#050A22 0%,#16245E 62%,#2A3C86 100%);--hill1:#1C2A6A;--hill2:#0F1747;--sun-y:80px;}
+  .dd-sunw{position:absolute;z-index:-3;left:62%;top:var(--sun-y);width:124px;height:124px;margin:-62px 0 0 -62px;pointer-events:none;}
+  .dd-halo{position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(circle,rgba(255,226,160,.62),rgba(255,226,160,0) 66%);animation:dd-breathe 6s ease-in-out infinite;animation-delay:var(--ph6,0s);}
+  .dd-sunsvg{position:absolute;inset:0;width:100%;height:100%;}
+  .dd-rays{transform-origin:75px 75px;animation:dd-spin 36s linear infinite;animation-delay:var(--ph36,0s);}
+  .dash-date[data-tod="night"] .dd-halo{background:radial-gradient(circle,rgba(255,244,200,.32),rgba(255,244,200,0) 66%);}
+  .dd-stars{position:absolute;inset:0;z-index:-3;pointer-events:none;display:none;}
+  .dash-date[data-tod="night"] .dd-stars{display:block;}
+  .dd-stars i{position:absolute;border-radius:50%;background:#fff;animation:dd-twinkle 3.4s ease-in-out infinite;}
+  .dd-hills{position:absolute;z-index:-2;left:0;right:0;bottom:0;width:100%;height:118px;pointer-events:none;}
   .dd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
-  .dd-greet{font-size:13px;line-height:1.35;color:rgba(255,255,255,.88);}
-  .dd-greet b{display:block;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#fff;}
-  .dd-tod{flex:none;width:88px;height:88px;margin:-10px -8px 0 0;filter:drop-shadow(0 8px 12px rgba(0,0,0,.2));}
-  .dd-main{display:flex;align-items:flex-end;gap:16px;margin-top:10px;}
-  .dd-num{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:100px;line-height:.8;letter-spacing:-.035em;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 6px 24px rgba(6,14,44,.25);}
-  .dd-meta{display:flex;flex-direction:column;gap:3px;padding-bottom:4px;min-width:0;}
-  .dd-wd{font-size:21px;font-weight:600;line-height:1.1;}
-  .dd-my{font-size:13px;letter-spacing:.03em;color:rgba(255,255,255,.86);}
-  .dd-foot{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.24);font-size:11.5px;color:rgba(255,255,255,.92);white-space:nowrap;}
-  .dd-year{flex:1;min-width:30px;height:4px;border-radius:99px;background:rgba(255,255,255,.24);overflow:hidden;}
+  .dd-greet{font-size:13px;line-height:1.35;color:rgba(255,255,255,.9);text-shadow:0 1px 8px rgba(10,16,50,.3);}
+  .dd-greet b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em;color:#fff;}
+  .dd-main{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:70px;}
+  .dd-num{font-family:'Fraunces',Georgia,serif;font-weight:800;font-size:92px;line-height:.8;letter-spacing:-.035em;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 6px 24px rgba(30,16,60,.38);}
+  .dd-meta{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding-bottom:4px;min-width:0;text-align:right;text-shadow:0 1px 10px rgba(30,16,60,.35);}
+  .dd-wd{font-size:21px;font-weight:700;line-height:1.1;}
+  .dd-my{font-size:13px;letter-spacing:.02em;color:rgba(255,255,255,.92);}
+  .dd-foot{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:11.5px;color:rgba(255,255,255,.94);white-space:nowrap;text-shadow:0 1px 6px rgba(20,10,50,.35);}
+  .dd-year{flex:1;min-width:30px;height:4px;border-radius:99px;background:rgba(255,255,255,.26);overflow:hidden;}
   .dd-year i{display:block;height:100%;width:var(--p,50%);border-radius:inherit;background:#fff;}
+  @keyframes dd-spin{to{transform:rotate(360deg);}}
+  @keyframes dd-breathe{0%,100%{transform:scale(.92);opacity:.72;}50%{transform:scale(1.08);opacity:1;}}
+  @keyframes dd-twinkle{0%,100%{opacity:.25;}50%{opacity:1;}}
+  @keyframes dd-rise{from{transform:translateY(90px);opacity:.15;}to{transform:none;opacity:1;}}
+  @keyframes dd-up{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+  @media (prefers-reduced-motion:no-preference){
+    .dd-play .dd-sunw .dd-sunsvg{animation:dd-rise 1.6s cubic-bezier(.2,.8,.2,1) both;}
+    .dd-play .dd-greet{animation:dd-up .6s .05s cubic-bezier(.2,.8,.2,1) both;}
+    .dd-play .dd-num{animation:dd-up .7s .25s cubic-bezier(.2,.8,.2,1) both;}
+    .dd-play .dd-meta{animation:dd-up .7s .4s cubic-bezier(.2,.8,.2,1) both;}
+    .dd-play .dd-foot{animation:dd-up .7s .55s cubic-bezier(.2,.8,.2,1) both;}
+    .dd-play .dd-year i{animation:dd-grow 1.3s .6s cubic-bezier(.3,.7,.2,1) both;transform-origin:left;}
+  }
+  @keyframes dd-grow{from{transform:scaleX(0);}to{transform:none;}}
+  @media (prefers-reduced-motion:reduce){ .dd-halo,.dd-rays,.dd-stars i{animation:none !important;} }
   .dash-week{display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px 20px 16px;border-radius:26px;background:var(--dash-card);border:1px solid var(--dash-line);box-shadow:var(--dash-shadow);}
   .dw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
   .dw-title{display:flex;align-items:baseline;gap:9px;font-size:14px;font-weight:700;}
@@ -4151,14 +4178,16 @@ html{ visibility:hidden; }
     .dash-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
     .dash-grid > .dg-span2{grid-column:1 / -1;}
   }
-  @media (max-width:1100px){ .dash-top{grid-template-columns:1fr;} .dash-date{min-height:0;} }
+  @media (max-width:1100px){ .dash-top{grid-template-columns:1fr;} .dash-date{min-height:250px;} }
   @media (max-width:760px){
     .dash-top{gap:12px;margin-bottom:14px;}
-    .dash-date{padding:16px 18px 14px;border-radius:22px;background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.22),transparent 56%),linear-gradient(180deg,rgba(6,14,36,.04),rgba(6,14,36,.24)),var(--mobile-hero-bg, linear-gradient(205deg,var(--accent) -20%,var(--ui-deep) 52%,var(--ui-deeper) 100%));}
-    .dd-num{font-size:66px;}
+    .dash-date{padding:16px 18px 12px;border-radius:22px;min-height:236px;}
+    .dd-num{font-size:72px;}
     .dd-wd{font-size:18px;}
-    .dd-tod{width:66px;height:66px;margin:-6px -4px 0 0;}
-    .dd-foot{margin-top:12px;}
+    .dd-main{margin-top:46px;}
+    .dd-sunw{top:calc(var(--sun-y) - 26px);width:100px;height:100px;margin:-50px 0 0 -50px;}
+    .dd-hills{height:96px;}
+    .dd-foot{margin-top:10px;}
     .dash-week{padding:14px 14px 12px;border-radius:22px;background:#fff;box-shadow:0 2px 6px rgba(19,32,30,.04),0 10px 24px rgba(19,32,30,.07);}
     .dash-days{gap:5px;}
     .dash-day{min-height:68px;padding:8px 2px 7px;border-radius:14px;}
@@ -17115,6 +17144,8 @@ function animateDashboardCharts(){
   });
   // Orders overview: the lines draw in, the fill follows, every dot pops as the line passes it and the four totals count up (CSS in
   // "Orders overview chart", switched on here only on a FRESH visit so a background redraw never replays it).
+  const ddCard = document.querySelector('.dash-date');
+  if(ddCard){ ddCard.classList.add('dd-play'); setTimeout(()=>ddCard.classList.remove('dd-play'), 2400); }
   const oc = document.getElementById('dash-orders-chart');
   if(oc){
     oc.classList.add('oc-play'); setTimeout(()=>oc.classList.remove('oc-play'), 2000);
@@ -17212,6 +17243,13 @@ function mountDashTod(){
     else if(sameAsBefore && frame) anim.goToAndPlay(frame, true);
   }).catch(e=>{ console.warn('dashboard animation not loaded', e); });
 }
+// Sunrise Horizon sky pieces: a sun with turning rays (sunrise / day / sunset) or a moon (night); fixed star positions [left %, top %, size px, delay s].
+const DASH_STARS = [[8,12,2,0],[18,30,1.5,.8],[27,9,2,1.6],[36,22,1.5,2.2],[47,8,2,.4],[56,26,1.5,1.2],[66,12,2,2.6],[74,6,1.5,.2],[83,20,2,1.9],[92,10,1.5,1],[12,44,1.5,2.4],[88,38,2,.6],[40,40,1.5,1.4],[70,36,1.5,3]];
+function dashSunSvg(tod){
+  if(tod==='night') return `<svg class="dd-sunsvg" viewBox="0 0 150 150"><defs><radialGradient id="ddm" cx="36%" cy="34%" r="70%"><stop offset="0" stop-color="#FFF8E1"/><stop offset=".6" stop-color="#E8DDB0"/><stop offset="1" stop-color="#CDBE86"/></radialGradient></defs><circle cx="75" cy="75" r="38" fill="url(#ddm)"/><circle cx="62" cy="66" r="6" fill="#C9BB86" opacity=".5"/><circle cx="88" cy="86" r="4.5" fill="#C9BB86" opacity=".45"/><circle cx="84" cy="62" r="3" fill="#C9BB86" opacity=".4"/></svg>`;
+  let rays = ''; for(let a=0;a<360;a+=30) rays += `<rect x="72.5" y="6" width="5" height="24" rx="2.5" fill="#FFE2A0" opacity=".78" transform="rotate(${a} 75 75)"/>`;
+  return `<svg class="dd-sunsvg" viewBox="0 0 150 150"><defs><radialGradient id="dds" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#FFF3C4"/><stop offset="1" stop-color="#FFC25A"/></radialGradient></defs><g class="dd-rays">${rays}</g><circle cx="75" cy="75" r="38" fill="url(#dds)"/></svg>`;
+}
 function renderDashDateTop(){
   const dd = dashDateData(state._dashDay);
   const now = dd.now, todayKey = dd.todayKey;
@@ -17228,11 +17266,12 @@ function renderDashDateTop(){
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   return `
   <div class="dash-top">
-    <section class="dash-date" aria-label="Today">
-      <span class="dd-ring"></span><span class="dd-ring b"></span>
+    <section class="dash-date" aria-label="Today" data-tod="${dashTodKey(now)}" style="--ph6:-${((now.getTime()/1000)%6).toFixed(2)}s;--ph36:-${((now.getTime()/1000)%36).toFixed(2)}s">
+      <div class="dd-sunw" aria-hidden="true"><span class="dd-halo"></span>${dashSunSvg(dashTodKey(now))}</div>
+      <div class="dd-stars" aria-hidden="true">${DASH_STARS.map(s=>`<i style="left:${s[0]}%;top:${s[1]}%;width:${s[2]}px;height:${s[2]}px;animation-delay:${s[3]}s"></i>`).join('')}</div>
+      <svg class="dd-hills" viewBox="0 0 410 118" preserveAspectRatio="none" aria-hidden="true"><path d="M0 52 C60 14 120 44 190 34 S330 6 410 40 V118 H0Z" fill="var(--hill1)" opacity=".6"/><path d="M0 84 C70 56 150 80 230 68 S360 56 410 74 V118 H0Z" fill="var(--hill2)"/></svg>
       <div class="dd-top">
         <div class="dd-greet">${dashGreeting(now)},<b>${esc(first)}</b></div>
-        <div class="dd-tod" id="dash-tod" data-tod="${dashTodKey(now)}" aria-hidden="true"></div>
       </div>
       <div class="dd-main">
         <div class="dd-num">${now.getDate()}</div>

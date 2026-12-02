@@ -86,6 +86,11 @@ html{ visibility:hidden; }
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
+  /* Background page does not scroll while a window / drawer / the Notes workspace is open (owner, 2026-12-02: "if we open any panels no need to scroll background screen").
+     html.bg-locked is set by syncBgScrollLock() at the end of render(); --sbw keeps the page from jumping sideways when the scrollbar disappears. */
+  html.bg-locked,html.bg-locked body{overflow:hidden;}
+  html.bg-locked{padding-right:var(--sbw,0px);}
+  .overlay,.modal,.drawer,.nw-overlay,.nw-list,.nw-editor,.nq-list,.batch-focus{overscroll-behavior:contain;}
   body{
     /* Glassmorphism shell: a soft layered gradient (tinted by whatever accent color this
        workspace's palette picked, via --accent-rgb) for the sidebar/topbar/panels to blur
@@ -13969,6 +13974,14 @@ let _lastEnterPage = null;
 // a field, changing a dropdown, a background save, a realtime update, all call render() — so
 // without this, the modal's pop-in animation replayed on every single one of those, looking like
 // the panel kept popping up again ("double show") every time something was edited or saved.
+// Owner, 2026-12-02: while any window / drawer / the Notes workspace is open the page behind it must not scroll.
+function syncBgScrollLock(){
+  const de = document.documentElement;
+  const open = !!document.querySelector('.overlay, .drawer, .nw-overlay, .batch-focus, .notes-dt-overlay');
+  if(open === de.classList.contains('bg-locked')) return;
+  if(open){ const sbw = Math.max(0, window.innerWidth - de.clientWidth); de.style.setProperty('--sbw', sbw + 'px'); de.classList.add('bg-locked'); }
+  else { de.classList.remove('bg-locked'); de.style.removeProperty('--sbw'); }
+}
 let _lastOpenModal = null;
 let _lastAdminBroadcastId = null;
 let _headerMenuOutsideClickBound = false;
@@ -14006,6 +14019,7 @@ function render(){
     const newChatEl = document.getElementById('chat-messages');
     if(newChatEl) newChatEl.scrollTop = chatScroll;
   }
+  syncBgScrollLock();
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
@@ -29785,12 +29799,25 @@ function attachCostingBatchColorPicker(){
 // running against a detached node before a fresh one is mounted on whichever containers exist now
 // (topbar button always; the modal's empty-state or chat-header orb only while Dally is open).
 let _dallyOrbInstances = {};
+// Owner, 2026-12-02: "when i click something everytime the dally icon quickly pops". render() rebuilds the page, so the old code destroyed the orb and loaded it AGAIN
+// (an empty circle until orb.json arrived = a pop on every click). Now ONE orb node + animation per place lives for as long as the place exists: after each redraw the
+// fresh empty placeholder is swapped for the same running node, so nothing reloads or restarts. An orb whose place is gone (Dally closed, signed out) is destroyed.
 function mountDallyOrbs(){
   ['dally-orb-topbar','dally-orb-empty','dally-orb-header'].forEach(id=>{
-    if(_dallyOrbInstances[id]){ try{ _dallyOrbInstances[id].destroy(); }catch(e){} delete _dallyOrbInstances[id]; }
-    const el = document.getElementById(id);
-    if(!el || typeof lottie==='undefined') return;
-    _dallyOrbInstances[id] = lottie.loadAnimation({ container: el, renderer:'svg', loop:true, autoplay:true, path: DALLY_ORB_JSON });
+    const el = document.getElementById(id), inst = _dallyOrbInstances[id];
+    if(!el || typeof lottie==='undefined'){
+      if(inst){ try{ inst.anim.destroy(); }catch(e){} delete _dallyOrbInstances[id]; }
+      return;
+    }
+    if(inst){
+      inst.node.className = el.className;
+      if(el !== inst.node) el.replaceWith(inst.node);
+      return;
+    }
+    const node = document.createElement('div'); node.id = id; node.className = el.className;
+    el.replaceWith(node);
+    const anim = lottie.loadAnimation({ container: node, renderer:'svg', loop:true, autoplay:true, path: DALLY_ORB_JSON });
+    _dallyOrbInstances[id] = {node, anim};
   });
 }
 // Checking a page/permission box in Settings → User roles used to only update the local draft —

@@ -1071,6 +1071,31 @@ html{ visibility:hidden; }
   .day-task-row:hover{border-color:var(--accent);}
   .day-task-status{font-weight:700;padding:4px 10px;border-radius:999px;font-size:11.5px;flex-shrink:0;}
   .pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;}
+  /* Settings -> Complaint access */
+  .ca-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;}
+  .ca-stat{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;}
+  .ca-stat b{font-size:24px;font-weight:800;line-height:1.1;}.ca-stat span{font-size:12px;font-weight:600;color:var(--ink);}.ca-stat em{font-style:normal;font-size:11px;color:var(--muted);}
+  .ca-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .ca-card{border:1px solid var(--border);border-radius:16px;padding:14px 16px;background:#fff;min-width:0;}
+  .ca-ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;}.ca-ch h4{margin:0;font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px;}
+  .ca-tag{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--bg);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:2px 8px;}
+  .ca-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+  .ca-chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;padding:5px 6px 5px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--border);}
+  .ca-chip b{min-width:22px;text-align:center;font-size:11px;background:#fff;border-radius:99px;padding:1px 7px;color:var(--accent-dark);}.ca-chip.unused{color:var(--muted);}.ca-chip.unused b{color:var(--muted);font-weight:600;}
+  .ca-dot{width:9px;height:9px;border-radius:50%;background:#9AA4C0;display:inline-block;}.ca-dot.r{background:#D8483C;}.ca-dot.a{background:#E5A21F;}.ca-dot.g{background:#2E9E5B;}
+  .ca-flow{display:flex;align-items:stretch;gap:6px;margin-bottom:10px;}
+  .ca-step{flex:1;min-width:0;border-radius:14px;padding:11px 12px;border:1px solid var(--border);background:var(--bg);}
+  .ca-step.on{background:#FFF7E6;border-color:#F3DCA6;}.ca-step.fin{background:#E8F6EE;border-color:#BFE3CE;}
+  .ca-n{font-size:22px;font-weight:800;line-height:1.1;}.ca-s{font-size:12.5px;font-weight:700;margin-top:2px;}.ca-d{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35;}
+  .ca-ar{align-self:center;color:var(--muted);font-weight:700;}
+  .ca-line{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;margin-bottom:8px;}.ca-line svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--accent-dark);}
+  .ca-link{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin-bottom:10px;word-break:break-all;}
+  .ca-scroll{overflow-x:auto;margin-bottom:8px;}
+  .ca-table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:760px;}.ca-table th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:bottom;}
+  .ca-table td{padding:9px 10px;border-bottom:1px solid var(--border);}.ca-table td.c,.ca-table th:nth-child(n+3){text-align:center;}.ca-table tr.dim td{opacity:.6;}
+  .ca-pill{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;}.ca-pill.g{background:#E8F6EE;color:#1E7A43;}.ca-pill.a{background:#FFF3D6;color:#955F05;}.ca-pill.n{background:var(--bg);color:var(--muted);}
+  .ca-y{color:#1E9A55;font-weight:800;}.ca-no{color:#C3CADB;}
+  @media (max-width:900px){.ca-stats{grid-template-columns:repeat(2,1fr);}.ca-grid{grid-template-columns:1fr;}.ca-flow{flex-direction:column;}.ca-ar{transform:rotate(90deg);}}
   .chip{display:inline-block;font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;background:var(--bg);border:1px solid var(--border);color:var(--ink);}
   .cst-supplier-box{display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-height:20px;}
   .supplier-tag{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:1px 4px 1px 2px;font-size:11.5px;white-space:nowrap;color:var(--ink);}
@@ -22399,31 +22424,97 @@ function renderQuickSmsTab(){
     </div>
   </div>`;
 }
+// Settings -> Complaint access. Owner, 2026-12-02: "update and improve this section, because complaint section updated since create this".
+// It now mirrors the Complaints page as it is today: how many complaints use each reason / priority, the fixed status flow with live counts and
+// the customer texts tied to it, the 2-hour auto-archive, the customer complaint link, and a read-only "who can do what" table built from the
+// real role permissions. Reasons / priorities are still edited in their own windows (manageComplaintReasonsModal / ...PrioritiesModal).
+const CA_PERM_COLS = [
+  ['complaints_full_edit','Edit reason, priority, assignee'],
+  ['complaints_edit_after_1hr','Edit after 1 hour'],
+  ['complaints_restore','Restore'],
+  ['complaints_delete_active','Delete active'],
+  ['complaints_bulk_delete','Bulk delete'],
+  ['complaints_delete_archived','Delete archived'],
+  ['complaints_reset_archive','Reset archive']
+];
+function caPriorityTone(name){ const n = String(name).toLowerCase(); return /high|urgent|critical/.test(n) ? 'r' : /med|normal/.test(n) ? 'a' : /low/.test(n) ? 'g' : 'n'; }
 function renderComplaintAccessPanel(){
   const reasons = state.complaintCategories.length ? state.complaintCategories : DEFAULT_COMPLAINT_CATEGORIES;
   const priorities = state.complaintPriorities.length ? state.complaintPriorities : DEFAULT_COMPLAINT_PRIORITIES;
+  const all = state.complaints || [];
+  const live = all.filter(c=>!c.archived), arch = all.filter(c=>c.archived);
+  const useBy = (key, v)=>all.filter(c=>c[key]===v).length;
+  const chip = (txt, n, tone)=>`<span class="ca-chip ${n?'':'unused'}">${tone?`<i class="ca-dot ${tone}"></i>`:''}${esc(txt)}<b>${n}</b></span>`;
+  const stat = (n, label, sub)=>`<div class="ca-stat"><b>${n}</b><span>${label}</span>${sub?`<em>${sub}</em>`:''}</div>`;
+  const unusedR = reasons.filter(r=>!useBy('category', r)).length;
+  const hrs = Math.round(COMPLAINT_ARCHIVE_AFTER_MS/36e5*10)/10;
+  const link = location.origin + location.pathname + '#complaint';
+  const stCount = st=>live.filter(c=>c.status===st).length;
+  const stNote = {Open:'Customer gets the "Complaint received" text', Assigned:'Handed to a person', 'In Progress':'Being worked on', Resolved:'Customer gets the "Complaint resolved" text', Closed:`Moves to the Archive after ${hrs} h`};
+  const canSms = isAdmin() || (roleCan(state.session.role,'settings_access') && can('settings_sms'));
+  // who can do what: every active role, from the REAL permission values (read only)
+  const roleNames = Array.from(new Set(['Admin', ...(state.userRoles||[]).filter(r=>r.status==='Active').map(r=>r.name)]));
+  const rows = roleNames.map(nm=>{
+    const manage = roleCan(nm,'complaints_manage'), ongoing = roleCan(nm,'complaints_view_ongoing');
+    return {nm, level: manage ? 'full' : ongoing ? 'ongoing' : 'none', perms: CA_PERM_COLS.map(([id])=>manage && roleCan(nm,id))};
+  }).sort((x,y)=>({full:0,ongoing:1,none:2}[x.level]-{full:0,ongoing:1,none:2}[y.level]) || x.nm.localeCompare(y.nm));
+  const withAccess = rows.filter(r=>r.level!=='none');
   return `
   <div class="panel" id="settings-complaint-access">
     <div class="panel-head"><h3>Complaint access</h3></div>
-    <div class="panel-body">
-      <div class="hint" style="margin-bottom:14px;">Add, rename, reorder, or remove the reasons and priority levels available when logging a complaint. Renaming one updates it everywhere it's already been used; deleting one that's still in use is blocked until it's no longer referenced.</div>
-      <div class="field-row">
-        <div class="field" style="flex:1;">
-          <label style="margin-bottom:10px;">Reasons <span class="hint">(${reasons.length})</span></label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            ${reasons.map(r=>`<span class="chip">${esc(r)}</span>`).join('') || '<span class="hint">None yet</span>'}
-          </div>
-          <button type="button" class="btn btn-sm" id="btn-manage-complaint-reasons">⚙ Manage reasons</button>
+    <div class="panel-body ca">
+      <div class="hint" style="margin-bottom:14px;">Everything that shapes the Complaints page: the reasons and priority levels staff choose from, how a complaint moves through its statuses, when it is archived, the link customers use, and who is allowed to do what.</div>
+
+      <div class="ca-stats">
+        ${stat(live.length, 'Active complaints', `${live.filter(c=>c.status==='Open').length} still Open`)}
+        ${stat(arch.length, 'In the Archive', `closed over ${hrs} h ago`)}
+        ${stat(reasons.length, 'Reasons', unusedR ? `${unusedR} not used yet` : 'all in use')}
+        ${stat(priorities.length, 'Priority levels', '')}
+        ${stat(withAccess.length, 'Roles with access', `${rows.filter(r=>r.level==='full').length} full, ${rows.filter(r=>r.level==='ongoing').length} ongoing only`)}
+      </div>
+
+      <div class="ca-grid">
+        <div class="ca-card">
+          <div class="ca-ch"><h4>Reasons</h4><button type="button" class="btn btn-sm" id="btn-manage-complaint-reasons">⚙ Manage reasons</button></div>
+          <div class="ca-chips">${reasons.map(r=>chip(r, useBy('category', r))).join('') || '<span class="hint">None yet</span>'}</div>
+          <div class="hint">The number is how many complaints use it (active + archived). Staff pick a reason when logging a complaint. Renaming updates every complaint that uses it; a reason still in use cannot be deleted.</div>
         </div>
-        <div class="field" style="flex:1;">
-          <label style="margin-bottom:10px;">Priority levels <span class="hint">(${priorities.length})</span></label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-            ${priorities.map(p=>`<span class="chip">${esc(p)}</span>`).join('') || '<span class="hint">None yet</span>'}
-          </div>
-          <button type="button" class="btn btn-sm" id="btn-manage-complaint-priorities">⚙ Manage priorities</button>
+        <div class="ca-card">
+          <div class="ca-ch"><h4>Priority levels</h4><button type="button" class="btn btn-sm" id="btn-manage-complaint-priorities">⚙ Manage priorities</button></div>
+          <div class="ca-chips">${priorities.map(pr=>chip(pr, useBy('priority', pr), caPriorityTone(pr))).join('') || '<span class="hint">None yet</span>'}</div>
+          <div class="hint">New complaints start as Medium. The priority shows as a coloured pill on each complaint and can be filtered on the Complaints page.</div>
         </div>
       </div>
-      <div class="hint" style="margin-top:4px;">Complaint statuses (Open → Assigned → In Progress → Resolved → Closed) stay fixed — they drive the progress tracker and the automatic customer text messages, so changing them here would break those. Wording for those texts is in SMS templates below.</div>
+
+      <div class="ca-card" style="margin-top:14px;">
+        <div class="ca-ch"><h4>Status flow <span class="ca-tag">fixed</span></h4>${canSms ? `<button type="button" class="btn btn-sm" data-settings-jump="settings-sms-settings">Edit the customer texts</button>` : ''}</div>
+        <div class="ca-flow">
+          ${COMPLAINT_STATUSES.map((st,i)=>`<div class="ca-step ${ONGOING_COMPLAINT_STATUSES.includes(st)?'on':'fin'}"><div class="ca-n">${stCount(st)}</div><div class="ca-s">${st}</div><div class="ca-d">${esc(stNote[st]||'')}</div></div>${i<COMPLAINT_STATUSES.length-1?'<div class="ca-ar">→</div>':''}`).join('')}
+        </div>
+        <div class="hint">Open, Assigned and In Progress are the <b>ongoing</b> statuses (the only ones a role with "See ongoing complaints only" can see). Statuses stay fixed: they drive the progress tracker the customer sees and the automatic texts, so changing them here would break those.</div>
+      </div>
+
+      <div class="ca-grid" style="margin-top:14px;">
+        <div class="ca-card">
+          <div class="ca-ch"><h4>Archive</h4></div>
+          <div class="ca-line">${icon('clock')}<span>A <b>Closed</b> complaint moves to the Archive by itself <b>${hrs} hours</b> after it was closed.</span></div>
+          <div class="ca-line">${icon('list')}<span><b>${arch.length}</b> complaint${arch.length===1?'':'s'} in the Archive now. Restoring or deleting from there needs the permissions in the table below.</span></div>
+        </div>
+        <div class="ca-card">
+          <div class="ca-ch"><h4>Customer complaint link</h4><button type="button" class="btn btn-sm btn-primary" id="btn-ca-copy-link">Copy link</button></div>
+          <div class="ca-link">${esc(link)}</div>
+          <div class="hint">Customers use this page to log a complaint themselves (name, contact number, invoice and what went wrong) and to follow it afterwards. Staff then pick the reason and priority.</div>
+        </div>
+      </div>
+
+      <div class="ca-card" style="margin-top:14px;">
+        <div class="ca-ch"><h4>Who can do what</h4>${isAdmin() ? `<button type="button" class="btn btn-sm" data-settings-jump="settings-role-permissions">Change in User role permission</button>` : ''}</div>
+        <div class="ca-scroll"><table class="ca-table">
+          <thead><tr><th>Role</th><th>Complaints page</th>${CA_PERM_COLS.map(([,l])=>`<th>${esc(l)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map(r=>`<tr class="${r.level==='none'?'dim':''}"><td><b>${esc(r.nm)}</b></td><td>${r.level==='full'?'<span class="ca-pill g">Full</span>':r.level==='ongoing'?'<span class="ca-pill a">Ongoing only</span>':'<span class="ca-pill n">No access</span>'}</td>${r.perms.map(v=>`<td class="c">${r.level==='full'?(v?'<span class="ca-y">✓</span>':'<span class="ca-no">–</span>'):'<span class="ca-no">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table></div>
+        <div class="hint">Read only: shows the saved permissions of each active role. Admin can do everything. Once a complaint is assigned, only Admin / Sub Admin, the person it is assigned to and Customer care can open it.</div>
+      </div>
     </div>
   </div>`;
 }
@@ -31082,6 +31173,11 @@ function attachShellHandlers(){
 
   // Complaints
   if(byIdEl('btn-new-complaint')) byIdEl('btn-new-complaint').onclick = ()=>openModal('complaint:new');
+  if(byIdEl('btn-ca-copy-link')) byIdEl('btn-ca-copy-link').onclick = async ()=>{
+    const link = location.origin + location.pathname + '#complaint';
+    try{ await navigator.clipboard.writeText(link); showToast('Customer complaint link copied'); }
+    catch(e){ showToast('Copy failed — link: '+link); }
+  };
   if(byIdEl('btn-copy-complaint-link')) byIdEl('btn-copy-complaint-link').onclick = async ()=>{
     const link = location.origin + location.pathname + '#complaint';
     try{ await navigator.clipboard.writeText(link); showToast('Customer complaint link copied'); }

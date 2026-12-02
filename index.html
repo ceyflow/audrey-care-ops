@@ -13863,8 +13863,8 @@ function restoreFocusedInput(snapshot){
 // Rich-text cursor position isn't captured/restored precisely (unlike the character-offset
 // restore above for plain inputs) — landing at the end of whatever was typed is a reasonable
 // place to resume, and far better than losing focus (or the text) entirely.
-function placeCaretAtEnd(el){
-  el.focus();
+function placeCaretAtEnd(el, keepScroll){
+  el.focus(keepScroll ? {preventScroll:true} : undefined);
   if(typeof window.getSelection==='undefined' || typeof document.createRange==='undefined') return;
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -13889,7 +13889,7 @@ function captureOpenFormFields(container){
     if(el.isContentEditable && el.dataset && el.dataset.richtextInput){
       const form = el.closest('form');
       const selector = (form && form.id ? '#'+CSS.escape(form.id)+' ' : '') + '[data-richtext-input="'+CSS.escape(el.dataset.richtextInput)+'"]';
-      snapshots.push({selector, isRichText:true, value: el.innerHTML, focused});
+      snapshots.push({selector, isRichText:true, value: el.innerHTML, focused, st: el.scrollTop});
       return;
     }
     const tag = el.tagName;
@@ -13903,7 +13903,7 @@ function captureOpenFormFields(container){
       selector = (form && form.id ? '#'+CSS.escape(form.id)+' ' : '') + '[name="'+CSS.escape(el.name)+'"]';
     }
     if(!selector) return;
-    const snap = {selector, value: el.value, focused};
+    const snap = {selector, value: el.value, focused, st: el.scrollTop};
     if(focused && typeof el.selectionStart==='number'){ snap.selectionStart = el.selectionStart; snap.selectionEnd = el.selectionEnd; }
     snapshots.push(snap);
   });
@@ -13917,18 +13917,20 @@ function restoreOpenFormFields(snapshots){
     if(!el) return;
     if(snap.isRichText){
       el.innerHTML = snap.value;
-      if(snap.focused) placeCaretAtEnd(el);
+      if(snap.focused) placeCaretAtEnd(el, true);
+      if(typeof snap.st==='number') el.scrollTop = snap.st;
       return;
     }
     const tag = el.tagName;
     if(tag!=='INPUT' && tag!=='TEXTAREA' && tag!=='SELECT') return;
     el.value = snap.value;
     if(snap.focused){
-      el.focus();
+      el.focus({preventScroll:true});   // refocusing must never scroll the window (coming back to the tab used to jump it to the typing box)
       if(typeof snap.selectionStart==='number' && typeof el.setSelectionRange==='function'){
         try{ el.setSelectionRange(snap.selectionStart, snap.selectionEnd); }catch(e){}
       }
     }
+    if(typeof snap.st==='number' && snap.st) el.scrollTop = snap.st;
   });
   // Box Count: the typed quantities are back, so bring each card's "Total N boxes" and tile highlights in step with them.
   document.querySelectorAll('.bc-modal .box-count-row').forEach(boxCountRefreshRow);
@@ -13963,8 +13965,13 @@ function render(){
   const openForm = document.querySelector('.modal, .drawer, #batchsheet-page, #colorsheet-edit');
   if(openForm){
     const formSnapshot = captureOpenFormFields(openForm);
+    // The same window staying open keeps its scroll position through ANY redraw (a poll, a realtime update, coming back to the browser tab): the window is rebuilt from
+    // scratch, so without this its scroll went back to the top (or jumped to the box being typed in). A window that was just opened (a different state.modal) starts at the top.
+    const sameWin = !!state.modal && state.modal === _lastOpenModal;
+    const keep = sameWin ? ['.overlay','.modal','.drawer'].map(s=>{ const e = document.querySelector(s); return e ? [s, e.scrollTop] : null; }).filter(Boolean) : [];
     renderInner();
     restoreOpenFormFields(formSnapshot);
+    keep.forEach(([s,top])=>{ const e = document.querySelector(s); if(e && top) e.scrollTop = top; });
   } else {
     const focusSnapshot = captureFocusedInput();
     renderInner();

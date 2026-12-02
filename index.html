@@ -1234,6 +1234,30 @@ html{ visibility:hidden; }
   .notes-fab-popup-head h3{margin:0;font-size:14px;font-weight:700;}
   .notes-fab-close{width:36px;height:36px;border-radius:50%;background:var(--bg);border:none;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;flex-shrink:0;}
   .notes-fab-close svg{width:12px;height:12px;}
+  /* ---------- Notes quick popup (desktop bell, owner 2026-12-02: "first when open need like this, and click open workspace will show full screen") ---------- */
+  .nq-pop{--nw-b:#2F6FE4;--nw-bd:#1E4DB7;--nw-bs:#E8F0FD;--nw-ink:#18213B;--nw-mu:#6B7694;--nw-ln:#E3E9F6;--nw-red:#D8483C;--nw-rs:#FDECEA;--nw-am:#D9930D;--nw-as:#FFF4DC;--nw-gr:#2E9E5B;--nw-gs:#E3F5EB;--nw-pu:#7C5CE0;--nw-ps:#EEE9FC;
+    position:fixed;right:22px;bottom:calc(var(--clock-bar-h,38px) + 68px);z-index:48;width:420px;max-width:calc(100vw - 32px);height:min(640px, calc(100vh - 130px));background:#fff;border-radius:20px;box-shadow:0 24px 54px -14px rgba(20,30,80,.38),0 0 0 1px rgba(20,30,80,.06);display:flex;flex-direction:column;overflow:hidden;font-size:13px;color:var(--nw-ink);}
+  .nq-pop button{font-family:inherit;cursor:pointer;}.nq-pop svg{width:16px;height:16px;flex:none;}
+  .nq-head{display:flex;align-items:center;gap:8px;padding:16px 16px 12px 18px;}.nq-head h3{margin:0;font-size:18px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;flex:1;}
+  .nq-ow{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border:0;border-radius:12px;background:#EEF2FB;color:var(--nw-bd);font-weight:700;font-size:12.5px;white-space:nowrap;}.nq-ow:hover{background:#E1E9FA;}.nq-ow svg{width:13px;height:13px;}
+  .nq-tabs{display:flex;gap:4px;margin:0 14px 6px;padding:4px;background:#F0F3FA;border-radius:14px;}
+  .nq-tab{flex:1;border:0;background:transparent;border-radius:11px;padding:8px 6px;font-weight:700;font-size:12.5px;color:var(--nw-mu);}.nq-tab b{font-weight:800;margin-left:3px;}
+  .nq-tab.on{background:#fff;color:var(--nw-ink);box-shadow:0 2px 8px rgba(20,30,80,.12);}
+  .nq-list{flex:1;min-height:0;overflow-y:auto;padding:4px 0 8px;}
+  .nq-list .nw-it{margin:0 10px 2px;}.nq-list .nw-sec{padding:10px 18px 4px;}
+  .nq-list .nq-fade{opacity:.55;}.nq-list .nq-fade:hover{opacity:1;}
+  .nq-more{display:block;margin:6px auto 4px;border:0;background:transparent;color:var(--nw-bd);font-weight:700;font-size:12px;padding:6px 10px;}
+  .nq-qa{margin:0 14px 14px;border:1.5px solid var(--nw-ln);border-radius:16px;padding:10px 10px 10px 14px;background:#fff;flex:none;}.nq-qa:focus-within{border-color:var(--nw-b);}
+  .nq-in{display:flex;align-items:center;gap:8px;}.nq-in input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14px;background:transparent;color:var(--nw-ink);padding:4px 0;}
+  .nq-send{width:32px;height:32px;border:0;border-radius:50%;background:var(--nw-b);color:#fff;display:grid;place-items:center;padding:0;flex:none;}.nq-send:hover{filter:brightness(1.07);}.nq-send:active{transform:scale(.92);}
+  .nq-chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;}.nq-chips::-webkit-scrollbar{display:none;}
+  .nq-chips .nw-chip{flex:none;height:30px;}
+  .nq-backdrop{position:fixed;inset:0;z-index:46;background:transparent;}
+  @media (prefers-reduced-motion:no-preference){
+    .nq-pop.nq-anim{animation:nq-in .26s cubic-bezier(.2,.8,.3,1) both;transform-origin:calc(100% - 28px) 100%;}
+    .nq-pop.nq-anim .nq-head,.nq-pop.nq-anim .nq-tabs,.nq-pop.nq-anim .nw-it,.nq-pop.nq-anim .nw-sec,.nq-pop.nq-anim .nq-qa{animation:notes-row-in .34s cubic-bezier(.2,.8,.3,1) both;}
+  }
+  @keyframes nq-in{from{opacity:0;transform:translateY(14px) scale(.96);}to{opacity:1;transform:none;}}
   /* ---------- Notes workspace (desktop), see "Notes workspace" in the script ---------- */
   .nw-overlay{--nw-b:#2F6FE4;--nw-bd:#1E4DB7;--nw-bs:#E8F0FD;--nw-ink:#18213B;--nw-mu:#6B7694;--nw-ln:#E3E9F6;--nw-red:#D8483C;--nw-rs:#FDECEA;--nw-am:#D9930D;--nw-as:#FFF4DC;--nw-gr:#2E9E5B;--nw-gs:#E3F5EB;--nw-pu:#7C5CE0;--nw-ps:#EEE9FC;
     position:fixed;inset:0;z-index:90;background:rgba(14,22,56,.46);display:flex;align-items:center;justify-content:center;padding:24px;font-size:13px;color:var(--nw-ink);}
@@ -9484,6 +9508,7 @@ async function logOut(){
   state.aiChat = [];
   state._rndAttCal = null;
   state._notesFabOpen = false;
+  state._nq = null;
   state._dueNoteAlert = null;
   state._attEditAlert = null;
   state._noteComposeDraft = null;
@@ -13993,7 +14018,7 @@ function render(){
 let _deferredRenderTimer = null;
 function renderOrDefer(){
   const active = document.activeElement;
-  const typing = active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA' || active.isContentEditable) && active.closest('.modal, .drawer, #notes-ws');
+  const typing = active && (active.tagName==='INPUT' || active.tagName==='TEXTAREA' || active.isContentEditable) && active.closest('.modal, .drawer, #notes-ws, #nq-pop');
   if(!typing){ render(); return; }
   clearTimeout(_deferredRenderTimer);
   _deferredRenderTimer = setTimeout(render, 250);
@@ -16125,6 +16150,136 @@ function renderNoteClockFace(p, mode){
     }).join('')}
   </div>`;
 }
+/* ===================== Notes quick popup (desktop bell) =====================
+   Owner, 2026-12-02: "first when open need like this, and click open workspace will show full screen". On a DESKTOP the bell now opens
+   THIS small popup first (state._nq): header + "Open workspace" + X, tabs Today / Upcoming / Done with counts, notes grouped Overdue /
+   Today / Tomorrow with a tick circle each, and a quick-add box with the Today / Tomorrow / Time / Priority / List chips. "Open workspace"
+   (or tapping a note) zooms out into the big workspace (renderNotesWorkspace). Same data, same instant ticks with rollback (nwToggleDone),
+   same smart dates (nwParseSmart). Panel closing Rule: the popup holds the quick-add box, so it closes ONLY with its X or the bell. The
+   entrance plays once, on the render that opens it (state._nq.fresh -> .nq-anim), never on a redraw. The phone keeps renderNotesFab. */
+function nqS(){
+  if(!state._nq) state._nq = {open:false, tab:'today', fresh:false, qa:{date:'',time:'',pri:'',list:false}, quickText:'', showAllDone:false};
+  return state._nq;
+}
+function nqTabLists(){
+  const all = ownNotes(), open = all.filter(n=>!n.done).sort(nwByTime);
+  const b = k=>open.filter(n=>nwBucket(n)===k);
+  return {overdue:b('overdue'), today:b('today'), tomorrow:b('tomorrow'), later:b('later'), none:b('none'),
+          done:all.filter(n=>n.done).sort((x,y)=>String(y.doneAt||'').localeCompare(String(x.doneAt||'')))};
+}
+function nqItemHtml(n, fade){
+  return `<div class="nw-it ${n.done?'dn':''} ${fade?'nq-fade':''}" data-nq-open="${escAttr(n.id)}" role="button" tabindex="0">
+    <span class="nw-bar2" style="background:${nwBarColor(n)}"></span>
+    <button type="button" class="nw-chk ${n.done?'d':''}" data-nq-toggle="${escAttr(n.id)}" aria-label="${n.done?'Mark as not done':'Mark as done'}">${n.done?icon('check'):''}</button>
+    <div class="nw-it-tx"><div class="nw-t">${esc(nwTitle(n))||'(no title)'}</div><div class="nw-m">${nwPillsHtml(n)}</div></div>
+    ${n.pinned?`<span class="nw-pinmark" title="Pinned">${icon('pin')}</span>`:''}
+  </div>`;
+}
+function renderNotesQuick(){
+  if(!state.session || !can('notes_access') || !nwDesktop()) return '';
+  const q = nqS(); if(!q.open) return '';
+  const anim = q.fresh; q.fresh = false;
+  const L = nqTabLists(), qa = q.qa;
+  const cToday = L.overdue.length + L.today.length, cUp = L.tomorrow.length + L.later.length + L.none.length;
+  const sec = (label, items, cls, fade)=> items.length ? `<div class="nw-sec ${cls||''}">${label} <i>${items.length}</i></div>${items.map(n=>nqItemHtml(n, fade)).join('')}` : '';
+  let body = '';
+  if(q.tab==='done'){
+    const shown = q.showAllDone ? L.done : L.done.slice(0,15);
+    body = shown.length ? `<div class="nw-sec">Done <i>${L.done.length}</i></div>${shown.map(n=>nqItemHtml(n)).join('')}${L.done.length>shown.length?`<button type="button" class="nq-more" data-nq-more>Show all ${L.done.length}</button>`:''}`
+      : `<div class="nw-empty">${icon('check')}<div>Nothing is marked done yet.</div></div>`;
+  } else if(q.tab==='upcoming'){
+    body = sec('Tomorrow', L.tomorrow) + sec('Later', L.later) + sec('No date', L.none);
+    if(!body) body = `<div class="nw-empty">${icon('calendar')}<div>Nothing coming up. Add a note below.</div></div>`;
+  } else {
+    body = sec('Overdue', L.overdue, 'red') + sec('Today', L.today) + sec('Tomorrow', L.tomorrow.slice(0,3), '', true);
+    if(!cToday && !L.tomorrow.length) body = `<div class="nw-empty">${icon('check')}<div>All caught up. Add a note below.</div></div>`;
+    else if(!cToday) body = `<div class="nw-empty" style="padding:26px 30px 14px">${icon('check')}<div>Nothing due today.</div></div>` + body;
+  }
+  const today = localDateKey(new Date()), tom = localDateKey(new Date(Date.now()+864e5));
+  const when = (qa.date && qa.time) ? formatNoteWhen(new Date(`${qa.date}T${qa.time}`).toISOString()) : '';
+  const chip = (on, k, inner)=>`<button type="button" class="nw-chip ${on?'on':''}" data-nq-qa="${k}">${inner}</button>`;
+  const tab = (id, label, n)=>`<button type="button" class="nq-tab ${q.tab===id?'on':''}" data-nq-tab="${id}">${label}<b>${n}</b></button>`;
+  return `<div class="nq-backdrop" id="nq-backdrop"></div>
+  <div class="nq-pop ${anim?'nq-anim':''}" id="nq-pop" role="dialog" aria-label="Notes and reminders">
+    <div class="nq-head"><h3>Notes &amp; Reminders</h3>
+      <button type="button" class="nq-ow" id="nq-open-ws">Open workspace <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
+      <button type="button" class="nw-x big" id="nq-close" aria-label="Close">${icon('close')}</button></div>
+    <div class="nq-tabs">${tab('today','Today',cToday)}${tab('upcoming','Upcoming',cUp)}${tab('done','Done',L.done.length)}</div>
+    <div class="nq-list">${body}</div>
+    <div class="nq-qa">
+      <div class="nq-in"><input type="text" id="nq-quick" autocomplete="off" value="${escAttr(q.quickText||'')}" placeholder="${qa.list?'Title; item; item …':'Add a note…'}"><button type="button" class="nq-send" id="nq-add" aria-label="Add note">${icon('check')}</button></div>
+      <div class="nq-chips">
+        ${chip(qa.date===today,'today', icon('clock')+'Today')}
+        ${chip(qa.date===tom,'tomorrow','Tomorrow')}
+        ${chip(when && qa.date!==today && qa.date!==tom,'time', icon('calendar')+(when && qa.date!==today && qa.date!==tom ? esc(when) : 'Time'))}
+        ${chip(!!qa.pri,'pri', qa.pri?('! '+NW_PRI[qa.pri].t):'! Priority')}
+        ${chip(qa.list,'list', icon('list')+'List')}
+      </div>
+    </div>
+  </div>`;
+}
+function nqToggle(ev){
+  const q = nqS();
+  if(q.open){ q.open = false; render(); return; }
+  q.open = true; q.fresh = true; state._notesFabOpen = false;
+  q.origin = ev;
+  render();
+}
+function nqOpenWorkspace(ev, id){
+  const q = nqS(), s = nwS();
+  if(s.closing) return;
+  const n = id ? ownNotes().find(x=>x.id===id) : null;
+  if(n){ s.sel = n.id; s.draft = nwDraftFromNote(n); s.view = 'list'; s.nav = n.done ? 'done' : 'all'; }
+  q.open = false;
+  nwToggleOpen(ev);
+}
+async function nqQuickAdd(){
+  const q = nqS(), qa = q.qa, el = document.getElementById('nq-quick'); if(!el) return;
+  const raw = (el.value||'').trim();
+  if(!raw){ showToast('Type a note first'); return; }
+  const me = state.session.name;
+  let title = raw, remindAt = (qa.date && qa.time) ? new Date(`${qa.date}T${qa.time}`).toISOString() : null, checklist = [];
+  if(qa.list){
+    const lines = raw.split(/\n|;/).map(x=>x.trim()).filter(Boolean);
+    title = lines.shift() || 'Checklist'; checklist = lines.map(x=>({id:uid('CI'), text:x, done:false}));
+  }
+  const p = nwParseSmart(title); if(p.remindAt && !remindAt){ remindAt = p.remindAt; title = p.title || title; }
+  const note = {id:uid('NOTE'), ownerName:me, text:title, color:NOTE_COLOR_PALETTE[0], remindAt, fired:false, sharedWith:[], done:false, priority:qa.pri||'', checklist, createdAt:new Date().toISOString()};
+  state.personalNotes = [...(state.personalNotes||[]), note];
+  q.qa = {date:'', time:'', pri:'', list:false}; q.quickText = ''; el.value = '';
+  if(q.tab==='done') q.tab = 'today';
+  render();
+  const ok = await save('personalNotes');
+  if(!ok){ state.personalNotes = (state.personalNotes||[]).filter(x=>x.id!==note.id); showToast('Could not save the note: the connection failed. Please try again.', 5000); render(); return; }
+  showToast(remindAt ? 'Saved. Reminder: ' + formatNoteWhen(remindAt) : 'Note saved');
+}
+function nqAttach(){
+  const q = state._nq; if(!q || !q.open || !document.getElementById('nq-pop')) return;
+  const g = id=>document.getElementById(id), root = g('nq-pop');
+  const on = (sel, ev, fn)=>root.querySelectorAll(sel).forEach(el=>el.addEventListener(ev, fn));
+  if(g('nq-close')) g('nq-close').onclick = ()=>{ q.quickText = (g('nq-quick')||{}).value || q.quickText; q.open = false; render(); };
+  if(g('nq-open-ws')) g('nq-open-ws').onclick = e=>{ q.quickText = (g('nq-quick')||{}).value || ''; nqOpenWorkspace(e); };
+  on('[data-nq-tab]','click', e=>{ q.quickText = (g('nq-quick')||{}).value || ''; q.tab = e.currentTarget.dataset.nqTab; render(); });
+  on('[data-nq-more]','click', ()=>{ q.showAllDone = true; render(); });
+  on('[data-nq-open]','click', e=>{ if(e.target.closest('[data-nq-toggle]')) return; nqOpenWorkspace({currentTarget:g('nq-open-ws')}, e.currentTarget.dataset.nqOpen); });
+  on('[data-nq-open]','keydown', e=>{ if(e.key==='Enter' && !e.target.closest('input,button')) nqOpenWorkspace({currentTarget:g('nq-open-ws')}, e.currentTarget.dataset.nqOpen); });
+  on('[data-nq-toggle]','click', e=>{ e.stopPropagation(); q.quickText = (g('nq-quick')||{}).value || ''; nwToggleDone(e.currentTarget.dataset.nqToggle); });
+  if(g('nq-quick')){
+    g('nq-quick').addEventListener('input', e=>{ q.quickText = e.target.value; });
+    g('nq-quick').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); nqQuickAdd(); } });
+  }
+  if(g('nq-add')) g('nq-add').onclick = nqQuickAdd;
+  on('[data-nq-qa]','click', e=>{
+    const k = e.currentTarget.dataset.nqQa, t = g('nq-quick'); if(t) q.quickText = t.value;
+    const pad = v=>String(v).padStart(2,'0');
+    if(k==='today'){ const d = new Date(); d.setHours(d.getHours()+1, 0, 0, 0); q.qa.date = localDateKey(d); q.qa.time = pad(d.getHours())+':00'; }
+    else if(k==='tomorrow'){ const d = new Date(Date.now()+864e5); q.qa.date = localDateKey(d); q.qa.time = '09:00'; }
+    else if(k==='time'){ nwOpenDt('nq'); return; }
+    else if(k==='pri'){ q.qa.pri = q.qa.pri==='' ? 'high' : q.qa.pri==='high' ? 'med' : q.qa.pri==='med' ? 'low' : ''; }
+    else if(k==='list'){ q.qa.list = !q.qa.list; }
+    render(); const el = g('nq-quick'); if(el){ el.focus({preventScroll:true}); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(x){} }
+  });
+}
 /* ===================== Notes workspace (desktop) =====================
    Owner, 2026-12-02: "need desktop version when open and include all features". On a desktop the bell opens a large Notes &
    Reminders WORKSPACE (state._nw): smart lists on the left (All / Today / Overdue / Upcoming / Done, Pinned, Shared with me,
@@ -16554,14 +16709,14 @@ function nwVoice(){
 /* ---------- date / time picker bridge (reuses the clock-face picker of the old panel) ---------- */
 function nwOpenDt(target){
   const s = nwS(); nwCapture();
-  const src = target==='draft' ? s.draft : s.qa;
+  const src = target==='draft' ? s.draft : target==='nq' ? nqS().qa : s.qa;
   s.dtTarget = target;
   state._noteComposeDraft = {text:'', color:NOTE_COLOR_PALETTE[0], date:src.date||'', time:src.time||'', sharedWith:[]};
   openNoteDateTimePicker(); render();
 }
 function nwDtDone(){
   const s = nwS(), c = state._noteComposeDraft; if(!s.dtTarget || !c) return false;
-  const tgt = s.dtTarget==='draft' ? s.draft : s.qa;
+  const tgt = s.dtTarget==='draft' ? s.draft : s.dtTarget==='nq' ? nqS().qa : s.qa;
   if(tgt){ tgt.date = c.date; tgt.time = c.time; }
   s.dtTarget = null; state._noteComposeDraft = null; return true;
 }
@@ -16589,7 +16744,7 @@ function nwAlertAction(act){
   if(act==='s10') nwSnooze(id,'10'); else if(act==='s60') nwSnooze(id,'60'); else if(act==='stom') nwSnooze(id,'tom');
   else if(act==='done') nwToggleDone(id);
   else if(act==='open'){
-    if(nwDesktop()){ const s = nwS(); s.open = true; state._notesFabOpen = false; render(); nwOpenNote(id); }
+    if(nwDesktop()){ const s = nwS(); s.open = true; state._notesFabOpen = false; if(state._nq) state._nq.open = false; render(); nwOpenNote(id); }
     else { state._notesFabOpen = true; state._notesFabFresh = true; render(); }
   }
   else if(act==='order'){ const n = (state.personalNotes||[]).find(x=>x.id===id); render(); if(n && n.link && n.link.id) c2OpenOrder(n.link.id); }
@@ -16604,7 +16759,7 @@ function nwToggleOpen(ev){
   const el = ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect ? ev.currentTarget : null;
   if(el){ const r = el.getBoundingClientRect(); if(r.width){ ox = r.left + r.width/2; oy = r.top + r.height/2; } }
   s.origin = {x:ox, y:oy};
-  s.open = true; state._notesFabOpen = false; s.fresh = true;
+  s.open = true; state._notesFabOpen = false; if(state._nq) state._nq.open = false; s.fresh = true;
   if(!s.sel && s.view==='list'){ const l = nwFiltered(); const first = l[0]; if(first){ s.sel = first.id; s.draft = nwDraftFromNote(first); } }
   render();
 }
@@ -17468,6 +17623,7 @@ function renderShell(freshPage){
   </nav>
   ${renderMoreFabMenu(navGroups)}
   ${renderNotesFab()}
+  ${renderNotesQuick()}
   ${renderNotesWorkspace()}
   ${state.modal ? `<div class="${freshModal?'':'reopen-noanim'}${(state.batchFocusMode && isBatchDisplayActive()) ? ' bf-over' : ''}">${renderModal()}</div>` : ''}
   ${state.toast ? renderToast() : ''}
@@ -29672,7 +29828,7 @@ function attachShellHandlers(){
   if(byIdEl('btn-more-fab-toggle')) byIdEl('btn-more-fab-toggle').onclick = ()=>{ state._moreFabOpen = !state._moreFabOpen; render(); };
   if(byIdEl('more-fab-backdrop')) byIdEl('more-fab-backdrop').onclick = ()=>{ state._moreFabOpen = false; render(); };
   if(byIdEl('btn-notes-fab-toggle')) byIdEl('btn-notes-fab-toggle').onclick = (e)=>{
-    if(nwDesktop()){ nwToggleOpen(e); return; }   // desktop: the big Notes workspace
+    if(nwDesktop()){ if(nwS().open) nwToggleOpen(e); else nqToggle(e); return; }   // desktop: the small popup first ("Open workspace" there opens the big one)
     // Snapshot whatever's currently typed before toggling, so closing-then-reopening (or a
     // color click, which re-renders) never loses a draft someone was mid-way through typing.
     captureNoteComposeDraft();
@@ -29683,7 +29839,7 @@ function attachShellHandlers(){
   // Header bell (mobile): same notes panel, same toggle logic, just triggered from the new
   // brand row instead of the old floating round button (hidden on mobile -- see .notes-fab-btn).
   if(byIdEl('btn-header-notes-toggle')) byIdEl('btn-header-notes-toggle').onclick = (e)=>{
-    if(nwDesktop()){ nwToggleOpen(e); return; }
+    if(nwDesktop()){ if(nwS().open) nwToggleOpen(e); else nqToggle(e); return; }
     captureNoteComposeDraft();
     state._notesFabOpen = !state._notesFabOpen;
     state._notesFabFresh = state._notesFabOpen;
@@ -29771,6 +29927,7 @@ function attachShellHandlers(){
     render();
   }));
   nwAttach();   // Notes workspace + the new reminder alert buttons
+  nqAttach();   // desktop quick popup
   // ---- Custom date/time picker ----
   if(byIdEl('btn-open-note-dt')) byIdEl('btn-open-note-dt').onclick = ()=>{ openNoteDateTimePicker(); render(); };
   if(byIdEl('notes-dt-overlay')) byIdEl('notes-dt-overlay').addEventListener('click', e=>{

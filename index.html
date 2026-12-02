@@ -17171,7 +17171,7 @@ function animateDashboardCharts(){
    The top of the Dashboard is a date card (today, big) plus a week strip you can walk through. Per day it counts
    orders DUE (o.dueDate), RECEIVED (o.createdAt) and COMPLETED (o.completedAt), straight from state.orders, no new
    data. The selected day lives in state._dashDay (YYYY-MM-DD, null = today); it is a view filter, not a history step.
-   The sun / moon animation is one of four small Lottie files in assets/lottie/ (see CREDITS.md there). */
+   The sun / moon / sky is drawn in CSS + SVG ("Sunrise Horizon", see dashSunSvg), no animation files. */
 function dashDateFromKey(key){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key||''); return m ? new Date(+m[1], +m[2]-1, +m[3], 12) : new Date(); }
 function dashShiftDay(key, days){ const d = dashDateFromKey(key); d.setDate(d.getDate()+days); return localDateKey(d); }
 function dashIsoWeek(d){
@@ -17213,35 +17213,6 @@ function dashDateData(selKey){
   const order = {due:0, recv:1, done:2};
   const list = Object.values(rows).sort((a,b)=> Math.min(...a.tags.map(t=>order[t])) - Math.min(...b.tags.map(t=>order[t])) || new Date(b.o.createdAt||0) - new Date(a.o.createdAt||0));
   return { now, todayKey, sel, days, start, end: days[6].d, today: idx[sel], list, overdue };
-}
-// Sun / moon animation. The JSON is fetched once per file (kept as TEXT and parsed fresh for every mount, because
-// lottie edits the object it is given) and every render() rebuilds the page, so mounting carries the old frame over
-// instead of restarting the animation each time something redraws.
-const _todText = {}, _todLoading = {};
-let _todInst = null, _todKeyShown = null;
-function dashTodLoad(key){
-  if(_todText[key]) return Promise.resolve(_todText[key]);
-  if(!_todLoading[key]){
-    const build = (document.querySelector('meta[name="app-build"]')||{}).content || '1';
-    _todLoading[key] = fetch('assets/lottie/tod-' + key + '.json?v=' + build).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
-      .then(t=>{ _todText[key] = t; return t; }).catch(e=>{ delete _todLoading[key]; throw e; });
-  }
-  return _todLoading[key];
-}
-function mountDashTod(){
-  let frame = 0;
-  if(_todInst){ try{ frame = _todInst.currentFrame || 0; _todInst.destroy(); }catch(e){} _todInst = null; }
-  const el = document.getElementById('dash-tod');
-  if(!el || typeof lottie==='undefined') return;
-  const key = el.dataset.tod, sameAsBefore = key === _todKeyShown;
-  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  dashTodLoad(key).then(text=>{
-    if(!document.body.contains(el) || el.firstChild) return;      // redrawn again while the file was loading
-    const anim = lottie.loadAnimation({ container: el, renderer:'svg', loop:true, autoplay:!reduce, animationData: JSON.parse(text) });
-    _todInst = anim; _todKeyShown = key;
-    if(reduce) anim.goToAndStop(Math.round((anim.totalFrames||100)*0.5), true);
-    else if(sameAsBefore && frame) anim.goToAndPlay(frame, true);
-  }).catch(e=>{ console.warn('dashboard animation not loaded', e); });
 }
 // Sunrise Horizon sky pieces: a sun with turning rays (sunrise / day / sunset) or a moon (night); fixed star positions [left %, top %, size px, delay s].
 const DASH_STARS = [[8,12,2,0],[18,30,1.5,.8],[27,9,2,1.6],[36,22,1.5,2.2],[47,8,2,.4],[56,26,1.5,1.2],[66,12,2,2.6],[74,6,1.5,.2],[83,20,2,1.9],[92,10,1.5,1],[12,44,1.5,2.4],[88,38,2,.6],[40,40,1.5,1.4],[70,36,1.5,3]];
@@ -28962,7 +28933,6 @@ async function autoSaveRoleToggle(){
 function attachShellHandlers(){
   const byIdEl = id => document.getElementById(id);
   mountDallyOrbs();
-  mountDashTod();
 
   document.querySelectorAll('[data-nav]').forEach(el=>el.addEventListener('click', (e)=>{
     if(el.tagName==='A' && (e.ctrlKey||e.metaKey||e.shiftKey)) return; // let the browser open it in a new tab/window

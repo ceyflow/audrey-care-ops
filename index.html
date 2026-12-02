@@ -14252,6 +14252,9 @@ function renderTrackSearch(){
    answer that is already fetched. Nothing new is stored or asked from the database. */
 function trackSceneKey(o){
   const st = Number(o.stage)||0;
+  // the office's own "Delivery status" mark (Order inquiry) wins over everything: track_order() returns it for Delivered / Returned only (owner, 2026-12-02: "when we marked delivered status, the tracking panel should update as delivered")
+  if(o.deliveryOutcome==='Delivered') return 'delivered';
+  if(o.deliveryOutcome==='Returned') return 'transit-still';
   if(st<=0) return 'received';
   if(st===1) return 'packing';
   if(st===2) return 'checking';
@@ -14271,6 +14274,7 @@ function trackStatusCopy(o, key){
   if(key==='packing') return 'Our team is carefully packing your items.';
   if(key==='checking') return 'We are preparing your invoice and double-checking every item.';
   if(key==='delivered') return 'Your order has been delivered. Thank you for choosing Audrey Care!';
+  if(key==='transit-still' && o.deliveryOutcome==='Returned') return 'This order could not be delivered and has been returned to us. Please contact us to arrange it again.';
   if(key==='transit-still') return 'Your order is with our delivery team. See the note below.';
   if(o.courierService==='AC Delivery') return 'Your order is on our delivery lorry and heading your way.';
   if(o.courierService==='CityPak') return 'Your order has been handed to CityPak and is on its way to you.';
@@ -14422,7 +14426,7 @@ function renderTrackResult(o){
   // .track-line/.track-fill span the middle 84% of the row (8% inset each side),
   // so the fill's width has to be scaled to that 84%, not the full row width.
   const fillPct = STAGES.length<=1 ? 0 : (stage/(STAGES.length-1))*100*0.84;
-  const statusText = key==='delivered' ? 'Delivered' : STAGES[stage];
+  const statusText = key==='delivered' ? 'Delivered' : (o.deliveryOutcome==='Returned' ? 'Returned' : STAGES[stage]);
   return `
   <div class="tk-scene tk-s-${key}${key==='transit-still'?' tk-still':''}">
     ${trackSceneHtml(key)}

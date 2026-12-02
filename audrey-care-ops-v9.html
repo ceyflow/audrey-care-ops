@@ -1888,6 +1888,9 @@ html{ visibility:hidden; }
   .ol-add:hover{background:#F8FAFC;color:var(--accent-dark);}
   .ol-empty{padding:16px;color:var(--muted);text-align:center;}
   .card:hover{border-color:var(--accent);box-shadow:0 10px 22px rgba(20,25,20,.1);}
+  .rnd-set-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .rnd-set-btn{flex:1;min-width:0;border:1px solid var(--border);background:#fff;font:inherit;font-size:11.5px;font-weight:700;padding:5px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;}
+  .rnd-set-btn.ok{color:#1E7A43;border-color:#BFE3CE;background:#EFFAF3;}.rnd-set-btn.warn{color:#B3302A;border-color:#F1CAC5;background:#FDF1EF;}.rnd-set-btn:hover{filter:brightness(.97);}
   /* ---- Packing board, picked designs (owner, 2026-12-02): dense LIST (olt-*) and colour-top KANBAN (pk / kc-*) ---- */
   .pk .board{grid-template-columns:repeat(var(--pk-n,4),minmax(210px,1fr));gap:14px;}
   @media (max-width:1150px){.pk .board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;}}
@@ -20802,7 +20805,7 @@ function renderRndOutcomeView(kind){
     .sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
   return `
   <div class="landing-section-title" style="margin-bottom:10px;">${esc(label)} <span class="hint">(${projects.length})</span></div>
-  ${(kind==='all'||kind==='unset') && projects.length ? `<div class="hint" style="margin-bottom:10px;">Open a product to set its outcome to Success or Quarantined.</div>` : ''}
+  ${(kind==='all'||kind==='unset') && projects.length ? `<div class="hint" style="margin-bottom:10px;">Use the Set Success / Set Quarantined buttons on a product (or open it) to set its outcome.</div>` : ''}
   ${projects.length===0 ? `<div class="empty-col">None yet</div>` : `
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
     ${projects.map(p=>renderRndCard(p)).join('')}
@@ -20815,7 +20818,24 @@ function renderRndCard(p){
     <div class="top-row"><span class="customer">${esc(p.name)}</span></div>
     ${p.stage===RND_STAGES.length-1 ? `<div style="margin-top:6px;"><span class="rnd-outcome-label ${p.outcome==='success'?'rnd-outcome-success':p.outcome==='quarantined'?'rnd-outcome-quarantined':''}">${p.outcome==='success'?'✓ Success':p.outcome==='quarantined'?'⚠ Quarantined':'Outcome not set'}</span></div>` : ''}
     ${p.outcome==='quarantined' && p.quarantineReason ? `<div class="hint" style="margin-top:4px;">${esc(p.quarantineReason)}</div>` : ''}
+    ${(p.stage===RND_STAGES.length-1 && canEditRndProject()) ? `<div class="rnd-set-row">
+      ${p.outcome!=='success' ? `<button type="button" class="rnd-set-btn ok" data-rnd-set="success" data-rnd-id="${escAttr(p.id)}">✓ ${p.outcome ? 'Mark Success' : 'Set Success'}</button>` : ''}
+      ${p.outcome!=='quarantined' ? `<button type="button" class="rnd-set-btn warn" data-rnd-set="quarantined" data-rnd-id="${escAttr(p.id)}">⚠ ${p.outcome ? 'Quarantine' : 'Set Quarantined'}</button>` : ''}
+    </div>` : ''}
   </div>`;
+}
+// Quick outcome buttons on a Completed product's card (owner, 2026-12-02: "why not set button", on the Completed / Not set list): no need to open the product first.
+function rndQuickQuarantine(id){
+  const openIt = ()=> openPromptModal({
+    title: 'Transfer to Quarantined', sub: 'Moves this product to Completed with a Quarantined outcome.', label: 'Reason',
+    placeholder: 'Why is this product being quarantined?', confirmLabel: 'Transfer',
+    onSubmit: async (value)=>{
+      const reason = (value||'').trim();
+      if(!reason){ showToast('Enter a reason'); openIt(); return; }
+      await quarantineRndProject(id, reason);
+    },
+  });
+  openIt();
 }
 function renderRndChemistsTab(){
   const chemists = state.rndChemists;
@@ -30990,6 +31010,12 @@ function attachShellHandlers(){
   document.querySelectorAll('[data-rnd-view-mode]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.rndView = b.dataset.rndViewMode; render(); }));
   document.querySelectorAll('[data-rnd-outcome-view]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.rndView = 'outcome'; state.filters.rndOutcomeKind = b.dataset.rndOutcomeView; render(); }));
   document.querySelectorAll('[data-delete-rnd-attendance]').forEach(b=>b.addEventListener('click', ()=>deleteRndAttendance(b.dataset.deleteRndAttendance)));
+  document.querySelectorAll('[data-rnd-set]').forEach(b=>b.addEventListener('click', e=>{
+    e.stopPropagation(); e.preventDefault();
+    if(!canEditRndProject()) return;
+    const id = b.dataset.rndId;
+    if(b.dataset.rndSet==='success') rndSetSuccess(id); else rndQuickQuarantine(id);
+  }));
   if(byIdEl('btn-quarantine-rnd')) byIdEl('btn-quarantine-rnd').onclick = ()=>{
     const id = state.modal.split(':')[1];
     // Captured once, before the first prompt ever opens — a retry after an empty submission

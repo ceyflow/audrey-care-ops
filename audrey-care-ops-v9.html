@@ -2174,8 +2174,9 @@ html{ visibility:hidden; }
   .bv-tot{display:inline-flex;align-items:baseline;gap:7px;}
   .bv-tot b{font-size:15px;font-weight:800;color:var(--ink);}
   .bv-tot i{font-style:normal;font-size:12px;color:var(--muted);}
-  .vs-preview{display:flex;justify-content:center;padding:16px;background:var(--bg);border-radius:12px;margin:6px 0 10px;}
-  .vs-preview-card{zoom:2.4;box-shadow:0 1px 6px rgba(20,25,20,.25);background:#fff;}
+  .vs-preview{display:flex;justify-content:safe center;overflow-x:auto;padding:16px;background:var(--bg);border-radius:12px;margin:6px 0 10px;}   /* 'safe' = never cut off on the left when it is wider than the window */
+  .vs-preview-card{zoom:2.4;box-shadow:0 1px 6px rgba(20,25,20,.25);background:#fff;flex:none;}
+  @media (max-width:760px){.vs-preview-card{zoom:1.5;}}   /* a 50 mm label at 2.4x is wider than a phone window */
   @media (max-width:760px){
     .bv-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
     .bv-f-prod,.bv-f-frag,.bv-additem{grid-column:1 / -1;}
@@ -12291,7 +12292,13 @@ async function restoreComplaint(id){
   if(!(await save('complaints'))) return;
   showToast('Complaint restored to the active list');
 }
+let _addingComplaintUpdate = false;
 async function addComplaintUpdate(id){
+  if(_addingComplaintUpdate) return;   // one press at a time: a second press while the first is still saving / uploading added the same update again
+  _addingComplaintUpdate = true;
+  try{ return await _addComplaintUpdateInner(id); } finally { _addingComplaintUpdate = false; }
+}
+async function _addComplaintUpdateInner(id){
   const c = byId(state.complaints, id);
   if(!c) return;
   if(isComplaintLocked(c)){ showToast('This complaint is locked and can no longer be edited'); return; }
@@ -14061,16 +14068,16 @@ function syncBgScrollLock(){
   else { de.classList.remove('bg-locked'); de.style.removeProperty('--sbw'); }
 }
 // Any inner scroller (a wide table on Customers, the Notes lists, a code box ...) keeps its scroll through a redraw of the SAME screen: render() rebuilds the page, so each such
-// element came back at 0 (a wide table jumped back to its first column when anything arrived). Matched by tag + id + classes + position; only for the same screen + window.
-function scrollSig(el){ return (el.id?'#'+el.id:'')+'.'+(typeof el.className==='string'?el.className:'').split(/\s+/).filter(Boolean).slice(0,3).join('.'); }
+// element came back at 0 (a wide table jumped back to its first column when anything arrived). Matched by its position in the page (child indexes from #app); only for the same screen + window.
 function captureInnerScroll(){
   const app = document.getElementById('app'); if(!app) return null;
   const out = [];
   app.querySelectorAll('*').forEach(el=>{
     if(!(el.scrollTop>0 || el.scrollLeft>0)) return;
     if(el.matches('.overlay,.modal,.drawer,#chat-messages')) return;   // those have their own keep logic
-    const sig = scrollSig(el), same = [...app.querySelectorAll(el.tagName)].filter(x=>scrollSig(x)===sig);
-    out.push({sig, tag:el.tagName, n:same.indexOf(el), t:el.scrollTop, l:el.scrollLeft});
+    const path = []; let n = el;   // where it sits in the page: child positions from #app (class names can differ between a fresh and a later render, positions do not)
+    while(n && n!==app && n.parentElement){ path.unshift(Array.prototype.indexOf.call(n.parentElement.children, n)); n = n.parentElement; }
+    out.push({path, tag:el.tagName, t:el.scrollTop, l:el.scrollLeft});
   });
   return out.length ? out : null;
 }
@@ -14078,8 +14085,8 @@ function restoreInnerScroll(list){
   if(!list) return;
   const app = document.getElementById('app'); if(!app) return;
   list.forEach(o=>{
-    const el = [...app.querySelectorAll(o.tag)].filter(x=>scrollSig(x)===o.sig)[o.n];
-    if(el){ if(o.t) el.scrollTop = o.t; if(o.l) el.scrollLeft = o.l; }
+    let el = app; for(const i of o.path){ el = el && el.children[i]; }
+    if(el && el!==app && el.tagName===o.tag){ if(o.t) el.scrollTop = o.t; if(o.l) el.scrollLeft = o.l; }
   });
 }
 let _innerScrollView = null;
@@ -17208,8 +17215,14 @@ async function lorryUploadProof(runId, orderId, file){
   if(!data || !data.publicUrl) throw new Error('No picture link returned');
   return data.publicUrl;
 }
+let _driverStopBusy = false;
 async function submitDriverStop(e){
   e.preventDefault();
+  if(_driverStopBusy) return;   // a redraw while the photo uploads put the Save button back; a second tap uploaded the photo and marked the stop twice
+  _driverStopBusy = true;
+  try{ return await _submitDriverStopInner(e); } finally { _driverStopBusy = false; }
+}
+async function _submitDriverStopInner(e){
   const parts = (state.modal || '').split(':');
   const status = parts[1], orderId = parts.slice(2).join(':');
   const r = state._myRun; if(!r) return;

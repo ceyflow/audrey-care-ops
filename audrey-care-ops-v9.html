@@ -1238,9 +1238,26 @@ html{ visibility:hidden; }
   .nw-overlay{--nw-b:#2F6FE4;--nw-bd:#1E4DB7;--nw-bs:#E8F0FD;--nw-ink:#18213B;--nw-mu:#6B7694;--nw-ln:#E3E9F6;--nw-red:#D8483C;--nw-rs:#FDECEA;--nw-am:#D9930D;--nw-as:#FFF4DC;--nw-gr:#2E9E5B;--nw-gs:#E3F5EB;--nw-pu:#7C5CE0;--nw-ps:#EEE9FC;
     position:fixed;inset:0;z-index:90;background:rgba(14,22,56,.46);display:flex;align-items:center;justify-content:center;padding:24px;font-size:13px;color:var(--nw-ink);}
   .nw-win{width:min(1240px,100%);height:min(780px,100%);background:#fff;border-radius:22px;box-shadow:0 40px 80px -20px rgba(10,16,50,.6);display:flex;flex-direction:column;overflow:hidden;}
-  .nw-win.nw-in{animation:nw-win-in .3s cubic-bezier(.2,.8,.2,1) both;}
-  @keyframes nw-win-in{from{opacity:0;transform:translateY(24px) scale(.96);}to{opacity:1;transform:none;}}
-  @media (prefers-reduced-motion:reduce){.nw-win.nw-in{animation:none;}}
+  /* Opening / closing = "Zoom from the bell" (owner picked animation A of four, 2026-12-02): the window grows out of the bell that was pressed with a spring, its corners
+     relax from a circle to 22 px, the dim fades in, then the parts cascade in; closing is quicker and shrinks back into the bell. The origin is set in nwAttach from the
+     bell's own position. Only transform / opacity / border-radius move. Plays ONLY on the render that opens (class .nw-in) or the click that closes (.nw-out). */
+  .nw-overlay{--nw-ease:cubic-bezier(.22,1,.36,1);--nw-ease2:cubic-bezier(.22,1,.36,1);}
+  @supports (animation-timing-function:linear(0,1)){ .nw-overlay{--nw-ease:linear(0.0,0.0473,0.1585,0.2978,0.4418,0.576,0.6926,0.7887,0.8642,0.9208,0.9614,0.9889,1.0062,1.0159,1.0203,1.0211,1.0198,1.0173,1.0143,1.0112,1.0085,1.0061,1.0041,1.0026,1.0015,1.0007,1.0001,0.9998,0.9996,0.9996,0.9996,0.9996,0.9996,0.9997,0.9998,0.9998,0.9999,0.9999,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1);--nw-ease2:linear(0.0,0.0437,0.1451,0.2712,0.4014,0.5234,0.631,0.7219,0.7959,0.8543,0.8993,0.933,0.9575,0.9749,0.9868,0.9947,0.9996,1.0024,1.0038,1.0043,1.0042,1.0039,1.0034,1.0028,1.0022,1.0018,1.0013,1.001,1.0007,1.0005,1.0003,1.0002,1.0001,1.0001,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1);} }
+  @media (prefers-reduced-motion:no-preference){
+    .nw-overlay.nw-in{animation:nw-dim-in .45s ease-out both;}
+    .nw-win.nw-in{animation:nw-zoom-in 1s var(--nw-ease) both, nw-fade-in .16s ease-out both;}
+    .nw-win.nw-in .nw-cc{animation:nw-rise .55s var(--nw-ease2) both;}
+    .nw-overlay.nw-out{animation:nw-dim-out .34s ease both;pointer-events:none;}
+    .nw-win.nw-out{animation:nw-zoom-out .34s cubic-bezier(.5,0,.75,.2) both, nw-fade-out .14s ease-in .2s both;}
+  }
+  @keyframes nw-zoom-in{from{transform:scale(.05);border-radius:420px;}to{transform:none;border-radius:22px;}}
+  @keyframes nw-zoom-out{from{transform:none;border-radius:22px;}to{transform:scale(.05);border-radius:420px;}}
+  @keyframes nw-fade-in{from{opacity:0;}to{opacity:1;}}
+  @keyframes nw-fade-out{from{opacity:1;}to{opacity:0;}}
+  @keyframes nw-dim-in{from{background-color:rgba(14,22,56,0);}to{background-color:rgba(14,22,56,.46);}}
+  @keyframes nw-dim-out{from{background-color:rgba(14,22,56,.46);}to{background-color:rgba(14,22,56,0);}}
+  @keyframes nw-rise{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+  .notes-fab-btn,.topbar-bell-btn{transition:transform .18s cubic-bezier(.2,.9,.3,1.2);}.notes-fab-btn:active,.topbar-bell-btn:active{transform:scale(.86);}
   .nw-overlay svg,.nw-alert svg{width:16px;height:16px;flex:none;}
   .nw-overlay button,.nw-alert button{font-family:inherit;cursor:pointer;}
   .nw-row{display:flex;align-items:center;gap:8px;}.nw-sp{flex:1;}.nw-mu{color:var(--nw-mu,#6B7694);}.nw-b{font-weight:700;}.nw-sm{font-size:11px;}
@@ -16570,12 +16587,33 @@ function nwAlertAction(act){
   }
   else if(act==='order'){ const n = (state.personalNotes||[]).find(x=>x.id===id); render(); if(n && n.link && n.link.id) c2OpenOrder(n.link.id); }
 }
-function nwToggleOpen(){
+function nwReduced(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function nwToggleOpen(ev){
   const s = nwS(); nwCapture();
-  s.open = !s.open; state._notesFabOpen = false;
-  if(s.open){ s.fresh = true; if(!s.sel && s.view==='list'){ const l = nwFiltered(); const first = l[0]; if(first){ s.sel = first.id; s.draft = nwDraftFromNote(first); } } }
-  else { s.draft = null; s.sel = null; if(s._rec){ try{ s._rec.stop(); }catch(e){} } }
+  if(s.closing) return;
+  if(s.open){ nwCloseAnimated(); return; }
+  // where the window grows from: the bell that was pressed (falls back to the bottom-right corner)
+  let ox = window.innerWidth - 56, oy = window.innerHeight - 70;
+  const el = ev && ev.currentTarget && ev.currentTarget.getBoundingClientRect ? ev.currentTarget : null;
+  if(el){ const r = el.getBoundingClientRect(); if(r.width){ ox = r.left + r.width/2; oy = r.top + r.height/2; } }
+  s.origin = {x:ox, y:oy};
+  s.open = true; state._notesFabOpen = false; s.fresh = true;
+  if(!s.sel && s.view==='list'){ const l = nwFiltered(); const first = l[0]; if(first){ s.sel = first.id; s.draft = nwDraftFromNote(first); } }
   render();
+}
+function nwFinishClose(){
+  const s = nwS(); s.closing = false; s.open = false; s.draft = null; s.sel = null;
+  if(s._rec){ try{ s._rec.stop(); }catch(e){} }
+  render();
+}
+function nwCloseAnimated(){
+  const s = nwS(), root = document.getElementById('notes-ws');
+  if(nwReduced() || !root){ nwFinishClose(); return; }
+  s.closing = true;
+  const win = root.querySelector('.nw-win'), o = s.origin || {x:window.innerWidth-56, y:window.innerHeight-70};
+  if(win){ const r = win.getBoundingClientRect(); win.style.transformOrigin = (o.x - r.left) + 'px ' + (o.y - r.top) + 'px'; win.classList.remove('nw-in'); win.classList.add('nw-out'); }
+  root.classList.remove('nw-in'); root.classList.add('nw-out');
+  setTimeout(nwFinishClose, 360);
 }
 /* ---------- wiring (called from attachShellHandlers) ---------- */
 function nwAttach(){
@@ -16584,8 +16622,19 @@ function nwAttach(){
   if(!s || !s.open || !root) return;
   const q = sel=>root.querySelectorAll(sel), on = (sel, ev, fn)=>q(sel).forEach(el=>el.addEventListener(ev, fn));
   const g = id=>document.getElementById(id);
-  if(s.fresh){ s.fresh = false; const w = root.querySelector('.nw-win'); if(w) w.classList.add('nw-in'); }
-  if(g('nw-close')) g('nw-close').onclick = ()=>nwToggleOpen();
+  if(s.fresh){
+    s.fresh = false;
+    const w = root.querySelector('.nw-win');
+    if(w && !nwReduced()){
+      const r = w.getBoundingClientRect(), o = s.origin || {x:window.innerWidth-56, y:window.innerHeight-70};
+      w.style.transformOrigin = (o.x - r.left) + 'px ' + (o.y - r.top) + 'px';
+      let i = 0; w.querySelectorAll('.nw-wh, .nw-ri, .nw-it, .nw-det > *, .nw-qa, .nw-mh').forEach(el=>{ el.classList.add('nw-cc'); el.style.animationDelay = (.2 + Math.min(i,16)*.03).toFixed(2) + 's'; i++; });
+      w.classList.add('nw-in'); root.classList.add('nw-in');
+      setTimeout(()=>{ w.classList.remove('nw-in'); root.classList.remove('nw-in'); w.querySelectorAll('.nw-cc').forEach(el=>{ el.classList.remove('nw-cc'); el.style.animationDelay = ''; }); }, 1500);
+    }
+  }
+  if(s.closing){ const w2 = root.querySelector('.nw-win'); if(w2){ const r = w2.getBoundingClientRect(), o = s.origin || {x:window.innerWidth-56, y:window.innerHeight-70}; w2.style.transformOrigin = (o.x - r.left) + 'px ' + (o.y - r.top) + 'px'; w2.classList.add('nw-out'); root.classList.add('nw-out'); } }
+  if(g('nw-close')) g('nw-close').onclick = ()=>nwCloseAnimated();
   if(g('nw-new')) g('nw-new').onclick = nwNewNote;
   if(g('nw-search')){
     g('nw-search').addEventListener('input', e=>{ s.q = e.target.value; nwCapture(); const caret = e.target.selectionStart; render(); const el = g('nw-search'); if(el){ el.focus(); try{ el.setSelectionRange(caret, caret); }catch(x){} } });
@@ -29615,8 +29664,8 @@ function attachShellHandlers(){
   }));
   if(byIdEl('btn-more-fab-toggle')) byIdEl('btn-more-fab-toggle').onclick = ()=>{ state._moreFabOpen = !state._moreFabOpen; render(); };
   if(byIdEl('more-fab-backdrop')) byIdEl('more-fab-backdrop').onclick = ()=>{ state._moreFabOpen = false; render(); };
-  if(byIdEl('btn-notes-fab-toggle')) byIdEl('btn-notes-fab-toggle').onclick = ()=>{
-    if(nwDesktop()){ nwToggleOpen(); return; }   // desktop: the big Notes workspace
+  if(byIdEl('btn-notes-fab-toggle')) byIdEl('btn-notes-fab-toggle').onclick = (e)=>{
+    if(nwDesktop()){ nwToggleOpen(e); return; }   // desktop: the big Notes workspace
     // Snapshot whatever's currently typed before toggling, so closing-then-reopening (or a
     // color click, which re-renders) never loses a draft someone was mid-way through typing.
     captureNoteComposeDraft();
@@ -29626,8 +29675,8 @@ function attachShellHandlers(){
   };
   // Header bell (mobile): same notes panel, same toggle logic, just triggered from the new
   // brand row instead of the old floating round button (hidden on mobile -- see .notes-fab-btn).
-  if(byIdEl('btn-header-notes-toggle')) byIdEl('btn-header-notes-toggle').onclick = ()=>{
-    if(nwDesktop()){ nwToggleOpen(); return; }
+  if(byIdEl('btn-header-notes-toggle')) byIdEl('btn-header-notes-toggle').onclick = (e)=>{
+    if(nwDesktop()){ nwToggleOpen(e); return; }
     captureNoteComposeDraft();
     state._notesFabOpen = !state._notesFabOpen;
     state._notesFabFresh = state._notesFabOpen;

@@ -1880,6 +1880,41 @@ html{ visibility:hidden; }
   .ol-add:hover{background:#F8FAFC;color:var(--accent-dark);}
   .ol-empty{padding:16px;color:var(--muted);text-align:center;}
   .card:hover{border-color:var(--accent);box-shadow:0 10px 22px rgba(20,25,20,.1);}
+  /* ---- Packing board, picked designs (owner, 2026-12-02): dense LIST (olt-*) and colour-top KANBAN (pk / kc-*) ---- */
+  .pk .board{grid-template-columns:repeat(var(--pk-n,4),minmax(210px,1fr));gap:14px;}
+  @media (max-width:1150px){.pk .board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;}}
+  .pk-col{border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(30,50,110,.08);border:0;}
+  .pk-col .column-head{border-bottom:0;padding:10px 14px;border-radius:0;}
+  .pk-col .column-head .name{font-weight:800;font-size:12.5px;}
+  .pk-col .column-head .count{background:rgba(255,255,255,.26);color:#fff;font-weight:800;}
+  .pk-col .column-body{padding:10px;gap:8px;}
+  .pk-col .empty-col{border:0;padding:16px 6px;color:var(--muted);}
+  .card.kc{border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:5px;border-color:#E8ECF6;}
+  .kc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .kc-num{font-size:15px;font-weight:800;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .kc-name{font-size:12px;color:#51608A;line-height:1.35;}
+  .kc-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .kc-mi{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:var(--muted);min-width:0;flex-wrap:wrap;}.kc-mi i{font-style:normal;opacity:.6;}
+  .kc-w{display:inline-flex;align-items:center;gap:3px;}.kc-w svg{width:11px;height:11px;}.kc-w.warn{color:#A8700A;}.kc-w.late{color:#C23B31;}
+  .kc-d.late{color:#C23B31;}.kc-d.today{color:#A8700A;}
+  .kc-note{padding:4px 8px;border-radius:7px;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--bg);color:var(--muted);}
+  .olt-av{width:22px;height:22px;border-radius:50%;background:#2F5BE8;background:var(--accent-dark,#2F5BE8);color:#fff;font-size:9px;font-weight:800;display:inline-grid;place-items:center;flex:none;letter-spacing:0;}
+  .ol-compact .card.kc{padding:6px 9px;gap:3px;}
+  .ol-box:has(.olt-inner){overflow-x:auto;}
+  .olt-head,.ol-row.olt{display:grid;grid-template-columns:var(--ol-cols);align-items:center;column-gap:10px;}
+  .olt-head{padding:9px 16px 8px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7A86A6;background:#F8FAFD;border-bottom:1px solid #EEF1F5;}
+  .ol-row.olt{flex-wrap:nowrap;padding:9px 16px;font-size:12.5px;}
+  .olt>*{min-width:0;}
+  .olt-cust{display:flex;flex-direction:column;gap:1px;min-width:0;}.olt-cust .ol-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .olt-note{font-size:11px;font-weight:600;color:#955F05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .olt-prod{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .olt-num{font-variant-numeric:tabular-nums;}
+  .olt .ol-chip{font-size:11px;padding:3px 10px;gap:6px;}.olt-dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+  .olt-prog{display:flex;gap:3px;}.olt-prog i{width:15px;height:5px;border-radius:3px;background:#E3E8F5;}.olt-prog i.on{background:var(--c);}
+  .olt-due{font-weight:700;color:var(--muted);}.olt-due.late{color:#C23B31;}.olt-due.today{color:#A8700A;}
+  .olt-wait{font-weight:600;color:var(--muted);}.olt-wait.warn{color:#A8700A;font-weight:700;}.olt-wait.late{color:#C23B31;font-weight:700;}.olt-wait.mu{opacity:.5;}
+  .olt-nx{text-align:right;}.olt .ol-next{margin-left:0;padding:4px 9px;font-size:11.5px;}
+  .ol-compact .ol-row.olt{padding:5px 16px;}
   .card.dragging{opacity:.45;}
   /* Liquid Glass, mobile: the kanban cards on Orders/Packing/Blending/R&D's mobile board view. */
   @media (max-width:760px){
@@ -18890,13 +18925,16 @@ function renderOrdersPage(){
 function ordersLayout(){
   if(!state._ordersLayout){
     let v = {}; try{ v = JSON.parse(localStorage.getItem('audrey_orders_layout')||'{}') || {}; }catch(e){}
-    const f = v.fields || {}, k = v.kfields || {};
+    // Layout v2 (owner, 2026-12-02: the dense List and the colour-top Kanban): an older saved choice of WHICH FIELDS to show is dropped once, so the new default
+    // look (due date, waiting time and assignee on) shows; mode, size, order, filters, hidden lines and folds are kept.
+    const f = v.ver>=2 ? (v.fields || {}) : {}, k = v.ver>=2 ? (v.kfields || {}) : {};
     state._ordersLayout = {
+      ver: 2,
       mode: v.mode==='list' ? 'list' : 'kanban',
       // the fields of the LIST rows ...
-      fields:{num:f.num!==false, stage:f.stage!==false, priority:f.priority!==false, assignee:f.assignee!==false, due:f.due!==false, note:f.note!==false, product:f.product===true, wait:f.wait===true, next:f.next!==false},
+      fields:{num:f.num!==false, stage:f.stage!==false, priority:f.priority!==false, assignee:f.assignee!==false, due:f.due!==false, note:f.note!==false, product:f.product===true, wait:f.wait!==false, next:f.next!==false},
       // ... and of the KANBAN cards (the first three are what a card always showed, so the board looks the same until someone switches more on)
-      kfields:{num:k.num!==false, priority:k.priority!==false, note:k.note!==false, assignee:k.assignee===true, due:k.due===true, product:k.product===true, wait:k.wait===true},
+      kfields:{num:k.num!==false, priority:k.priority!==false, note:k.note!==false, assignee:k.assignee!==false, due:k.due!==false, product:k.product===true, wait:k.wait!==false},
       density: v.density==='compact' ? 'compact' : 'comfortable',
       sort: ['priority','due','waiting'].includes(v.sort) ? v.sort : 'priority',
       summary: v.summary===true, hidePicked: v.hidePicked===true,
@@ -19044,26 +19082,48 @@ function olStatusIcon(o){
   const a = i/(n-1)*2*Math.PI, x = (12+6.2*Math.sin(a)).toFixed(2), y = (12-6.2*Math.cos(a)).toFixed(2);
   return `<span class="ol-st" style="color:${st.c}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12V5.8A6.2 6.2 0 0 1 ${x} ${y}Z" fill="currentColor" stroke="none"/></svg></span>`;
 }
+// The dense LIST (owner picked "3 - Dense list board", 2026-12-02): ONE table look, a row per order, grouped by delivery line. The columns follow the field switches
+// (olCols); header and rows share the same grid template (--ol-cols) so they line up across every delivery line.
+function olCols(f){
+  const c = [];
+  if(f.num) c.push(['num','Order','90px']);
+  c.push(['cust','Customer','minmax(140px,1.6fr)']);
+  if(f.stage){ c.push(['stage','Stage','156px']); c.push(['prog','Progress','80px']); }
+  if(f.priority) c.push(['pri','Priority','74px']);
+  if(f.due) c.push(['due','Due','60px']);
+  if(f.wait) c.push(['wait','Waiting','66px']);
+  if(f.assignee) c.push(['who','Assigned','58px']);
+  if(f.next) c.push(['next','','132px']);
+  return c;
+}
+function olColsStyle(f){ return `--ol-cols:${olCols(f).map(c=>c[2]).join(' ')}`; }
+// the narrowest the table may get before it scrolls sideways instead of squeezing (fixed columns + the customer column's minimum + gaps + padding)
+function olMinWidth(f){ const c = olCols(f); return c.reduce((n,x)=>n+(parseInt(String(x[2]).replace(/^minmax\(/,''),10)||0), 0) + (c.length-1)*10 + 32; }
+function olHeaderHtml(f){ return `<div class="olt-head" style="${olColsStyle(f)}">${olCols(f).map(c=>`<span>${c[1]}</span>`).join('')}</div>`; }
+function olAvatar(name){ const n = String(name||'').trim(); return n ? `<span class="olt-av" title="${escAttr(n)}">${esc(initials(n))}</span>` : ''; }
 const OL_NEXT_SHORT = {0:'Start processing', 1:'To checking', 2:'Mark picked up'};
 function olRow(o, f){
   const last = STAGES.length-1, done = o.stage>=last;
-  const pr = PRIORITIES.includes(o.priority) ? o.priority : 'Medium', pc = {High:'#E0483E', Medium:'#EE8F1F', Low:'#2E9E5B'}[pr];
-  const st = STAGE_STYLE[STAGE_KEYS[Math.max(0, Math.min(last, o.stage||0))]] || STAGE_STYLE[STAGE_KEYS[0]];
+  const si = Math.max(0, Math.min(last, o.stage||0));
+  const pr = PRIORITIES.includes(o.priority) ? o.priority : 'Medium';
+  const st = STAGE_STYLE[STAGE_KEYS[si]] || STAGE_STYLE[STAGE_KEYS[0]];
   const note = stripTags(o.notes||'').trim();
   const prod = oqProductLines(o.product)[0] || '';
-  const overdue = orderIsOverdue(o);
-  const bits = [];
-  if(f.num) bits.push(`<span class="ol-num">${esc(o.orderNumber||o.id)}</span>`);
-  if(f.stage) bits.push(done ? `<span class="ol-chip ol-chip-done">${OL_ICON.cal}Completed${o.completedAt?' '+esc(olDueText(localDateKey(o.completedAt))):''}</span>` : `<span class="ol-chip" style="color:${st.c};background:${st.bg}">${esc(STAGES[o.stage]||'')}</span>`);
-  if(f.priority) bits.push(`<span class="ol-pri" style="color:${pc}">${OL_ICON.flag(pc)}${pr}</span>`);
-  if(f.assignee && o.assignee) bits.push(`<span class="ol-who"><i>${esc(String(o.assignee).trim().charAt(0).toUpperCase())}</i>${esc(o.assignee)}</span>`);
-  if(f.due && o.dueDate) bits.push(`<span class="ol-due${overdue?' late':''}">${OL_ICON.cal}Due ${esc(olDueText(o.dueDate))}</span>`);
-  if(f.wait) bits.push(olWaitChip(o));
-  if(f.product && prod) bits.push(`<span class="ol-prod" title="${escAttr(prod)}">${esc(prod)}</span>`);
-  if(f.note && note) bits.push(`<span class="ol-note" ${o.color?`style="background:${escAttr(o.color)}1f;color:${escAttr(o.color)}"`:''} title="${escAttr(note)}">${OL_ICON.note}<span>${esc(note)}</span></span>`);
+  const overdue = orderIsOverdue(o), today = !!o.dueDate && o.dueDate===todayStr() && !done;
+  const cells = [];
+  if(f.num) cells.push(`<span class="ol-num olt-num">${esc(o.orderNumber||o.id)}</span>`);
+  cells.push(`<span class="olt-cust"><span class="ol-name">${esc(o.customer)}</span>${(f.note && note) ? `<span class="olt-note" ${o.color?`style="color:${escAttr(o.color)}"`:''} title="${escAttr(note)}">${esc(note)}</span>` : ''}${(f.product && prod) ? `<span class="olt-prod" title="${escAttr(prod)}">${esc(prod)}</span>` : ''}</span>`);
+  if(f.stage){
+    cells.push(done ? `<span><span class="ol-chip ol-chip-done">${OL_ICON.cal}Completed${o.completedAt?' '+esc(olDueText(localDateKey(o.completedAt))):''}</span></span>` : `<span><span class="ol-chip" style="color:${st.c};background:${st.bg}"><i class="olt-dot" style="background:${st.c}"></i>${esc(STAGES[o.stage]||'')}</span></span>`);
+    cells.push(`<span class="olt-prog" style="--c:${st.c}" title="Step ${si+1} of ${STAGES.length}">${STAGES.map((_,k)=>`<i class="${k<=si?'on':''}"></i>`).join('')}</span>`);
+  }
+  if(f.priority) cells.push(`<span><span class="pill pill-${pr.toLowerCase()}">${pr}</span></span>`);
+  if(f.due) cells.push(`<span class="olt-due${overdue?' late':today?' today':''}">${o.dueDate ? esc(olDueText(o.dueDate)) : '—'}</span>`);
+  if(f.wait) cells.push(done ? `<span class="olt-wait mu" title="${escAttr(oqWaitLabel(o))}">—</span>` : `<span class="olt-wait${oqWaitClass(o)}" title="${escAttr(oqWaitLabel(o))}">${esc(oqAgo(oqStageSince(o)) || 'now')}</span>`);
+  if(f.assignee) cells.push(`<span>${olAvatar(o.assignee)}</span>`);
   // the way to move an order on from the list (the Kanban does it by dragging): the same rule and the same button text as the phone queue
-  if(f.next && !done && canAdvance(o.stage)) bits.push(`<button type="button" class="ol-next" data-ol-advance="${escAttr(o.id)}" title="${escAttr(NEXT_ACTION_LABEL[o.stage]||'')}">${esc(OL_NEXT_SHORT[o.stage]||'Next')} ›</button>`);
-  return `<div class="ol-row${done?' ol-done':''}" data-order-row="${escAttr(o.id)}" role="button" tabindex="0">${olStatusIcon(o)}<span class="ol-name">${esc(o.customer)}</span>${bits.join('')}</div>`;
+  if(f.next) cells.push((!done && canAdvance(o.stage)) ? `<span class="olt-nx"><button type="button" class="ol-next" data-ol-advance="${escAttr(o.id)}" title="${escAttr(NEXT_ACTION_LABEL[o.stage]||'')}">${esc(OL_NEXT_SHORT[o.stage]||'Next')} ›</button></span>` : `<span></span>`);
+  return `<div class="ol-row olt${done?' ol-done':''}" style="${olColsStyle(f)}" data-order-row="${escAttr(o.id)}" role="button" tabindex="0">${cells.join('')}</div>`;
 }
 function renderDeliveryListSection(line, visible, active){
   const cfg = ordersLayout(), f = cfg.fields, fold = !!cfg.collapsed[line.key];
@@ -19077,10 +19137,10 @@ function renderDeliveryListSection(line, visible, active){
   <div class="board-section orders-d-only ol-sec-wrap${cfg.density==='compact'?' ol-compact':''}">
     <div class="ol-head">
       <button type="button" class="ol-fold" data-ol-fold="${escAttr(line.key)}" aria-expanded="${!fold}" aria-label="${fold?'Expand':'Collapse'} ${escAttr(line.label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${fold?'<path d="M9 5l8 7-8 7z"/>':'<path d="M5 9l7 8 7-8z"/>'}</svg></button>
-      <h3>${esc(line.label)}</h3><span class="ol-count">${filtered ? rows.length+' of '+all.length : all.length}</span>
+      <h3>${esc(line.label)}</h3><span class="ol-count">${filtered ? rows.length+' of '+all.length : all.length} order${all.length===1?'':'s'}</span>
       ${all.length ? `<span class="ol-prog" title="${doneN} of ${all.length} picked up"><b>${pct}%</b><span class="ol-bar">${segs.map(x=>{ const stl = STAGE_STYLE[STAGE_KEYS[x.i]] || STAGE_STYLE[STAGE_KEYS[0]]; return `<span class="ol-seg" style="flex:${x.n};background:${stl.c}"><em>${x.n}</em></span>`; }).join('')}</span></span>` : ''}
     </div>
-    ${fold ? '' : `<div class="ol-box">${rows.map(o=>olRow(o, f)).join('') || `<div class="ol-empty">${filtered ? 'No orders match' : 'No orders here yet'}</div>`}${canCreate ? `<button type="button" class="ol-add" data-new-order-courier="${escAttr(line.key)}">${OL_ICON.plus}<span>New order</span></button>` : ''}</div>`}
+    ${fold ? '' : `<div class="ol-box"><div class="olt-inner" style="min-width:${olMinWidth(f)}px">${rows.length ? olHeaderHtml(f) : ''}${rows.map(o=>olRow(o, f)).join('') || `<div class="ol-empty">${filtered ? 'No orders match' : 'No orders here yet'}</div>`}${canCreate ? `<button type="button" class="ol-add" data-new-order-courier="${escAttr(line.key)}">${OL_ICON.plus}<span>New order</span></button>` : ''}</div></div>`}
   </div>`;
 }
 /* ===================== Box Count (daily packing log) ===================== */
@@ -19463,13 +19523,13 @@ function renderUnassignedBoardSection(active){
 function renderDeliveryBoardSection(line, active){
   const lineOrders = ordersInLine(active, line.key);
   return `
-  <div class="board-section orders-d-only${ordersLayout().density==='compact'?' ol-compact':''}">
+  <div class="board-section pk orders-d-only${ordersLayout().density==='compact'?' ol-compact':''}">
     <div class="board-section-title" style="display:flex;align-items:center;gap:14px;">
       <button type="button" class="ol-fold" data-ol-fold="${escAttr(line.key)}" aria-expanded="${!ordersLayout().collapsed[line.key]}" aria-label="${ordersLayout().collapsed[line.key]?'Expand':'Collapse'} ${escAttr(line.label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ordersLayout().collapsed[line.key]?'<path d="M9 5l8 7-8 7z"/>':'<path d="M5 9l7 8 7-8z"/>'}</svg></button>
       <span>${esc(line.label)}</span>
       ${state.session && roleCan(state.session.role, 'orders_create') ? `<button type="button" class="btn btn-primary btn-sm" data-new-order-courier="${escAttr(line.key)}">+ New order</button>` : ''}
     </div>
-    ${ordersLayout().collapsed[line.key] ? '' : `<div class="board">
+    ${ordersLayout().collapsed[line.key] ? '' : `<div class="board" style="--pk-n:${ordersLayout().hidePicked ? STAGES.length-1 : STAGES.length}">
       ${STAGES.map((stageName,i)=>(ordersLayout().hidePicked && i===STAGES.length-1) ? '' : renderColumn(stageName, i, lineOrders, line.key)).join('')}
     </div>`}
   </div>`;
@@ -19700,8 +19760,8 @@ function renderColumn(stageName, i, sourceOrders, courierKey){
   const key = STAGE_KEYS[i]; const style = STAGE_STYLE[key];
   const orders = (sourceOrders || activeOrders()).filter(o=>o.stage===i).sort((a,b)=>boardOrderOf(a)-boardOrderOf(b));
   return `
-  <div class="column">
-    <div class="column-head" style="background:${style.bg};color:${style.c};">
+  <div class="column pk-col">
+    <div class="column-head" style="background:${style.c};color:#fff;">
       <span class="name">${stageName}</span><span class="count">${orders.length}</span>
     </div>
     <div class="column-body" data-stage="${i}" ${courierKey!==undefined?`data-courier="${escAttr(courierKey)}"`:''}>
@@ -19719,21 +19779,21 @@ function renderCard(o){
   const dragOn = state.session && roleCan(state.session.role, 'orders_drag') && (orderDragEnabled() || state.session.role === 'Sub Admin') && ordersFilterCount()===0;
   const cardStyle = `${dragOn?'cursor:grab;':''}${o.color?`border-left:4px solid ${o.color};`:''}`;
   const noteText = stripTags(o.notes||'').trim();
-  const kf = ordersLayout().kfields;
-  const extras = [];
-  if(kf.due && o.dueDate) extras.push(`<span class="kx-due${orderIsOverdue(o)?' late':''}">Due ${esc(olDueText(o.dueDate))}</span>`);
-  if(kf.assignee && o.assignee) extras.push(`<span class="kx-who">${esc(o.assignee)}</span>`);
-  if(kf.wait) extras.push(olWaitChip(o));
+  const kf = ordersLayout().kfields, last = STAGES.length-1, done = o.stage>=last;
+  // The colour-top Kanban card (owner picked "4 - Solid colour tops", 2026-12-02): big order number + priority, the customer under it, then waiting time + due date and the owner's initials.
+  const overdue = orderIsOverdue(o), dueToday = !!o.dueDate && o.dueDate===todayStr() && !done;
+  const metaBits = [];
+  if(kf.wait) metaBits.push(done ? `<span class="kc-w">✓ ${esc(oqAgo(oqStageSince(o)) || 'just now')} ago</span>` : `<span class="kc-w${oqWaitClass(o)}">${OL_ICON.clock}${esc(oqAgo(oqStageSince(o)) || 'now')}</span>`);
+  if(kf.due && o.dueDate) metaBits.push(`<span class="kc-d${overdue?' late':dueToday?' today':''}">due ${esc(olDueText(o.dueDate))}</span>`);
+  const who = (kf.assignee && o.assignee) ? olAvatar(o.assignee) : '';
   const prodLine = kf.product ? (oqProductLines(o.product)[0] || '') : '';
   return `
-  <div class="card" data-order="${o.id}" draggable="${dragOn?'true':'false'}" ${cardStyle?`style="${cardStyle}"`:''}>
-    <div class="top-row"><span class="customer">${esc(o.customer)}</span>${kf.num ? `<span class="order-id">${esc(o.orderNumber||o.id)}</span>` : ''}</div>
-    ${kf.priority ? `<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;">
-      <span class="pill pill-${priority.toLowerCase()}">${priority}</span>
-    </div>` : ''}
-    ${extras.length ? `<div class="kx">${extras.join('')}</div>` : ''}
+  <div class="card kc" data-order="${o.id}" draggable="${dragOn?'true':'false'}" ${cardStyle?`style="${cardStyle}"`:''}>
+    <div class="kc-top"><span class="kc-num">${esc(kf.num ? (o.orderNumber||o.id) : o.customer)}</span>${kf.priority ? `<span class="pill pill-${priority.toLowerCase()}">${priority}</span>` : ''}</div>
+    ${kf.num ? `<div class="kc-name">${esc(o.customer)}</div>` : ''}
+    ${(metaBits.length || who) ? `<div class="kc-meta"><span class="kc-mi">${metaBits.join('<i>·</i>')}</span>${who}</div>` : ''}
     ${prodLine ? `<div class="kx-prod" title="${escAttr(prodLine)}">${esc(prodLine)}</div>` : ''}
-    ${(kf.note && noteText) ? `<div style="margin-top:6px;padding:4px 7px;border-radius:6px;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${o.color?`background:${o.color}1f;color:${o.color};`:'background:var(--bg);color:var(--muted);'}" title="${escAttr(noteText)}">${esc(noteText)}</div>` : ''}
+    ${(kf.note && noteText) ? `<div class="kc-note" ${o.color?`style="background:${o.color}1f;color:${o.color};"`:''} title="${escAttr(noteText)}">${esc(noteText)}</div>` : ''}
   </div>`;
 }
 

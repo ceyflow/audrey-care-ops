@@ -165,7 +165,8 @@ html{ visibility:hidden; }
   .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--danger);display:inline-block;margin-right:7px;animation:pulse-dot 1.8s infinite;}
   @keyframes pulse-dot{0%{box-shadow:0 0 0 0 rgba(177,75,63,.5);}70%{box-shadow:0 0 0 7px rgba(177,75,63,0);}100%{box-shadow:0 0 0 0 rgba(177,75,63,0);}}
 
-  .toast{position:fixed;bottom:60px;right:22px;max-width:380px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;box-shadow:0 10px 28px rgba(0,0,0,.2);z-index:300;animation:toast-pop-in .38s cubic-bezier(.34,1.56,.64,1);}
+  .toast{position:fixed;bottom:60px;right:22px;max-width:380px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;box-shadow:0 10px 28px rgba(0,0,0,.2);z-index:300;}
+  .toast.t-new{animation:toast-pop-in .38s cubic-bezier(.34,1.56,.64,1);}   /* the pop plays ONCE, when the message appears: a redraw while it is on screen used to pop it again */
   /* ---------------- Chat ("Clean" look, owner's choice 2026-11-14): light and airy, blue accent ---------------- */
   .wa,.wa-gi-overlay{--wa-blue:#2f6bff;--wa-blue-d:#1f4fd1;--wa-blue-soft:#eef3ff;--wa-bub:#eceef4;--wa-ink:#0b1220;--wa-mute:#6b7490;--wa-line:#e8eaf0;--wa-hair:#dfe3ec;}
   .wa{display:flex;height:calc(100vh - 190px);min-height:460px;background:#fff;border:1px solid var(--wa-line);border-radius:16px;overflow:hidden;color:var(--wa-ink);}
@@ -330,7 +331,8 @@ html{ visibility:hidden; }
   .wa-gi-act{border:none;background:none;text-align:left;padding:12px 16px;font-size:15px;cursor:pointer;color:var(--wa-ink);display:flex;align-items:center;gap:10px;}
   .wa-gi-act:hover{background:var(--wa-blue-soft);}
   .wa-gi-act-danger{color:#c0392b;}
-  .chat-notice{position:fixed;top:calc(20px + env(safe-area-inset-top));right:22px;background:#fff;border:1px solid var(--border);border-left:5px solid var(--accent);color:var(--ink);padding:18px 22px;border-radius:12px;display:flex;align-items:flex-start;gap:14px;max-width:440px;min-width:300px;box-shadow:0 18px 44px rgba(30,60,40,.2);z-index:320;cursor:pointer;animation:toast-in .28s ease;}
+  .chat-notice{position:fixed;top:calc(20px + env(safe-area-inset-top));right:22px;background:#fff;border:1px solid var(--border);border-left:5px solid var(--accent);color:var(--ink);padding:18px 22px;border-radius:12px;display:flex;align-items:flex-start;gap:14px;max-width:440px;min-width:300px;box-shadow:0 18px 44px rgba(30,60,40,.2);z-index:320;cursor:pointer;}
+  .chat-notice.cn-new{animation:toast-in .28s ease;}
   .chat-notice:hover{background:var(--bg);}
   .chat-notice-icon{font-size:26px;line-height:1;margin-top:1px;}
   .chat-notice-sender{font-weight:700;font-size:14.5px;color:var(--accent-dark);margin-bottom:4px;}
@@ -409,7 +411,8 @@ html{ visibility:hidden; }
   /* Swipe-to-reply: the reply icon that fades in as a bubble row is dragged sideways. */
   .chat-swipe-hint{position:absolute;top:50%;transform:translateY(-50%);color:var(--accent-dark);font-size:16px;opacity:0;pointer-events:none;transition:opacity .08s;}
   .toast svg{width:18px;height:18px;flex-shrink:0;}
-  .toast svg path{stroke-dasharray:28;stroke-dashoffset:28;animation:check-draw .45s ease forwards .1s;}
+  .toast svg path{stroke-dasharray:28;stroke-dashoffset:0;}
+  .toast.t-new svg path{stroke-dashoffset:28;animation:check-draw .45s ease forwards .1s;}
   @keyframes check-draw{to{stroke-dashoffset:0;}}
 
   .btn svg{width:14px;height:14px;transition:transform .2s ease;vertical-align:-2px;margin-right:4px;}
@@ -1224,20 +1227,24 @@ html{ visibility:hidden; }
      labels under each icon reads faster for an 8-item "everything else" list than an arc of
      bare icons does). */
   .more-fab-hub{display:none;}
-  .more-fab-backdrop{position:fixed;inset:0;z-index:46;background:rgba(20,25,20,.28);opacity:0;animation:more-fade .2s ease forwards;}
+  .more-fab-backdrop{position:fixed;inset:0;z-index:46;background:rgba(20,25,20,.28);}
   /* bottom: 67px is .mobile-tabbar's own rendered height (13px top padding + .mobile-tab's
      8px+25px-icon+8px + 13px bottom padding, before the safe-area inset) — sitting the sheet
      flush on top of it. The 86px used elsewhere (main.page's scroll clearance) is a deliberately
      bigger buffer, not the tab bar's actual height, so reusing it here left a visible gap. */
-  .more-fab-sheet{position:fixed;left:0;right:0;bottom:calc(67px + env(safe-area-inset-bottom));z-index:47;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -10px 28px rgba(20,25,20,.16);padding:18px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);animation:more-slide .3s cubic-bezier(.22,1,.36,1) forwards;}
+  .more-fab-sheet{position:fixed;left:0;right:0;bottom:calc(67px + env(safe-area-inset-bottom));z-index:47;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -10px 28px rgba(20,25,20,.16);padding:18px 18px calc(18px + env(safe-area-inset-bottom));}
   .more-fab-handle{width:36px;height:4px;border-radius:6px;background:var(--border);margin:0 auto 16px;}
   .more-fab-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 8px;}
   .more-fab-item{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;color:var(--ink);text-align:center;}
   .more-fab-act{width:46px;height:46px;border-radius:12px;background:var(--bg);color:var(--accent-dark);display:flex;align-items:center;justify-content:center;}
   .more-fab-act svg{width:19px;height:19px;}
   .more-fab-item span{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.25;}
-  @keyframes more-slide{to{transform:translateY(0);}}
-  @keyframes more-fade{to{opacity:1;}}
+  /* the More sheet slides up ONLY on the render that opens it (.mf-anim, from state._moreFabFresh); a redraw while it is open used to hide it and slide it up again */
+  .mf-anim .more-fab-backdrop{animation:more-fade .2s ease both;}
+  .mf-anim .more-fab-sheet{animation:more-slide .3s cubic-bezier(.22,1,.36,1) both;}
+  @media (prefers-reduced-motion:reduce){.mf-anim .more-fab-backdrop,.mf-anim .more-fab-sheet{animation:none;}}
+  @keyframes more-slide{from{transform:translateY(100%);}to{transform:translateY(0);}}
+  @keyframes more-fade{from{opacity:0;}to{opacity:1;}}
   @media (max-width:760px){
     .more-fab-hub{display:block;}
   }
@@ -1381,11 +1388,12 @@ html{ visibility:hidden; }
   .nw-wd .h{font-size:10px;font-weight:800;color:var(--nw-mu);letter-spacing:.07em;text-transform:uppercase;}.nw-wd .d{font-size:18px;font-weight:800;margin-bottom:6px;}.nw-wd.today .d{color:var(--nw-b);}
   .nw-wd .c{font-size:11px;font-weight:600;border-radius:8px;padding:5px 7px;margin-bottom:4px;border-left:3px solid var(--c);background:#F6F8FD;cursor:pointer;line-height:1.3;}.nw-wd .c:hover{background:var(--nw-bs);}.nw-wd .c.dn{opacity:.55;text-decoration:line-through;}
   .nw-alert{position:fixed;right:24px;top:84px;z-index:120;width:380px;max-width:calc(100vw - 24px);}
-  .nw-alert-card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 24px 50px -12px rgba(10,16,50,.5);border-left:5px solid var(--ac,#D8483C);color:#18213B;font-size:13px;animation:nw-alert-in .45s cubic-bezier(.2,.9,.3,1.1) both;}
+  .nw-alert-card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 24px 50px -12px rgba(10,16,50,.5);border-left:5px solid var(--ac,#D8483C);color:#18213B;font-size:13px;}
+  .nw-alert.al-new .nw-alert-card{animation:nw-alert-in .45s cubic-bezier(.2,.9,.3,1.1) both;}
   @keyframes nw-alert-in{from{opacity:0;transform:translateX(60px) scale(.95);}to{opacity:1;transform:none;}}
   @media (prefers-reduced-motion:reduce){.nw-alert-card{animation:none;}}
   .nw-alert .nw-row{display:flex;align-items:center;gap:8px;}.nw-alert .nw-sp{flex:1;}.nw-alert .nw-mu{color:#6B7694;}.nw-alert .nw-b{font-weight:700;}.nw-alert .nw-sm{font-size:11px;}
-  .nw-alert-bell{width:40px;height:40px;border-radius:50%;background:#FDECEA;color:#D8483C;display:grid;place-items:center;flex:none;}.nw-alert-bell svg{width:20px;height:20px;animation:nw-ring 1s ease .3s 2;}
+  .nw-alert-bell{width:40px;height:40px;border-radius:50%;background:#FDECEA;color:#D8483C;display:grid;place-items:center;flex:none;}.nw-alert-bell svg{width:20px;height:20px;}.nw-alert.al-new .nw-alert-bell svg{animation:nw-ring 1s ease .3s 2;}
   @keyframes nw-ring{0%,100%{transform:rotate(0);}20%{transform:rotate(-16deg);}40%{transform:rotate(14deg);}60%{transform:rotate(-8deg);}80%{transform:rotate(6deg);}}
   .nw-alert-t{font-size:18px;font-weight:800;margin:12px 0 4px;letter-spacing:-.01em;}.nw-alert-s{margin-bottom:8px;line-height:1.45;}.nw-alert-link{margin-bottom:2px;cursor:pointer;}
   .nw-alert .nw-chip,.nw-alert .nw-btn,.nw-alert .nw-pill,.nw-alert .nw-x{font-family:inherit;}
@@ -2350,6 +2358,7 @@ html{ visibility:hidden; }
   .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
   .photo-lightbox{position:fixed;inset:0;z-index:500;background:rgba(10,12,10,.88);display:none;align-items:center;justify-content:center;padding:32px;}
   .photo-lightbox.open{display:flex;animation:overlay-fade .2s ease;}
+  .photo-lightbox.lb-still,.photo-lightbox.lb-still img{animation:none;}
   .photo-lightbox img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:modal-pop .25s cubic-bezier(.16,.84,.44,1);}
   .photo-lightbox-close{position:fixed;top:15px;right:19px;background:rgba(255,255,255,.12);color:#fff;border:none;width:44px;height:44px;border-radius:50%;font-size:18px;cursor:pointer;}
   .photo-dropzone{border:1.5px dashed var(--border-strong);border-radius:12px;padding:14px;cursor:pointer;transition:border-color .15s,background .15s;}
@@ -2774,8 +2783,8 @@ html{ visibility:hidden; }
   .cs-ed-t{width:104px;white-space:nowrap;}
   .cs-ed-t button:disabled{opacity:.35;cursor:default;}
   .cs-swatches{display:flex;flex-wrap:wrap;gap:8px;}
-  .cs-swatch{margin:0;cursor:pointer;}
-  .cs-swatch input{position:absolute;opacity:0;pointer-events:none;}
+  .cs-swatch{margin:0;cursor:pointer;position:relative;}
+  .cs-swatch input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;left:0;top:0;}   /* the hidden radio used to stretch to the whole window's width and made the window scroll sideways */
   .cs-swatch span{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--border);}
   .cs-swatch input:checked + span{box-shadow:0 0 0 2.5px var(--ink);}
   @media (max-width:760px){ .cs-ed-head{grid-template-columns:minmax(0,1fr);} .cs-ed-presets{margin-left:0;} .cs-screen{margin-bottom:96px;} }
@@ -3443,7 +3452,8 @@ html{ visibility:hidden; }
     .sidebar.open{transform:translateX(0);}
     .main{margin-left:0;}
     .menu-toggle{display:inline-flex;}
-    .sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(20,25,20,.35);z-index:39;animation:overlay-fade .18s ease;}
+    .sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(20,25,20,.35);z-index:39;}
+    .sidebar-backdrop.anim{animation:overlay-fade .18s ease both;}
     .field-row{grid-template-columns:1fr;}
     main.page{padding:14px 14px 70px;}
     .topbar{padding:12px 14px;}
@@ -3668,7 +3678,7 @@ html{ visibility:hidden; }
     html.mobile-icons-left .topbar{grid-template-columns:auto minmax(0,1fr);}
     html.mobile-icons-left .topbar-brand-actions{grid-column:1;}
     html.mobile-icons-left .topbar-title-row{grid-column:2;}
-    .header-menu-backdrop{display:block;position:fixed;inset:0;z-index:38;background:rgba(19,32,30,.32);animation:overlay-fade .2s ease;}
+    .header-menu-backdrop{display:block;position:fixed;inset:0;z-index:38;background:rgba(19,32,30,.32);}
     /* position:fixed, not absolute-relative-to-.header-right: the toggle button that opens this
        now lives up in .topbar-brand-row next to the bell, while this panel itself stays nested
        in .header-right lower down (see render()'s comment on btn-header-menu-toggle) so desktop's
@@ -6935,7 +6945,7 @@ function wirePhotoDropzone(prefix){
     const url = viewBtn.dataset.photoUrl;
     if(!url) return;
     const lb = document.getElementById('photo-lightbox');
-    if(lb){ document.getElementById('photo-lightbox-img').src = url; lb.classList.add('open'); }
+    if(lb){ document.getElementById('photo-lightbox-img').src = url; lb.classList.add('open'); state._lightboxUrl = url; }
   });
 }
 
@@ -9092,9 +9102,13 @@ function readableTextOn(hex){
   return yiq >= 150 ? '#20291F' : '#fff';
 }
 function daysAgo(iso){
-  const d = Math.floor((Date.now() - new Date(iso).getTime())/86400000);
+  const t = new Date(iso).getTime();
+  if(!iso || isNaN(t)) return '—';   // a record with no / broken date never prints "NaN days"
+  const d = Math.floor((Date.now() - t)/86400000);
   if(d<=0) return 'today'; if(d===1) return '1 day'; return d+' days';
 }
+// "3 days ago" / "today" / "1 day ago" / "—": daysAgo() followed by the word "ago" printed "today ago" for something from today
+function agoText(iso){ const d = daysAgo(iso); return (d==='today' || d==='—') ? d : d+' ago'; }
 function fmtDateTime(iso){
   const d = new Date(iso);
   if(!iso || isNaN(d.getTime())) return '—';   // a record with no / broken time never prints "Invalid Date"
@@ -9369,7 +9383,7 @@ function canAdvance(stageIdx){
 }
 function byId(arr,id){ return arr.find(x=>x.id===id); }
 function showToast(text, duration){
-  state.toast = text; render();
+  state.toast = text; state._toastFresh = true; render();
   clearTimeout(state._toastTimer);
   state._toastTimer = setTimeout(()=>{ state.toast = null; render(); }, duration||2200);
 }
@@ -9772,7 +9786,7 @@ function performGoTo(page){
   // key (Loading…, or its own empty-state) at least settles instead of hanging forever.
   if(deferredKeys) ensureDeferredKeysLoaded(deferredKeys).then(fetched => { if(fetched) render(); }).catch(e => { console.error('deferred load for '+page+' failed', e); render(); });
 }
-function toggleSidebar(){ state.sidebarOpen = !state.sidebarOpen; render(); }
+function toggleSidebar(){ state.sidebarOpen = !state.sidebarOpen; state._sidebarFresh = state.sidebarOpen; render(); }
 function openModal(m){ state.modal = m; render(); }
 function closeModal(){ state.modal = null; state._bcRows = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; render(); }
 
@@ -12011,7 +12025,7 @@ function itemColumnsModal(){
         ${ITEM_COLUMN_DEFS.map(d=>`
         <label class="toggle-row" style="display:flex;align-items:center;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--border);">
           <span>${esc(d.label)}</span>
-          <input type="checkbox" class="item-column-toggle" data-col="${d.key}" ${itemColVisible(d.key)?'checked':''}>
+          <input type="checkbox" class="item-column-toggle" data-col="${d.key}" data-keepchk="itemcol-${d.key}" ${itemColVisible(d.key)?'checked':''}>
         </label>`).join('')}
       </div>
       <div class="modal-actions">
@@ -13985,6 +13999,9 @@ function captureOpenFormFields(container){
     const tag = el.tagName;
     if(tag!=='INPUT' && tag!=='TEXTAREA' && tag!=='SELECT') return;
     if(tag==='INPUT' && el.type==='file') return; // a chosen file can never be put back by script (setting .value throws); the driver's stop form keeps its photo in state instead
+    if(tag==='INPUT' && el.type==='checkbox' && el.dataset && el.dataset.keepchk){   // opt-in: a tick that lives ONLY in the window until Save (the column pickers) must survive a redraw
+      snapshots.push({selector:'[data-keepchk="'+CSS.escape(el.dataset.keepchk)+'"]', isCheck:true, checked:el.checked}); return;
+    }
     if(tag==='INPUT' && (el.type==='checkbox' || el.type==='radio')) return; // .value isn't their checked state; rare in these forms and not worth the extra bookkeeping
     let selector = null;
     if(el.id){ selector = '#'+CSS.escape(el.id); }
@@ -14005,6 +14022,7 @@ function restoreOpenFormFields(snapshots){
     let el;
     try{ el = document.querySelector(snap.selector); }catch(e){ return; }
     if(!el) return;
+    if(snap.isCheck){ el.checked = snap.checked; return; }
     if(snap.isRichText){
       el.innerHTML = snap.value;
       if(snap.focused) placeCaretAtEnd(el, true);
@@ -14037,11 +14055,34 @@ let _lastEnterPage = null;
 // Owner, 2026-12-02: while any window / drawer / the Notes workspace is open the page behind it must not scroll.
 function syncBgScrollLock(){
   const de = document.documentElement;
-  const open = !!document.querySelector('.overlay, .drawer, .nw-overlay, .batch-focus, .notes-dt-overlay');
+  const open = !!document.querySelector('.overlay, .drawer, .nw-overlay, .batch-focus, .notes-dt-overlay, .photo-lightbox.open');
   if(open === de.classList.contains('bg-locked')) return;
   if(open){ const sbw = Math.max(0, window.innerWidth - de.clientWidth); de.style.setProperty('--sbw', sbw + 'px'); de.classList.add('bg-locked'); }
   else { de.classList.remove('bg-locked'); de.style.removeProperty('--sbw'); }
 }
+// Any inner scroller (a wide table on Customers, the Notes lists, a code box ...) keeps its scroll through a redraw of the SAME screen: render() rebuilds the page, so each such
+// element came back at 0 (a wide table jumped back to its first column when anything arrived). Matched by tag + id + classes + position; only for the same screen + window.
+function scrollSig(el){ return (el.id?'#'+el.id:'')+'.'+(typeof el.className==='string'?el.className:'').split(/\s+/).filter(Boolean).slice(0,3).join('.'); }
+function captureInnerScroll(){
+  const app = document.getElementById('app'); if(!app) return null;
+  const out = [];
+  app.querySelectorAll('*').forEach(el=>{
+    if(!(el.scrollTop>0 || el.scrollLeft>0)) return;
+    if(el.matches('.overlay,.modal,.drawer,#chat-messages')) return;   // those have their own keep logic
+    const sig = scrollSig(el), same = [...app.querySelectorAll(el.tagName)].filter(x=>scrollSig(x)===sig);
+    out.push({sig, tag:el.tagName, n:same.indexOf(el), t:el.scrollTop, l:el.scrollLeft});
+  });
+  return out.length ? out : null;
+}
+function restoreInnerScroll(list){
+  if(!list) return;
+  const app = document.getElementById('app'); if(!app) return;
+  list.forEach(o=>{
+    const el = [...app.querySelectorAll(o.tag)].filter(x=>scrollSig(x)===o.sig)[o.n];
+    if(el){ if(o.t) el.scrollTop = o.t; if(o.l) el.scrollLeft = o.l; }
+  });
+}
+let _innerScrollView = null;
 let _lastOpenModal = null;
 let _lastAdminBroadcastId = null;
 let _headerMenuOutsideClickBound = false;
@@ -14059,6 +14100,8 @@ function render(){
   // that first-arrival scroll-to-bottom instead.
   const chatEl = state.page==='chat' ? document.getElementById('chat-messages') : null;
   const chatScroll = chatEl ? chatEl.scrollTop : null;
+  const _viewKey = (()=>{ try{ return JSON.stringify(navSnapshot()) + '|' + (state.modal||''); }catch(e){ return null; } })();
+  const innerScroll = (_viewKey && _viewKey===_innerScrollView) ? captureInnerScroll() : null;
   if(state._nw && state._nw.open){ try{ nwCapture(); }catch(e){} }   // Notes workspace: what is typed goes into its draft before any redraw
   const openForm = document.querySelector('.modal, .drawer, #batchsheet-page, #colorsheet-edit');
   if(openForm){
@@ -14079,6 +14122,7 @@ function render(){
     const newChatEl = document.getElementById('chat-messages');
     if(newChatEl) newChatEl.scrollTop = chatScroll;
   }
+  restoreInnerScroll(innerScroll); _innerScrollView = _viewKey;
   syncBgScrollLock();
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
 }
@@ -16030,8 +16074,9 @@ function renderMoreFabMenu(navGroups){
   if(!items.length) return '';
   const open = !!state._moreFabOpen;
   if(!open) return '';
+  const mfAnim = !!state._moreFabFresh; state._moreFabFresh = false;
   return `
-  <div class="more-fab-hub">
+  <div class="more-fab-hub${mfAnim?' mf-anim':''}">
     <div class="more-fab-backdrop" id="more-fab-backdrop"></div>
     <div class="more-fab-sheet" id="more-fab-menu">
       <div class="more-fab-handle"></div>
@@ -16801,7 +16846,8 @@ function renderDueNoteAlert(){
   const n = (state.personalNotes||[]).find(x=>x.id===a.id) || a;
   const cl = nwList(n), canSnooze = n.ownerName===state.session.name;
   const sum = cl.length ? cl.map(c=>esc(c.text)+(c.done?' ✓':'')).join(' · ') : esc(nwBody(n));
-  return `<div class="nw-alert" id="notes-due-overlay"><div class="nw-alert-card" style="--ac:${escAttr(nwBarColor(n))}">
+  const alFresh = !a._shown; a._shown = true;   // the entrance + the bell ring play once per reminder, never on a redraw
+  return `<div class="nw-alert${alFresh?' al-new':''}" id="notes-due-overlay"><div class="nw-alert-card" style="--ac:${escAttr(nwBarColor(n))}">
     <div class="nw-row"><div class="nw-alert-bell">${icon('bell')}</div><div><div class="nw-b" style="font-size:15px">Reminder · now</div><div class="nw-sm nw-mu">${esc(formatNoteWhen(n.remindAt))}${n.ownerName!==state.session.name?' · from '+esc(n.ownerName):''}</div></div><span class="nw-sp"></span>
       ${n.priority&&NW_PRI[n.priority]?`<span class="nw-pill ${NW_PRI[n.priority].cls}">${NW_PRI[n.priority].t}</span>`:''}<button type="button" class="nw-x" data-nw-alert="dismiss" aria-label="Close">${icon('close')}</button></div>
     <div class="nw-alert-t">${esc(nwTitle(n))}</div>
@@ -17583,7 +17629,7 @@ function renderShell(freshPage){
   _lastAdminBroadcastId = broadcastId;
   return `
   <div class="shell ${justLoggedIn?'shell-enter':''} ${state._headerMenuOpen?'menu-open':''} ${state.page==='chat'?'page-chat':''} ${state.page==='dashboard'?'page-dashboard':''} ${state.page==='orders'?'page-orders':''}">
-    ${state.sidebarOpen ? `<div class="sidebar-backdrop" id="sidebar-backdrop"></div>` : ''}
+    ${state.sidebarOpen ? (()=>{ const fresh = state._sidebarFresh; state._sidebarFresh = false; return `<div class="sidebar-backdrop${fresh?' anim':''}" id="sidebar-backdrop"></div>`; })() : ''}
     <aside class="sidebar ${state.sidebarOpen?'open':''} ${justLoggedIn?'nav-enter':''} ${freshPage?'nav-fresh':''}">
       <div class="brand">
         <img src="${currentLogo()}" alt="Audrey" class="brand-logo">
@@ -17713,7 +17759,8 @@ function renderShell(freshPage){
   `;
 }
 function renderChatNotice(){
-  return `<div class="chat-notice" id="chat-notice-popup">
+  const cnFresh = !state.chatNotice._shown; state.chatNotice._shown = true;   // the entrance plays once per notice, never on a redraw
+  return `<div class="chat-notice${cnFresh?' cn-new':''}" id="chat-notice-popup">
     <div class="chat-notice-icon">💬</div>
     <div class="chat-notice-body">
       <div class="chat-notice-sender">${esc(state.chatNotice.sender)}</div>
@@ -17756,7 +17803,8 @@ function renderComplaintNotice(){
   </div>`;
 }
 function renderToast(){
-  return `<div class="toast">
+  const fresh = !!state._toastFresh; state._toastFresh = false;
+  return `<div class="toast${fresh?' t-new':''}">
     <svg viewBox="0 0 24 24" fill="none" stroke="#7CD98A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
     <span>${esc(state.toast)}</span>
   </div>`;
@@ -18873,7 +18921,7 @@ function renderDashboard(){
         return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;${i<arr.length-1?'border-bottom:1px solid var(--border);':''}">
           <div>
             <div style="font-weight:600;font-size:13.5px;">${esc(o.customer)}</div>
-            <div class="hint" style="margin-top:2px;">${daysAgo(o.createdAt)} ago</div>
+            <div class="hint" style="margin-top:2px;">${agoText(o.createdAt)}</div>
           </div>
           <span class="stage-badge" style="background:${style.bg};color:${style.c};flex-shrink:0;">${orderStageLabel(o)}</span>
         </div>`;
@@ -19748,7 +19796,7 @@ function renderOrdersArchivePage(archived){
       <span class="lr-avatar empty">${initials(o.customer||'?')}</span>
       <span class="lr-name">${esc(o.customer)} <span style="font-weight:400;color:var(--muted);">· ${richText(o.product)}</span></span>
       <span class="hint">${esc(o.orderNumber||o.id)}</span>
-      <span class="lr-date">📦 Archived ${daysAgo(o.archivedAt||o.completedAt)} ago</span>
+      <span class="lr-date">📦 Archived ${agoText(o.archivedAt||o.completedAt)}</span>
       ${canRestore ? `<button type="button" class="btn btn-sm" data-restore-order="${o.id}" onclick="event.stopPropagation()">Restore</button>` : ''}
     </div>`).join('')}
   </div>
@@ -20274,7 +20322,7 @@ function renderBlendCard(b, isFinal){
       ${rows.slice(0,3).map(r=>`<div class="bcard-var"><span class="bcard-var-n" title="${escAttr([r.product,r.fragrance].filter(Boolean).join(' · '))}"><b>${esc(r.product||'—')}</b>${r.fragrance?`<i>${esc(r.fragrance)}</i>`:''}</span><span class="bcard-var-q">${r.qty?esc(r.qty)+(r.unit?' '+esc(r.unit):''):''}</span></div>`).join('')}
       ${rows.length>3 ? `<div class="bcard-more">+ ${rows.length-3} more</div>` : ''}
     </div>` : ''}
-    <div class="bcard-foot">${sinceTxt ? 'In stage · '+esc(sinceTxt) : (daysAgo(b.createdAt)==='today' ? 'Created today' : 'Created '+esc(daysAgo(b.createdAt))+' ago')}</div>
+    <div class="bcard-foot">${sinceTxt ? 'In stage · '+esc(sinceTxt) : (daysAgo(b.createdAt)==='today' ? 'Created today' : (daysAgo(b.createdAt)==='—' ? '' : 'Created '+esc(daysAgo(b.createdAt))+' ago'))}</div>
   </div>`;
 }
 
@@ -20890,7 +20938,7 @@ function renderOrdersProcessPage(){
             <div style="font-weight:600;font-size:13.5px;">${esc(o.customer)}</div>
             <div class="hint">${esc(o.orderNumber||o.id)}${o.product?(' · '+richText(o.product)):''}</div>
           </div>
-          <div class="hint">${daysAgo(o.createdAt)} ago</div>
+          <div class="hint">${agoText(o.createdAt)}</div>
         </div>`).join('')}
     </div>`;
   }
@@ -20974,7 +21022,7 @@ function customerColumnsModal(){
         ${CUSTOMER_COLUMN_DEFS.map(d=>`
         <label class="toggle-row" style="display:flex;align-items:center;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--border);">
           <span>${esc(d.label)}</span>
-          <input type="checkbox" class="customer-column-toggle" data-col="${d.key}" ${customerColVisible(d.key)?'checked':''}>
+          <input type="checkbox" class="customer-column-toggle" data-col="${d.key}" data-keepchk="custcol-${d.key}" ${customerColVisible(d.key)?'checked':''}>
         </label>`).join('')}
       </div>
       <div class="modal-actions">
@@ -23741,7 +23789,7 @@ function renderQcChecklistsPanel(){
               ${d[k].checks.length ? d[k].checks.map((c,i)=>`
               <div class="qcc-row">
                 <span class="qcc-n">${i+1}</span>
-                <input type="text" data-qcc-label="${k}:${c.id}" value="${escAttr(c.label)}" maxlength="40" placeholder="e.g. Weight" autocomplete="off" aria-label="Checkbox ${i+1} name">
+                <input type="text" id="qcc-lbl-${k}-${c.id}" data-qcc-label="${k}:${c.id}" value="${escAttr(c.label)}" maxlength="40" placeholder="e.g. Weight" autocomplete="off" aria-label="Checkbox ${i+1} name">
                 <button type="button" class="qcc-b" data-qcc-up="${k}:${c.id}" ${i===0?'disabled':''} title="Move up" aria-label="Move up">${up}</button>
                 <button type="button" class="qcc-b" data-qcc-down="${k}:${c.id}" ${i===d[k].checks.length-1?'disabled':''} title="Move down" aria-label="Move down">${down}</button>
                 <button type="button" class="qcc-b qcc-del" data-qcc-del="${k}:${c.id}" title="Remove this checkbox" aria-label="Remove this checkbox">${TRASH_ICON_SVG}</button>
@@ -30003,7 +30051,7 @@ function attachShellHandlers(){
     state._peDraft = null; state._batchSheetTemplateDraft = null; state._qcCfgDraft = null;   // Prints edits / QC checklists open with the saved version, not an old unsaved draft
     render();
   }));
-  if(byIdEl('btn-more-fab-toggle')) byIdEl('btn-more-fab-toggle').onclick = ()=>{ state._moreFabOpen = !state._moreFabOpen; render(); };
+  if(byIdEl('btn-more-fab-toggle')) byIdEl('btn-more-fab-toggle').onclick = ()=>{ state._moreFabOpen = !state._moreFabOpen; state._moreFabFresh = state._moreFabOpen; render(); };
   if(byIdEl('more-fab-backdrop')) byIdEl('more-fab-backdrop').onclick = ()=>{ state._moreFabOpen = false; render(); };
   if(byIdEl('btn-notes-fab-toggle')) byIdEl('btn-notes-fab-toggle').onclick = (e)=>{
     if(nwDesktop()){ if(nwS().open) nwToggleOpen(e); else nqToggle(e); return; }   // desktop: the small popup first ("Open workspace" there opens the big one)
@@ -31254,10 +31302,12 @@ function attachShellHandlers(){
   document.querySelectorAll('.photo-thumb').forEach(b=>b.addEventListener('click', ()=>{
     const lb = byIdEl('photo-lightbox');
     byIdEl('photo-lightbox-img').src = b.dataset.photoUrl;
-    lb.classList.add('open');
+    lb.classList.add('open'); state._lightboxUrl = b.dataset.photoUrl;
   }));
-  if(byIdEl('btn-close-lightbox')) byIdEl('btn-close-lightbox').onclick = ()=>byIdEl('photo-lightbox').classList.remove('open');
-  if(byIdEl('photo-lightbox')) byIdEl('photo-lightbox').addEventListener('click', (e)=>{ if(e.target.id==='photo-lightbox') e.target.classList.remove('open'); });
+  if(byIdEl('btn-close-lightbox')) byIdEl('btn-close-lightbox').onclick = ()=>{ byIdEl('photo-lightbox').classList.remove('open'); state._lightboxUrl = null; };
+  if(byIdEl('photo-lightbox')) byIdEl('photo-lightbox').addEventListener('click', (e)=>{ if(e.target.id==='photo-lightbox'){ e.target.classList.remove('open'); state._lightboxUrl = null; } });
+  // a picture someone is looking at stays open when the page redraws behind it (a poll / realtime update used to close it); it is forgotten once its window is gone
+  { const lbx = byIdEl('photo-lightbox'); if(state._lightboxUrl && lbx){ const im = byIdEl('photo-lightbox-img'); if(im) im.src = state._lightboxUrl; lbx.classList.add('open','lb-still'); } else if(!lbx) state._lightboxUrl = null; }
   document.querySelectorAll('[data-delete-complaint-row]').forEach(b=>b.addEventListener('click', ()=>deleteComplaint(b.dataset.deleteComplaintRow)));
   document.querySelectorAll('[data-restore-complaint]').forEach(b=>b.addEventListener('click', ()=>restoreComplaint(b.dataset.restoreComplaint)));
   document.querySelectorAll('.complaint-select-row').forEach(cb=>cb.addEventListener('change', ()=>{

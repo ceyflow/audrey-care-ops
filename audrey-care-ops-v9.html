@@ -15646,19 +15646,20 @@ function renderAttEditAlert(){
     </div>
   </div>`;
 }
-// Overtime is whatever portion of a Check Out falls after 6pm local time -- a Check Out at or
-// before 18:00 carries no OT at all, never a negative number.
+// OVERTIME RULE (owner, 2026-12-03: "only after 7 pm calculate ot hours. ex - someone worked to 8 pm he will get 2 hours because after 7 calculate but count from 6PM. but someone work 6.59 won't get"):
+// a Check Out BEFORE 7:00 pm carries NO overtime at all (18:59 = nothing); from 7:00 pm on, ALL the time since 6:00 pm counts (19:00 = 1h, 19:30 = 1h 30m, 20:00 = 2h).
+// 7:00 pm exactly already counts (the rule's edge is the 6.59 example, so 7:00 is "reached 7"). Change ATT_OT_FROM_MIN / ATT_OT_NEEDS_MIN to move either time.
+const ATT_OT_FROM_MIN = 18*60, ATT_OT_NEEDS_MIN = 19*60;
 function attendanceOtMinutes(outEntry){
   if(!outEntry) return 0;
   const d = new Date(outEntry.at);
   const mins = d.getHours()*60 + d.getMinutes();
-  const sixPm = 18*60;
-  return mins > sixPm ? mins - sixPm : 0;
+  return mins >= ATT_OT_NEEDS_MIN ? mins - ATT_OT_FROM_MIN : 0;
 }
+// Overtime is shown in MINUTES (owner, 2026-12-03: "and count in minutes"): 2 hours = "120 min", 1h 30m = "90 min", the total too.
 function fmtOtMinutes(mins){
   if(!mins) return '';
-  const h = Math.floor(mins/60), m = mins%60;
-  return (h>0 ? h+'h ' : '') + String(m).padStart(2,'0')+'m';
+  return mins + ' min';
 }
 // "Classic Ledger, Refined" -- picked from the 10-sample design gallery. Same header shape as the
 // company's original paper form (name/employee#/month), then one row per calendar day with In
@@ -15758,7 +15759,7 @@ function attendancePrintHtml(data, T){
     ${T.showSummary===false ? '' : `<div style="display:flex;justify-content:flex-end;gap:28px;margin-top:8px;font-size:11.5px;color:#6B7570;font-family:'Inter',system-ui,sans-serif;">
       <div>${esc(T.wPresent)} <b style="color:#1C2320;">${presentCount}</b></div>${absentCount ? `
       <div>${esc(T.wAbsentDays||'Days absent')} <b style="color:#9A3F34;">${absentCount}</b></div>` : ''}
-      <div>${esc(T.wTotalOt)} <b style="color:#1C2320;">${totalOtMinutes?fmtOtMinutes(totalOtMinutes):'0m'}</b></div>
+      <div>${esc(T.wTotalOt)} <b style="color:#1C2320;">${totalOtMinutes?fmtOtMinutes(totalOtMinutes):'0 min'}</b></div>
     </div>`}
   </div>`;
 }
@@ -28184,7 +28185,7 @@ const PRINT_DEFS = {
     title:'Attendance sheet', blurb:'The monthly sheet printed from Attendance records (A4, one page, up to 31 days).',
     groups:[
       {title:'Logo', fields:peLogoFields({mode:'none', h:50, unit:'px', min:20, max:160, step:1, align:'center'})},
-      {title:'Words', fields:[PE_TXT('wCompany','Company name','Audrey Care (Pvt) Ltd.'), PE_TXT('wTitle','Document title (the year is added after it)','Attendance Sheet'), PE_TXT('wName','Name','Name'), PE_TXT('wEmp','Employee number','Employee #'), PE_TXT('wMonth','Month','Month'), PE_TXT('wIn','In time column','In Time'), PE_TXT('wOut','Out time column','Out Time'), PE_TXT('wOt','Overtime column','OT Hours'), PE_TXT('wOtNote','Overtime note','(after 6pm)'), PE_TXT('wPresent','Days present','Days present'), PE_TXT('wAbsent','Word printed on an absent day','Absent'), PE_TXT('wAbsentDays','Days absent (summary)','Days absent'), PE_TXT('wTotalOt','Total overtime','Total OT')]},
+      {title:'Words', fields:[PE_TXT('wCompany','Company name','Audrey Care (Pvt) Ltd.'), PE_TXT('wTitle','Document title (the year is added after it)','Attendance Sheet'), PE_TXT('wName','Name','Name'), PE_TXT('wEmp','Employee number','Employee #'), PE_TXT('wMonth','Month','Month'), PE_TXT('wIn','In time column','In Time'), PE_TXT('wOut','Out time column','Out Time'), PE_TXT('wOt','Overtime column','OT Hours'), PE_TXT('wOtNote','Overtime note','(after 7pm, counted from 6pm)'), PE_TXT('wPresent','Days present','Days present'), PE_TXT('wAbsent','Word printed on an absent day','Absent'), PE_TXT('wAbsentDays','Days absent (summary)','Days absent'), PE_TXT('wTotalOt','Total overtime','Total OT')]},
       {title:'Show or hide', fields:[PE_BOOL('showEmp','Employee number box',true), PE_BOOL('showSummary','Days present and total overtime',true)]},
       {title:'Spaces and sizes, by hand (keep it on one page: check the preview with 31 days)', fields:[PE_NUM('padX','Space at the left and right',24,'px',0,120,1), PE_NUM('padY','Space at the top and bottom',10,'px',0,120,1), PE_NUM('rowPad','Height of each day row (padding)',3,'px',0,12,.5), PE_NUM('fs','Text size',100,'%',60,140,5)]},
     ],

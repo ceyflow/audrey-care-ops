@@ -1891,6 +1891,34 @@ html{ visibility:hidden; }
   .rnd-set-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
   .rnd-set-btn{flex:1;min-width:0;border:1px solid var(--border);background:#fff;font:inherit;font-size:11.5px;font-weight:700;padding:5px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;}
   .rnd-set-btn.ok{color:#1E7A43;border-color:#BFE3CE;background:#EFFAF3;}.rnd-set-btn.warn{color:#B3302A;border-color:#F1CAC5;background:#FDF1EF;}.rnd-set-btn:hover{filter:brightness(.97);}
+  /* ---- Voice announcements (Packing board) ---- */
+  .vo-announce-btn{font-size:12.5px;font-weight:700;padding:7px 12px;}
+  .vo-chip{border:1px solid var(--border);background:#fff;color:var(--muted);border-radius:999px;font-size:12px;font-weight:700;padding:6px 11px;cursor:pointer;white-space:nowrap;}
+  .vo-chip.on{color:#0E7A57;border-color:#9FD9C3;background:#EAF8F2;}
+  .vo-chip.wait{color:#A8700A;border-color:#F0D08A;background:#FFF6DF;}
+  .vo-modal textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px;font-size:15px;}
+  .vo-quick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;}
+  .vo-q{border:1px solid var(--border);background:var(--bg);border-radius:999px;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:6px;}
+  .vo-q-own{padding:0;overflow:hidden;cursor:default;}
+  .vo-q-own button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:6px 8px 6px 12px;}
+  .vo-q-own button + button{padding:6px 10px 6px 4px;color:var(--muted);font-size:11px;}
+  .vo-lbl{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:2px 0 6px;}
+  .vo-row,.vo-dev{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;}
+  .vo-dev{padding:10px 12px;border:1px dashed var(--border);border-radius:12px;}
+  .vo-inline{display:inline-flex;align-items:center;gap:8px;font-size:13px;}
+  .vo-inline select{max-width:210px;}
+  .vo-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:#FFF1EF;color:#B3382D;font-size:12.5px;}
+  .vo-hist{margin-top:16px;border-top:1px solid var(--border);padding-top:10px;}
+  .vo-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
+  .vo-h-t{display:flex;flex-direction:column;min-width:0;}.vo-h-t b{font-size:13.5px;overflow-wrap:anywhere;}.vo-h-t small{color:var(--muted);font-size:11.5px;}
+  .vo-banner{position:fixed;left:18px;bottom:52px;z-index:650;display:flex;align-items:center;gap:14px;max-width:min(520px,calc(100vw - 36px));padding:14px 16px;border-radius:16px;background:#fff;border:1px solid var(--border);box-shadow:0 12px 36px rgba(20,33,61,.22);border-left:6px solid var(--accent,#2b5fd9);}
+  .vo-b-ico{font-size:26px;line-height:1;}
+  .vo-b-txt{min-width:0;flex:1;}.vo-b-tag{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+  .vo-b-msg{font-size:20px;font-weight:800;line-height:1.25;overflow-wrap:anywhere;margin:2px 0;}.vo-b-by{font-size:12px;color:var(--muted);}
+  .vo-b-btns{display:flex;align-items:center;gap:6px;}.vo-b-x{border:0;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:6px;}
+  @media (max-width:760px){.vo-banner{left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));max-width:none;}}
+  @media (prefers-reduced-motion:no-preference){.vo-banner.vo-new{animation:vo-in .35s cubic-bezier(.22,1,.36,1);}@keyframes vo-in{from{opacity:0;transform:translateY(18px) scale(.97);}to{opacity:1;transform:none;}}}
+
   /* ---- Packing board, picked designs (owner, 2026-12-02): dense LIST (olt-*) and colour-top KANBAN (pk / kc-*) ---- */
   .pk .board{grid-template-columns:repeat(var(--pk-n,4),minmax(210px,1fr));gap:14px;}
   @media (max-width:1150px){.pk .board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;}}
@@ -4715,7 +4743,7 @@ const DALLY_ORB_JSON = 'assets/dally-orb/orb.json?v=' + ((document.querySelector
 // Separate keys instead of one array: every slot keeps the single-object save / verify code that was already hardened, and two tablets working on different
 // machines can never overwrite each other. A fourth machine needs its own key here (and in BATCH_MACHINES, PAGE_DATA_KEYS.recipes, role_data_access).
 const BATCH_SLOT_KEYS = ['activeBatchM1','activeBatchM2','activeBatchM3','activeBatch'];
-const SYNCED_KEYS = ['orders','staff','customers','suppliers','complaints','recipes','activeBatch','activeBatchM1','activeBatchM2','activeBatchM3','gmpChecklistEntries','blendBatches','blendStages','qcChecklists','colorSheets','printTemplates','branding','navOrder','deliveryLines','staffCategories','theme','smsTemplates','orderSettings','complaintCategories','complaintPriorities','navLabels','costingProducts','batchSheetTemplate','rndChemists','rndAttendance','rndProjects','loginHistory','settingsCardOrder','userRoles','loginCustomization','salesPersonColors','batchDisplay','dallySettings','personalNotes','bulkSmsTemplates','smsCampaigns','outstandingReminderTemplate','outstandingRecipients','boxCounts','inventoryItems','systemNotices'];
+const SYNCED_KEYS = ['orders','staff','customers','suppliers','complaints','recipes','activeBatch','activeBatchM1','activeBatchM2','activeBatchM3','gmpChecklistEntries','blendBatches','blendStages','qcChecklists','colorSheets','printTemplates','branding','navOrder','deliveryLines','staffCategories','theme','smsTemplates','orderSettings','complaintCategories','complaintPriorities','navLabels','costingProducts','batchSheetTemplate','rndChemists','rndAttendance','rndProjects','loginHistory','settingsCardOrder','userRoles','loginCustomization','salesPersonColors','batchDisplay','dallySettings','personalNotes','bulkSmsTemplates','smsCampaigns','outstandingReminderTemplate','outstandingRecipients','boxCounts','voiceAnnouncements','inventoryItems','systemNotices'];
 // Fetched lazily the first time their own page is opened, instead of on every single login and
 // refresh — each is confined to one feature (verified: no dashboard/sidebar/topbar/AI-assistant
 // reference, no realtime-notification coupling, no loadAll() seed-on-empty logic to worry about),
@@ -5615,6 +5643,7 @@ function subscribeRealtime(){
         // just below so that render reflects it immediately, the same reason chat/complaints skip
         // the defer.
         if(k==='boxCounts') checkBoxCountAlert();
+        if(k==='voiceAnnouncements') voCheck();
         if(k==='attendanceEditRequests') checkAttEditAlert();
         if(k==='systemNotices') checkSystemNotices();
         // 'complaints' has follow-up effects right below that depend on the DOM
@@ -6144,6 +6173,7 @@ const PERMISSION_REGISTRY = [
   {dept:'orders', deptLabel:'Orders board', id:'orders_archive_now', label:'Archive an order immediately'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_restore_archived', label:'Restore an archived order'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_bulk_delete_archive', label:'Bulk-select and delete from the Archive tab'},
+  {dept:'orders', deptLabel:'Orders board', id:'orders_announce', label:'Send voice announcements (Announce button on the Packing board)'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_print', label:'Print an order (Print button in the order window)'},
   {dept:'orders', deptLabel:'Orders board', id:'boxcount_use', label:'Box Count: open it and log how many boxes went out'},
   {dept:'orders', deptLabel:'Orders board', id:'boxcount_edit_any', label:'Box Count: edit any entry (everyone can still fix their own)'},
@@ -6284,7 +6314,7 @@ const PERMISSION_DEFAULTS = {};
   inh('colorsheets_view', ['colorsheets_print']);
   inh('colorsheets_edit', ['colorsheets_add','colorsheets_delete']);
   roles(['Admin'], ['blending_delete_batch','guide_delete_batch','costing_delete_products','costing_delete_versions','costing_delete_rows','gmp_delete','settings_login_activity_delete']);
-  roles(AS, ['orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
+  roles(AS, ['orders_announce','orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
   inh('notes_access', ['notes_assign','notes_attach']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
@@ -6528,7 +6558,7 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 28;   // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
+const PAGE_DATA_KEYS_VERSION = 29;   // 29: 'voiceAnnouncements' (Packing board voice announcements) joins the orders page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
 // (was 21)   // 20: 'mixingStepTemplates' removed from the page -> data map (owner, 2026-11-21): the next Admin load resyncs every role without it
 // Which SYNCED_KEYS each page actually reads or writes (including modals opened from it) —
@@ -6545,7 +6575,7 @@ const PAGE_DATA_KEYS = {
   // auto-send — so that role silently texted every customer with zero confirmation, no matter
   // what an Admin had the toggle set to, because the role_data_access grant to even read it
   // never existed for them.
-  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings'],
+  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements'],
   customercare: ['complaints'],
   orderinquiry: ['orders','customers','salesPersonColors'],
   // deliveryLines added in PAGE_DATA_KEYS_VERSION 18 — Ongoing Orders groups its board into one
@@ -7927,6 +7957,7 @@ let state = {
   userRoles: [],
   deliveryLines: [],
   boxCounts: [],
+  voiceAnnouncements: [],   // Packing board voice announcements + saved quick messages (see the Voice announcements note)
   _boxCountAlert: null,
   systemNotices: [],
   _systemNoticeAlert: null,
@@ -14135,6 +14166,7 @@ function render(){
   }
   restoreInnerScroll(innerScroll); _innerScrollView = _viewKey;
   syncBgScrollLock();
+  voSeed();   // remember which announcements existed when this page loaded, so only NEW ones are ever spoken
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
@@ -17774,6 +17806,7 @@ function renderShell(freshPage){
   ${state.page==='recipes' ? timerAlertsHtml() : ''}
   ${state.adminBroadcast ? `<div class="${freshBroadcast?'':'reopen-noanim'}">${renderAdminBroadcastPanel()}</div>` : ''}
   ${state._dueNoteAlert ? renderDueNoteAlert() : ''}
+  ${state._voBanner ? renderVoBanner() : ''}
   ${state._boxCountAlert ? renderBoxCountAlert() : ''}
   ${state._systemNoticeAlert ? renderSystemNoticeAlert() : ''}
   ${state._attEditAlert ? renderAttEditAlert() : ''}
@@ -18973,6 +19006,7 @@ function renderOrdersPage(){
     <div style="display:flex;align-items:center;gap:14px;">
       <label class="os-search">${OL_ICON.search}<input type="search" id="os-search" placeholder="Search orders" value="${escAttr(ordersFilter().q)}" autocomplete="off" aria-label="Search orders"></label>
       ${ordersFilterCount() ? `<button type="button" class="os-fpill" id="btn-os-clear" title="Clear the filters. Dragging cards is paused while a filter is on.">${ordersFilterCount()} filter${ordersFilterCount()===1?'':'s'} on <b>✕</b></button>` : ''}
+      ${voToolbarHtml()}
       ${canUseBoxCount() ? `<button type="button" class="btn-text" id="btn-box-count" style="font-size:12px;color:var(--muted);">📦 Box Count</button>` : ''}
       <button type="button" class="btn-text" data-orders-view="archive" style="font-size:12px;color:var(--muted);" title="Completed orders auto-move here 2 hours after pickup">Archive${archived.length?` (${archived.length})`:''}</button>
       ${canCreate ? `<button class="btn btn-primary" id="btn-new-order">+ New order</button>` : ''}
@@ -18987,6 +19021,228 @@ function renderOrdersPage(){
   ${renderOrdersMobileQueue(active, archived)}
   `;
 }
+/* ===================== Voice announcements (Packing board; owner, 2026-12-03: "I want to say 'Lunch Time' to packing department ... with voice, I will connect a speaker ... a section to notify custom messages ... it should play auto when we send") =====================
+   A person with `orders_announce` (Admin + Sub Admin by default) presses **Announce** on the Packing board, types a message (or taps a quick one like "Lunch time") and sends it.
+   Every device that has the Packing board's SOUND switched on (the chip next to Announce, remembered per device in localStorage `audrey_voice_on`) plays a short chime and then SPEAKS the message
+   (the browser's own text-to-speech, `speechSynthesis`, nothing to install, no cost, nothing leaves the device), 1-3 times. Every other signed-in device that holds the data shows a silent banner with a Play button.
+   DATA: app_data key `voiceAnnouncements` = [{id, kind:'say', text, repeat, by, at}, ...newest first, last 20] + saved quick messages [{id, kind:'quick', text}] (max 8). It travels the normal realtime path, so a sent message reaches
+   the speaker within a second or two (`voCheck` in the realtime handler). WHAT IS NEW: `voSeed()` (end of `render()`) remembers the ids that existed when the page loaded, so a reload never replays old messages; a message is only spoken if it is unseen AND its time is within 5 minutes.
+   BROWSER RULE: a page may not make sound until the person has clicked / tapped on it once since it was opened. `voReady()` = sound on AND the page has had a click / key / tap; until then the chip says "Tap to enable sound" and the FIRST click anywhere on that screen arms it (document listener below).
+   Do not try to work around this; for a speaker PC the person taps once after opening the page (or starts the browser with `--autoplay-policy=no-user-gesture-required`). Needs a tab that stays open (a PC that sleeps does not speak). Sinhala / Tamil text is read only if that PC has such a voice installed (`voPickVoice`).
+   Panel closing Rule: the Announce window holds a typing box, so it is in the rule (`announce`). */
+const VO_QUICK_DEFAULT = ['Lunch time','Tea break is now','Please come to the office','Work is finished for today, thank you'];
+let _voGesture = false, _voCtx = null, _voChain = Promise.resolve(), _voSending = false, _voBannerTimer = null;
+function voSupported(){ return typeof window.speechSynthesis!=='undefined' && typeof window.SpeechSynthesisUtterance!=='undefined'; }
+function voCanSend(){ return !!state.session && roleCan(state.session.role, 'orders_announce'); }
+function voOn(){ try{ return localStorage.getItem('audrey_voice_on')==='1'; }catch(e){ return false; } }
+function voSetOn(v){ try{ localStorage.setItem('audrey_voice_on', v?'1':'0'); }catch(e){} }
+function voReady(){ return voOn() && voSupported() && (_voGesture || !!(navigator.userActivation && navigator.userActivation.hasBeenActive)); }
+function voRecords(){ return (state.voiceAnnouncements||[]).filter(r=>r && r.kind!=='quick' && r.text); }
+function voQuickRecords(){ return (state.voiceAnnouncements||[]).filter(r=>r && r.kind==='quick' && r.text); }
+function voRefreshChip(){
+  const el = document.getElementById('btn-vo-toggle'); if(!el) return;
+  const t = document.createElement('div'); t.innerHTML = voChipHtml();
+  const n = t.firstElementChild; if(n){ el.className = n.className; el.textContent = n.textContent; el.title = n.title; }
+}
+// The first click / key / tap anywhere unlocks sound for this page load (browser rule), so a speaker screen only needs ONE touch after it is opened.
+(function(){
+  const f = ()=>{ if(_voGesture) return; _voGesture = true; if(voOn()) setTimeout(voRefreshChip, 0); };
+  ['pointerdown','keydown','touchstart','click'].forEach(ev=>document.addEventListener(ev, f, {capture:true, passive:true}));
+  try{ if(voSupported()) window.speechSynthesis.addEventListener('voiceschanged', ()=>{ if(state && state.modal==='announce') render(); }); }catch(e){}
+})();
+function voChime(){
+  return new Promise(res=>{
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext; if(!AC){ res(); return; }
+      _voCtx = _voCtx || new AC(); if(_voCtx.state==='suspended' && _voCtx.resume) _voCtx.resume();
+      const t = _voCtx.currentTime;
+      [[784,0],[659,.3],[523,.6]].forEach(([f,d])=>{   // a descending "ding-dong-ding" to get attention
+        const o = _voCtx.createOscillator(), g = _voCtx.createGain(); o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t+d); g.gain.linearRampToValueAtTime(.4, t+d+.03); g.gain.exponentialRampToValueAtTime(.001, t+d+.9);
+        o.connect(g); g.connect(_voCtx.destination); o.start(t+d); o.stop(t+d+1);
+      });
+      setTimeout(res, 1400);
+    }catch(e){ res(); }
+  });
+}
+function voPickVoice(text){
+  const voices = voSupported() ? (window.speechSynthesis.getVoices()||[]) : [];
+  const lang = /[඀-෿]/.test(text) ? 'si' : /[஀-௿]/.test(text) ? 'ta' : 'en';
+  let saved = ''; try{ saved = localStorage.getItem('audrey_voice_name')||''; }catch(e){}
+  if(lang==='en' && saved){ const v = voices.find(x=>x.name===saved); if(v) return {voice:v, lang}; }
+  const v = voices.find(x=>x.lang && x.lang.toLowerCase().indexOf(lang)===0);
+  return {voice:v||null, lang, missing: lang!=='en' && !v};
+}
+function voSpeakOnce(text){
+  return new Promise(res=>{
+    try{
+      const p = voPickVoice(text), u = new SpeechSynthesisUtterance(text);
+      if(p.voice){ u.voice = p.voice; u.lang = p.voice.lang; } else u.lang = p.lang==='en' ? 'en-GB' : p.lang;
+      u.rate = .92; u.volume = 1;
+      let done = false; const fin = ()=>{ if(!done){ done = true; res(); } };
+      u.onend = fin; u.onerror = fin; window.speechSynthesis.speak(u); setTimeout(fin, 25000);
+    }catch(e){ res(); }
+  });
+}
+// Plays one message (chime, then the words 1-3 times). Messages queue one after another so two quick sends never talk over each other.
+function voPlay(rec){
+  if(!voSupported()) return Promise.resolve(false);
+  const text = String(rec.text||'').trim(); if(!text) return Promise.resolve(false);
+  const times = Math.min(3, Math.max(1, +rec.repeat||1));
+  _voChain = _voChain.then(async ()=>{
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+    await voChime();
+    for(let i=0;i<times;i++){ await voSpeakOnce(text); if(i<times-1) await new Promise(r=>setTimeout(r, 900)); }
+  }).catch(()=>{});
+  return _voChain.then(()=>true);
+}
+function voSeed(){
+  if(state._voInit || !state.session || !state.loaded) return;
+  state._voInit = true; state._voSeen = new Set(voRecords().map(r=>r.id));
+}
+function voCheck(){
+  if(!state._voInit){ voSeed(); return; }
+  const fresh = voRecords().filter(r=>!state._voSeen.has(r.id));
+  if(!fresh.length) return;
+  fresh.forEach(r=>state._voSeen.add(r.id));
+  const now = Date.now();
+  const ok = fresh.filter(r=>Math.abs(now - new Date(r.at).getTime()) < 5*60*1000);
+  if(ok.length) voHandle(ok[0]);
+}
+function voHandle(r, opts){
+  if(voOn()) voPlay(r);
+  if(opts && opts.own) return;
+  state._voBanner = {id:r.id, text:r.text, by:r.by, at:r.at, fresh:true};
+  clearTimeout(_voBannerTimer);
+  _voBannerTimer = setTimeout(()=>{ if(state._voBanner && state._voBanner.id===r.id){ state._voBanner = null; render(); } }, 90000);
+  render();
+}
+async function voSend(text, repeat){
+  if(!voCanSend() || _voSending) return false;
+  text = String(text||'').replace(/\s+/g,' ').trim().slice(0,200);
+  if(!text){ showToast('Type what to say first'); return false; }
+  _voSending = true;
+  const by = (state.session && (state.session.staffName || state.session.name)) || '';
+  const rec = {id:uid('VA'), kind:'say', text, repeat:Math.min(3, Math.max(1, +repeat||2)), by, at:new Date().toISOString()};
+  if(state._voSeen) state._voSeen.add(rec.id);
+  const before = state.voiceAnnouncements || [];
+  const say = [rec, ...before.filter(r=>r && r.kind!=='quick')].slice(0,20);
+  state.voiceAnnouncements = [...say, ...voQuickRecords()];
+  const ok = await save('voiceAnnouncements');
+  _voSending = false;
+  if(!ok){ state.voiceAnnouncements = before; showToast('Could not send the announcement — please try again'); render(); return false; }
+  logActivity('Voice announcement: "'+text+'"');
+  voHandle(rec, {own:true});   // plays here too when this device has sound on
+  showToast('Announcement sent to the Packing department');
+  return true;
+}
+async function voSaveQuick(text){
+  text = String(text||'').replace(/\s+/g,' ').trim().slice(0,80);
+  if(!text){ showToast('Type the message first'); return; }
+  if(VO_QUICK_DEFAULT.includes(text) || voQuickRecords().some(q=>q.text===text)){ showToast('That quick message is already there'); return; }
+  if(voQuickRecords().length>=8){ showToast('You can keep up to 8 quick messages — remove one first'); return; }
+  const before = state.voiceAnnouncements || [];
+  state.voiceAnnouncements = [...before, {id:uid('VQ'), kind:'quick', text}];
+  render();
+  if(!(await save('voiceAnnouncements'))){ state.voiceAnnouncements = before; showToast('Could not save it — please try again'); render(); }
+}
+async function voRemoveQuick(id){
+  const before = state.voiceAnnouncements || [];
+  state.voiceAnnouncements = before.filter(r=>!(r && r.id===id));
+  render();
+  if(!(await save('voiceAnnouncements'))){ state.voiceAnnouncements = before; showToast('Could not remove it — please try again'); render(); }
+}
+function voToggleDevice(){
+  if(!voSupported()){ showToast('This browser cannot speak messages. Please use Chrome or Edge.'); return; }
+  if(voOn()){ voSetOn(false); try{ window.speechSynthesis.cancel(); }catch(e){} showToast('Announcement sound is off on this device'); }
+  else { voSetOn(true); _voGesture = true; voPlay({text:'Announcement sound is on', repeat:1}); showToast('Announcement sound is on for this device'); }
+  render();
+}
+function voChipHtml(){
+  const on = voOn(), ready = voReady();
+  const cls = !on ? 'off' : ready ? 'on' : 'wait';
+  const label = !on ? '🔇 Sound off' : ready ? '🔊 Sound on' : '🔈 Tap to enable sound';
+  const tip = !on ? 'Turn on to hear Packing announcements on this device (connect a speaker to it).' : ready ? 'This device speaks announcements out loud. Click to turn off.' : 'Click anywhere on this page once so the browser allows sound.';
+  return `<button type="button" class="vo-chip ${cls}" id="btn-vo-toggle" title="${escAttr(tip)}">${label}</button>`;
+}
+function voToolbarHtml(){
+  return (voCanSend() ? `<button type="button" class="btn vo-announce-btn" id="btn-vo-announce" title="Say a message out loud on every Packing screen that has sound on">🔊 Announce</button>` : '') + (voSupported() ? voChipHtml() : '');
+}
+function voVoiceOptions(){
+  const vs = voSupported() ? (window.speechSynthesis.getVoices()||[]) : [];
+  let saved = ''; try{ saved = localStorage.getItem('audrey_voice_name')||''; }catch(e){}
+  return `<option value="">Automatic</option>` + vs.filter(v=>/^en/i.test(v.lang||'')).map(v=>`<option value="${escAttr(v.name)}"${v.name===saved?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+}
+function announceModal(){
+  if(!voCanSend()) return '';
+  const saved = voQuickRecords();
+  const chips = VO_QUICK_DEFAULT.map(t=>`<button type="button" class="vo-q" data-ann-chip="${escAttr(t)}">${esc(t)}</button>`).join('')
+    + saved.map(q=>`<span class="vo-q vo-q-own"><button type="button" data-ann-chip="${escAttr(q.text)}">${esc(q.text)}</button><button type="button" data-ann-chip-del="${escAttr(q.id)}" aria-label="Remove this quick message" title="Remove">✕</button></span>`).join('');
+  const hist = voRecords().slice(0,6).map(r=>`
+    <div class="vo-h"><div class="vo-h-t"><b>${esc(r.text)}</b><small>${esc(r.by||'')} · ${esc(new Date(r.at).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</small></div>
+    <button type="button" class="btn" data-ann-again="${escAttr(r.id)}">Say again</button></div>`).join('');
+  const on = voOn();
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal vo-modal" style="max-width:560px;">
+      <h2>🔊 Voice announcement</h2>
+      <div class="sub">Type a message. Every Packing screen with its sound turned on plays a chime and says it out loud.</div>
+      <div class="vo-quick">${chips}</div>
+      <label class="vo-lbl" for="ann-text">Message</label>
+      <textarea id="ann-text" rows="3" maxlength="200" placeholder="e.g. Lunch time. Please stop work and take your break." autocomplete="off"></textarea>
+      <div class="vo-row">
+        <label class="vo-inline">Say it <select id="ann-repeat"><option value="1">1 time</option><option value="2" selected>2 times</option><option value="3">3 times</option></select></label>
+        <button type="button" class="btn-text" id="btn-ann-save-quick" style="font-size:12.5px;font-weight:600;">☆ Save as quick message</button>
+      </div>
+      <div class="vo-dev">
+        <label class="vo-inline"><input type="checkbox" id="ann-dev-on" ${on?'checked':''}> Also play on <b>this</b> device</label>
+        <label class="vo-inline">Voice <select id="ann-voice">${voVoiceOptions()}</select></label>
+        <button type="button" class="btn" id="btn-ann-test">▶ Test here</button>
+      </div>
+      ${voSupported() ? '' : '<div class="vo-warn">This browser cannot speak messages. Use Chrome or Edge on the speaker computer.</div>'}
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-cancel-modal">Close</button>
+        <button type="button" class="btn btn-primary" id="btn-ann-send">🔊 Announce now</button>
+      </div>
+      ${hist ? `<div class="vo-hist"><div class="vo-lbl">Recent announcements</div>${hist}</div>` : ''}
+    </div>
+  </div>`;
+}
+function renderVoBanner(){
+  const b = state._voBanner; if(!b) return '';
+  const fresh = !!b.fresh; b.fresh = false;
+  let when = ''; try{ when = new Date(b.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }catch(e){}
+  return `<div class="vo-banner${fresh?' vo-new':''}" role="alert" id="vo-banner">
+    <div class="vo-b-ico">📢</div>
+    <div class="vo-b-txt"><div class="vo-b-tag">Announcement</div><div class="vo-b-msg">${esc(b.text)}</div><div class="vo-b-by">${esc(b.by||'')}${when?' · '+esc(when):''}</div></div>
+    <div class="vo-b-btns"><button type="button" class="btn" id="btn-vo-banner-play">🔊 Play</button><button type="button" class="vo-b-x" id="btn-vo-banner-close" aria-label="Dismiss">✕</button></div>
+  </div>`;
+}
+function voAttach(){
+  document.querySelectorAll('#btn-vo-announce, [data-vo-announce]').forEach(b=>b.addEventListener('click', ()=>{ state._oqMoreOpen = false; if(voCanSend()) openModal('announce'); }));
+  document.querySelectorAll('#btn-vo-toggle, [data-vo-toggle]').forEach(b=>b.addEventListener('click', ()=>{ state._oqMoreOpen = false; voToggleDevice(); }));
+  const g = id=>document.getElementById(id);
+  if(g('btn-ann-send')) g('btn-ann-send').onclick = async ()=>{
+    const ok = await voSend(g('ann-text') && g('ann-text').value, g('ann-repeat') && g('ann-repeat').value);
+    if(ok){ const t = g('ann-text'); if(t){ t.value = ''; t.focus(); } }
+  };
+  if(g('btn-ann-test')) g('btn-ann-test').onclick = ()=>{
+    _voGesture = true;
+    if(!voSupported()){ showToast('This browser cannot speak messages. Please use Chrome or Edge.'); return; }
+    const txt = ((g('ann-text')||{}).value||'').trim() || 'This is a test announcement.';
+    if(voPickVoice(txt).missing) showToast('This computer has no voice for that language, so it may stay silent. English always works.', 6000);
+    voPlay({text:txt, repeat:1});
+  };
+  if(g('btn-ann-save-quick')) g('btn-ann-save-quick').onclick = ()=>voSaveQuick((g('ann-text')||{}).value);
+  document.querySelectorAll('[data-ann-chip]').forEach(b=>b.addEventListener('click', ()=>{ const t = g('ann-text'); if(t){ t.value = b.dataset.annChip; t.focus(); } }));
+  document.querySelectorAll('[data-ann-chip-del]').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); voRemoveQuick(b.dataset.annChipDel); }));
+  document.querySelectorAll('[data-ann-again]').forEach(b=>b.addEventListener('click', ()=>{ const r = voRecords().find(x=>x.id===b.dataset.annAgain); if(r) voSend(r.text, r.repeat); }));
+  if(g('ann-dev-on')) g('ann-dev-on').addEventListener('change', e=>{ if(e.target.checked){ voSetOn(true); _voGesture = true; voPlay({text:'Announcement sound is on', repeat:1}); } else { voSetOn(false); try{ window.speechSynthesis.cancel(); }catch(x){} } render(); });
+  if(g('ann-voice')) g('ann-voice').addEventListener('change', e=>{ try{ localStorage.setItem('audrey_voice_name', e.target.value); }catch(x){} });
+  if(g('btn-vo-banner-play')) g('btn-vo-banner-play').onclick = ()=>{ _voGesture = true; const b = state._voBanner; if(b) voPlay({text:b.text, repeat:1}); };
+  if(g('btn-vo-banner-close')) g('btn-vo-banner-close').onclick = ()=>{ state._voBanner = null; render(); };
+}
+
 /* ===================== Packing board: List view + board Settings (owner, 2026-11-25: "create list view like this, add a setting icon in right side upper corner") =====================
    A second way to see the SAME orders (desktop only; the phone keeps its Packing queue): one list per delivery line with a status circle, the customer, and small
    fields you can switch on / off. The gear at the far right of the toolbar opens Settings: Display (List / Kanban, which fields), Lists (Collapse / Expand), View (Active / Archived) and Actions.
@@ -19748,6 +20004,8 @@ function renderOrdersMobileQueue(active, archived){
         <button type="button" class="oq-ibtn" id="btn-oq-more" aria-label="More actions" aria-haspopup="menu" aria-expanded="${moreOpen?'true':'false'}">${OQ_ICON.dots}</button>
         ${moreOpen ? `
         <div class="oq-menu" role="menu">
+          ${voCanSend() ? `<button type="button" class="oq-menu-item" role="menuitem" data-vo-announce><span>🔊 Announce (voice)</span></button>` : ''}
+          ${voSupported() ? `<button type="button" class="oq-menu-item" role="menuitem" data-vo-toggle><span>${voOn() ? '🔊 Sound on · tap to turn off' : '🔇 Turn announcement sound on'}</span></button>` : ''}
           ${canUseBoxCount() ? `<button type="button" class="oq-menu-item" role="menuitem" data-oq-boxcount>${OQ_ICON.box}<span>Box Count</span></button>` : ''}
           <button type="button" class="oq-menu-item" role="menuitem" data-orders-view="archive">${OQ_ICON.archive}<span>Archive${archived.length?` (${archived.length})`:''}</span></button>
           ${canCreate ? lines.map(l=>`<button type="button" class="oq-menu-item" role="menuitem" data-new-order-courier="${escAttr(l.key)}"><span>+ New order &middot; ${esc(l.label)}</span></button>`).join('') : ''}
@@ -28052,6 +28310,7 @@ function renderModal(){
   if(type==='attendancecheckin') return attendanceCheckinModal();
   if(type==='colorsheetnew') return colorSheetNewModal();
   if(type==='boxcount') return boxCountModal();
+  if(type==='announce') return announceModal();
   if(type==='editattendance') return editAttendanceModal(id);
   if(type==='attendancecapture') return attendanceCaptureModal();
   if(type==='attabsent') return attendanceAbsentModal();
@@ -30654,6 +30913,7 @@ function attachShellHandlers(){
 
   // Box Count (daily packing log)
   if(byIdEl('btn-box-count')) byIdEl('btn-box-count').onclick = ()=>{ if(canUseBoxCount()) openModal('boxcount'); };
+  voAttach();
   if(byIdEl('form-box-count')) byIdEl('form-box-count').addEventListener('submit', submitBoxCount);
   if(byIdEl('btn-box-count-add-row')) byIdEl('btn-box-count-add-row').onclick = ()=>{
     const tbody = byIdEl('box-count-tbody'); if(!tbody) return;
@@ -32179,7 +32439,7 @@ function attachShellHandlers(){
   const overlay = byIdEl('overlay');
   if(overlay) overlay.addEventListener('mousedown', e=>{
     if(e.target!==overlay) return;
-    if(state.modal && (state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
+    if(state.modal && (state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('announce'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
     if(state.modal==='confirmaction' && state._confirmAction && state._confirmAction.sticky) return;   // a Yes / No question that needs an answer: only its own two buttons close it
     closeModal();
   });

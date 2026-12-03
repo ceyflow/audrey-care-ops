@@ -4268,6 +4268,21 @@ html{ visibility:hidden; }
     .mobile-tab:active,.sections-tile:active,.wa-row:active,.wa-ibtn:active,.wa-send:active,.header-menu-item:active{transform:scale(.94);transition-duration:.08s;}
     .sections-tile,.wa-row,.wa-ibtn,.wa-send,.header-menu-item{transition:transform .34s var(--ease-spring),background .15s ease;}
   }
+  /* Attendance records: month totals strip, per-day chips, position-of-signer box, all-staff summary bar (owner, 2026-12-03) */
+  .att-totals{display:flex;flex-wrap:wrap;gap:8px;padding:2px 16px 12px;}
+  .att-tot{display:inline-flex;flex-direction:column;gap:1px;padding:7px 12px;border-radius:10px;background:var(--bg-soft,#F3F5F2);border:1px solid var(--line,#E4E8E2);min-width:96px;}
+  .att-tot i{font-style:normal;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);}
+  .att-tot b{font-size:13.5px;font-weight:700;color:var(--ink);}
+  .att-tot.warn b{color:#B4691F;} .att-tot.ot b{color:var(--accent-dark);}
+  .att-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .att-chip{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--bg-soft,#F3F5F2);color:var(--ink);}
+  .att-chip.warn{background:#FCEFE0;color:#B4691F;} .att-chip.ot{background:var(--accent-soft);color:var(--accent-dark);}
+  .att-signbox{display:flex;flex-direction:column;gap:3px;min-width:200px;}
+  .att-signbox label,.att-signbox>span{font-size:11px;color:var(--muted);font-weight:600;}
+  .att-signbox input{height:34px;padding:0 10px;border:1px solid var(--line,#D8DCD4);border-radius:8px;font:inherit;font-size:13px;background:var(--card,#fff);color:var(--ink);}
+  .att-sumbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:14px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,#E4E8E2);}
+  .att-sumbar-t{display:flex;flex-direction:column;gap:2px;max-width:340px;}
+  .att-sumbar-c{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
   /* =====================================================================================================
      Elegant sidebar + date-focused dashboard (owner, 2026-11-21: "make the leftside section panel more
      decent with icons and animations, dashboard more elegant with colors and date focus").
@@ -15240,7 +15255,16 @@ function renderAttendanceEditRequestsList(){
 }
 function renderAttendanceStaffList(){
   const names = [...new Set([...(state.tempAttendance||[]), ...(state.attendanceAbsences||[])].map(a=>a.staffName))].sort((a,b)=>a.localeCompare(b));
+  const sumYm = state._attSumMonth || state._attRecordsMonth || todayStr().slice(0,7);
   return `
+  ${can('attendance_print') && names.length ? `<div class="att-sumbar">
+    <div class="att-sumbar-t"><b>All staff on one page</b><span class="hint">Worked, late, early leave, overtime${attRules().rate?' and pay':''} for every person in one month, ready to print for payroll.</span></div>
+    <div class="att-sumbar-c">
+      <label class="att-signbox"><span>Month</span><input type="month" id="att-sum-month" value="${escAttr(sumYm)}" max="${escAttr(todayStr().slice(0,7))}"></label>
+      ${attSignBoxHtml('*')}
+      <button type="button" class="btn btn-sm btn-primary" id="btn-att-sum-print">🖨 Print month summary</button>
+    </div>
+  </div>` : ''}
   <div class="panel">
     <div class="panel-head"><h3>Records — Staff</h3></div>
     ${names.length===0 ? `<div class="empty-state" style="padding:20px;">No attendance recorded yet.</div>` : names.map(n=>{
@@ -15294,9 +15318,13 @@ function renderAttendanceStaffReport(staffName){
   const absentCount = Object.keys(absentByDate).length, canMark = can('attendance_mark_absent');
   const dates = [...new Set([...Object.keys(byDate), ...Object.keys(absentByDate)])].sort((a,b)=>new Date(b)-new Date(a));
   const dayLabel = d => new Date(d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  const T = printTpl('attendance'), pdata = attendancePrintData(staffName, ym), tot = attMonthTotals(pdata, T), R = attRules(T);
+  const dayStats = d => attDayStats(byDate[d].find(a=>a.type==='in'), byDate[d].find(a=>a.type==='out'), T);
+  const statCell = (txt, on, color) => on ? `<span style="font-weight:600;color:${color};">${esc(txt)}</span>` : '<span class="hint">—</span>';
   const locLink = a => a && a.lat ? `<a href="${rndMapsLink(a.lat,a.lng)}" target="_blank" rel="noopener" class="rnd-loc-link">${locPinIcon()}View</a>` : `<span class="hint">—</span>`;
   return `
-  <div style="margin-bottom:14px;display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+  <div style="margin-bottom:14px;display:flex;align-items:flex-end;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+    ${can('attendance_print') ? attSignBoxHtml(staffName) : ''}
     ${canMark ? `<button type="button" class="btn btn-sm" data-att-mark-absent="${escAttr(staffName)}">Mark absent…</button>` : ''}
     ${can('attendance_print') ? `<button type="button" class="btn btn-sm" data-att-print-staff="${escAttr(staffName)}">🖨 Print attendance sheet</button>` : ''}
   </div>
@@ -15313,17 +15341,25 @@ function renderAttendanceStaffReport(staffName){
       </div>
     </div>
     ${absentCount ? `<div class="hint" style="padding:0 16px 10px;">${absentCount} day${absentCount===1?'':'s'} marked absent this month.</div>` : ''}
+    ${dates.length ? `<div class="att-totals">
+      <span class="att-tot"><i>Worked</i><b>${esc(fmtHm(tot.worked))}</b></span>
+      <span class="att-tot ${tot.lateDays?'warn':''}"><i>Late</i><b>${tot.lateDays ? esc(tot.lateDays+' day'+(tot.lateDays===1?'':'s')+' · '+fmtHm(tot.late)) : '—'}</b></span>
+      <span class="att-tot ${tot.earlyDays?'warn':''}"><i>Early leave</i><b>${tot.earlyDays ? esc(tot.earlyDays+' day'+(tot.earlyDays===1?'':'s')+' · '+fmtHm(tot.early)) : '—'}</b></span>
+      <span class="att-tot ${tot.ot?'ot':''}"><i>Overtime</i><b>${tot.ot ? esc(fmtOtMinutes(tot.ot)) : '—'}</b></span>
+      ${R.rate && tot.ot ? `<span class="att-tot ot"><i>${esc(T.wOtPay||'OT pay')}</i><b>${esc((T.wCurrency||'Rs.')+' '+fmtMoneyAtt(tot.pay))}</b></span>` : ''}
+      ${tot.noOutDays ? `<span class="att-tot warn"><i>No out time</i><b>${tot.noOutDays} day${tot.noOutDays===1?'':'s'}</b></span>` : ''}
+    </div>` : ''}
     ${dates.length===0 ? `<div class="empty-state" style="padding:20px;">No attendance recorded for ${fmtMonthLabel(ym)}.</div>` : `
     <div class="rnd-desktop-table">
     <table class="data-table">
-      <thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Login location</th><th>Logout location</th><th></th></tr></thead>
+      <thead><tr><th>Date</th><th>Check In</th><th>Check Out</th><th>Worked</th><th>Late</th><th>Early leave</th><th>Overtime</th><th>Login location</th><th>Logout location</th><th></th></tr></thead>
       <tbody>
         ${dates.map(d=>{
           const ab = absentByDate[d];
           if(ab) return `
           <tr>
             <td>${esc(dayLabel(d))}</td>
-            <td colspan="4"><span class="pill" style="background:var(--danger-soft);color:var(--danger);font-weight:700;">Absent</span></td>
+            <td colspan="8"><span class="pill" style="background:var(--danger-soft);color:var(--danger);font-weight:700;">Absent</span></td>
             <td style="text-align:right;white-space:nowrap;">${canMark?`<button type="button" class="btn-text" data-del-absent="${ab.id}" title="Remove the absent mark" style="color:#C15B4E;">🗑</button>`:''}</td>
           </tr>`;
           const inE = byDate[d].find(a=>a.type==='in'), outE = byDate[d].find(a=>a.type==='out');
@@ -15331,7 +15367,8 @@ function renderAttendanceStaffReport(staffName){
           <tr>
             <td>${esc(dayLabel(d))}</td>
             <td>${inE?fmtTimeOnly(inE.at):'<span class="hint">—</span>'}</td>
-            <td>${outE?fmtTimeOnly(outE.at):'<span class="hint">—</span>'}</td>
+            <td>${outE?fmtTimeOnly(outE.at):(inE?'<span style="color:var(--danger);font-weight:600;font-size:12px;">No out time</span>':'<span class="hint">—</span>')}</td>
+            ${(()=>{ const x = dayStats(d); return `<td>${statCell(fmtHm(x.worked), x.worked, 'var(--ink)')}</td><td>${statCell(fmtHm(x.late), x.late, '#B4691F')}</td><td>${statCell(fmtHm(x.early), x.early, '#B4691F')}</td><td>${statCell(fmtOtMinutes(x.ot), x.ot, 'var(--accent-dark)')}</td>`; })()}
             <td>${locLink(inE)}</td>
             <td>${locLink(outE)}</td>
             <td style="text-align:right;white-space:nowrap;">
@@ -15368,6 +15405,7 @@ function renderAttendanceStaffReport(staffName){
               ${outE ? locLink(outE) : ''}
               ${(outE && can('attendance_delete_entries'))?`<button type="button" class="btn-text" data-delete-att="${outE.id}" style="color:#C15B4E;margin-left:auto;">🗑</button>`:''}
             </div>
+            ${(()=>{ const x = dayStats(d); const chips = [x.worked?`Worked ${fmtHm(x.worked)}`:'', x.late?`Late ${fmtHm(x.late)}`:'', x.early?`Early leave ${fmtHm(x.early)}`:'', x.ot?`Overtime ${fmtOtMinutes(x.ot)}`:'', x.noOut?'No out time':''].filter(Boolean); return chips.length ? `<div class="att-chips">${chips.map(c=>`<span class="att-chip${/^(Late|Early|No out)/.test(c)?' warn':/^Overtime/.test(c)?' ot':''}">${esc(c)}</span>`).join('')}</div>` : ''; })()}
           </div>
         </div>`;
       }).join('')}
@@ -15646,23 +15684,79 @@ function renderAttEditAlert(){
     </div>
   </div>`;
 }
-// OVERTIME RULE (owner, 2026-12-03: "only after 7 pm calculate ot hours. ex - someone worked to 8 pm he will get 2 hours because after 7 calculate but count from 6PM. but someone work 6.59 won't get"):
-// a Check Out BEFORE 7:00 pm carries NO overtime at all (18:59 = nothing); from 7:00 pm on, ALL the time since 6:00 pm counts (19:00 = 1h, 19:30 = 1h 30m, 20:00 = 2h).
-// 7:00 pm exactly already counts (the rule's edge is the 6.59 example, so 7:00 is "reached 7"). Change ATT_OT_FROM_MIN / ATT_OT_NEEDS_MIN to move either time.
+// ATTENDANCE RULES (owner, 2026-12-03). All four times and the pay rate are editable in Settings -> Prints edits -> Attendance sheet (printTpl('attendance')): startTime (check-in later = LATE), endTime (check-out earlier = EARLY LEAVE),
+// otFrom (overtime is counted from here) and otNeeds (overtime only if the check-out is AT OR AFTER this time: "only after 7 pm ... count from 6PM ... 6.59 won't get"), otRate (pay per overtime hour, 0 = no pay shown).
+// Defaults: 08:30 / 18:00 / 18:00 / 19:00. ATT_OT_FROM_MIN / ATT_OT_NEEDS_MIN stay as the built-in fallbacks when a saved value is not a valid HH:MM.
 const ATT_OT_FROM_MIN = 18*60, ATT_OT_NEEDS_MIN = 19*60;
-function attendanceOtMinutes(outEntry){
-  if(!outEntry) return 0;
-  const d = new Date(outEntry.at);
-  const mins = d.getHours()*60 + d.getMinutes();
-  return mins >= ATT_OT_NEEDS_MIN ? mins - ATT_OT_FROM_MIN : 0;
+function attHM(v, def){
+  const m = /^\s*(\d{1,2})[:.](\d{2})\s*$/.exec(String(v==null?'':v));
+  if(!m) return def;
+  const h = +m[1], mi = +m[2];
+  return (h<24 && mi<60) ? h*60+mi : def;
 }
-// Overtime is shown in HOURS and MINUTES together (owner, 2026-12-03: "need ot hours in minutes and hours"): 120 -> "2 h (120 min)", 90 -> "1 h 30 min (90 min)", 45 -> "45 min".
-// Under an hour there is only the minutes (the two would say the same thing). The total uses the same text.
+function attRules(T){
+  T = T || printTpl('attendance');
+  return {start:attHM(T.startTime, 8*60+30), end:attHM(T.endTime, 18*60), otFrom:attHM(T.otFrom, ATT_OT_FROM_MIN), otNeeds:attHM(T.otNeeds, ATT_OT_NEEDS_MIN), rate:Math.max(0, Number(T.otRate)||0)};
+}
+function attMinOfDay(iso){ const d = new Date(iso); return d.getHours()*60 + d.getMinutes(); }
+function attendanceOtMinutes(outEntry, T){
+  if(!outEntry) return 0;
+  const R = attRules(T), mins = attMinOfDay(outEntry.at);
+  return mins >= R.otNeeds ? mins - R.otFrom : 0;
+}
+// One day's numbers, in minutes: worked (Out minus In), late (In after the start time), early (Out before the end time), ot, and noOut (checked in but never out).
+function attDayStats(inE, outE, T){
+  const R = attRules(T), r = {worked:0, late:0, early:0, ot:0, noOut:false};
+  if(inE){ const m = attMinOfDay(inE.at); if(m > R.start) r.late = m - R.start; }
+  if(outE){ const m = attMinOfDay(outE.at); if(m < R.end) r.early = R.end - m; r.ot = m >= R.otNeeds ? m - R.otFrom : 0; }
+  if(inE && !outE) r.noOut = true;
+  if(inE && outE){ const w = Math.round((new Date(outE.at) - new Date(inE.at))/60000); if(w > 0) r.worked = w; }
+  return r;
+}
+// Month totals for one person (print sheet, on-screen strip and the all-staff summary all use this).
+function attMonthTotals(data, T){
+  T = T || printTpl('attendance');
+  const R = attRules(T), t = {present:0, absent:0, worked:0, late:0, lateDays:0, early:0, earlyDays:0, ot:0, noOutDays:0, pay:0};
+  const days = new Date(data.y, data.m, 0).getDate(), absent = data.absent || {};
+  for(let d=1; d<=days; d++){
+    const inE = data.byDay[d] && data.byDay[d].in, outE = data.byDay[d] && data.byDay[d].out;
+    if(inE || outE){ t.present++; } else { if(absent[d]) t.absent++; continue; }
+    const x = attDayStats(inE, outE, T);
+    t.worked += x.worked; t.late += x.late; t.early += x.early; t.ot += x.ot;
+    if(x.late) t.lateDays++; if(x.early) t.earlyDays++; if(x.noOut) t.noOutDays++;
+  }
+  t.pay = R.rate ? Math.round(t.ot/60*R.rate*100)/100 : 0;
+  return t;
+}
+// Hours AND minutes together (owner, 2026-12-03: "need ot hours in minutes and hours"): 120 -> "2 h (120 min)", 90 -> "1 h 30 min (90 min)", 45 -> "45 min".
+// Under an hour there is only the minutes (the two would say the same thing). Used for overtime and its total.
 function fmtOtMinutes(mins){
   if(!mins) return '';
   const h = Math.floor(mins/60), m = mins%60;
   if(!h) return mins + ' min';
   return h + ' h' + (m ? ' ' + m + ' min' : '') + ' (' + mins + ' min)';
+}
+// Plain hours + minutes ("8 h 30 min") for worked / late / early time.
+function fmtHm(mins){
+  if(!mins) return '0 min';
+  const h = Math.floor(mins/60), m = mins%60;
+  return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
+}
+function fmtMoneyAtt(n){ return Number(n||0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+// "Position of who signs" is chosen per person on the Records screen and remembered on THIS device (localStorage); a person with no choice gets the sheet's default (Settings -> Prints edits).
+function attSignStore(){ try{ return JSON.parse(localStorage.getItem('audrey_att_sign_pos')||'{}') || {}; }catch(e){ return {}; } }
+function attSignPosGet(key, T){ const v = attSignStore()[key]; return (typeof v==='string' && v.trim()) ? v.trim() : ((T||printTpl('attendance')).signPosition || ''); }
+function attSignPosSet(key, val){ try{ const st = attSignStore(); st[key] = String(val||'').slice(0,60); localStorage.setItem('audrey_att_sign_pos', JSON.stringify(st)); }catch(e){} }
+function attSignPosList(){
+  let l = []; try{ l = JSON.parse(localStorage.getItem('audrey_att_positions')||'[]') || []; }catch(e){}
+  const d = (printTpl('attendance').signPosition||'').trim(); if(d && !l.includes(d)) l.unshift(d);
+  return l;
+}
+function attSignPosRemember(val){ val = String(val||'').trim(); if(!val) return; try{ const l = (JSON.parse(localStorage.getItem('audrey_att_positions')||'[]')||[]).filter(x=>x!==val); l.unshift(val); localStorage.setItem('audrey_att_positions', JSON.stringify(l.slice(0,12))); }catch(e){} }
+function attSignBoxHtml(key){
+  return `<div class="att-signbox"><label for="att-sign-pos">Position of who signs the sheet</label>
+    <input type="text" id="att-sign-pos" data-att-sign-key="${escAttr(key)}" list="att-pos-list" maxlength="60" value="${escAttr(attSignPosGet(key))}" placeholder="e.g. Operations Manager" autocomplete="off">
+    <datalist id="att-pos-list">${attSignPosList().map(x=>`<option value="${escAttr(x)}"></option>`).join('')}</datalist></div>`;
 }
 // "Classic Ledger, Refined" -- picked from the 10-sample design gallery. Same header shape as the
 // company's original paper form (name/employee#/month), then one row per calendar day with In
@@ -15676,7 +15770,13 @@ async function printAttendanceSheet(staffName){
   const ym = state._attRecordsMonth || todayStr().slice(0,7);
   const area = document.getElementById('print-area');
   if(!area) return;
-  area.innerHTML = attendancePrintHtml(attendancePrintData(staffName, ym), printTpl('attendance'));
+  const box = document.getElementById('att-sign-pos');
+  const pos = box ? box.value.trim() : attSignPosGet(staffName);
+  if(box) attSignPosSet(staffName, pos);
+  attSignPosRemember(pos);
+  const data = attendancePrintData(staffName, ym);
+  data.signPosition = pos;
+  area.innerHTML = attendancePrintHtml(data, printTpl('attendance'));
   waitForPrintAreaImages(area).then(()=>window.print());
 }
 // The month's rows for one person (kept apart so the Settings -> Prints edits preview can draw the same sheet from sample data).
@@ -15692,41 +15792,55 @@ function attendancePrintData(staffName, ym){
   attAbsencesFor(staffName, ym).forEach(a=>{ absent[Number(a.date.slice(8,10))] = true; });
   return {y, m, byDay, absent, name: fullNameFor(staffName) || staffName};
 }
+// The signature block under the sheet (owner, 2026-12-03: "sign space, Date, Position"): the employee's own signature + date (switch showEmpSign) and the AUTHORISING person's
+// signature + date + POSITION. The position is typed on the Records screen (the person who signs changes from sheet to sheet, e.g. "Operations Manager") and passed in as data.signPosition.
+function attSignBlockHtml(T, pos){
+  // ONE compact row (a month with 31 days + this block must still fit one A4 page): [Employee signature | Date]   [Authorised: Signature | Date | Position]
+  const cell = (label, inner, flex) => `<div style="flex:${flex||1};min-width:70px;"><div style="height:26px;border-bottom:1px solid #1C2320;display:flex;align-items:flex-end;font-size:12px;font-weight:600;padding-bottom:2px;">${inner||''}</div><div style="font-size:9.5px;color:#6B7570;margin-top:2px;">${label}</div></div>`;
+  const posText = (pos || '').trim();
+  const emp = T.showEmpSign===false ? '' : `<div style="flex:2;display:flex;gap:12px;">${cell(esc(T.wEmpSign||'Employee signature'), '', 1.6)}${cell(esc(T.wSignDate||'Date'), '', 1)}</div>`;
+  const auth = T.showSign===false ? '' : `<div style="flex:3;"><div style="font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#6B7570;margin-bottom:1px;">${esc(T.wAuthBy||'Authorised by')}</div><div style="display:flex;gap:12px;">${cell(esc(T.wSignature||'Signature'), '', 1.5)}${cell(esc(T.wSignDate||'Date'), '', 1)}${cell(esc(T.wSignPosition||'Position'), esc(posText), 1.5)}</div></div>`;
+  if(!emp && !auth) return '';
+  return `<div style="display:flex;gap:26px;align-items:flex-end;margin-top:14px;font-family:'Inter',system-ui,sans-serif;break-inside:avoid;">${emp}${auth}</div>`;
+}
 function attendancePrintHtml(data, T){
   T = T || printTpl('attendance');
   const n = (k, def)=>peNum(T[k], def);
   const {y, m, byDay, name} = data;
   const absent = data.absent || {};
+  const R = attRules(T);
+  const showW = T.showWorked!==false, showL = T.showLate!==false, showE = T.showEarly!==false;
   const daysInMonth = new Date(y, m, 0).getDate();
   const monthName = new Date(y, m-1, 1).toLocaleDateString(undefined, {month:'long'});
   const rp = n('rowPad',3), fs = n('fs',100);
-  let rows = '', presentCount = 0, absentCount = 0, totalOtMinutes = 0;
+  const nCols = 4 + (showW?1:0) + (showL?1:0) + (showE?1:0);
+  let rows = '';
+  const tot = attMonthTotals(data, T);
+  const cell = (txt, on, color) => `<td style="padding:${rp}px 6px;${on?`font-weight:600;color:${color};`:'color:#C3C9C1;'}">${on?esc(txt):'—'}</td>`;
   for(let d=1; d<=daysInMonth; d++){
     const inE = byDay[d] && byDay[d].in, outE = byDay[d] && byDay[d].out;
-    if(inE || outE) presentCount++;
     if(!inE && !outE && absent[d]){   // marked Absent: one row, the word across the In / Out columns (a real check-in always wins)
-      absentCount++;
       rows += `
     <tr style="border-bottom:1px solid #E7E9E4;background:#FBEFED;">
       <td style="padding:${rp}px 6px;color:#6B7570;">${d}</td>
-      <td colspan="2" style="padding:${rp}px 6px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9A3F34;">${esc(T.wAbsent||'Absent')}</td>
+      <td colspan="${nCols-2}" style="padding:${rp}px 6px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#9A3F34;">${esc(T.wAbsent||'Absent')}</td>
       <td style="padding:${rp}px 6px;color:#C3C9C1;">—</td>
     </tr>`;
       continue;
     }
-    const otMins = attendanceOtMinutes(outE);
-    totalOtMinutes += otMins;
+    const x = attDayStats(inE, outE, T);
     rows += `
     <tr style="border-bottom:1px solid #E7E9E4;${d%2===0?'background:#FAFAF8;':''}">
       <td style="padding:${rp}px 6px;color:#6B7570;">${d}</td>
       <td style="padding:${rp}px 6px;font-weight:600;">${inE?esc(fmtTimeOnly(inE.at)):''}</td>
-      <td style="padding:${rp}px 6px;font-weight:600;">${outE?esc(fmtTimeOnly(outE.at)):''}</td>
-      <td style="padding:${rp}px 6px;${otMins?'font-weight:600;color:#9A5A4E;':'color:#C3C9C1;'}">${otMins?esc(fmtOtMinutes(otMins)):'—'}</td>
+      <td style="padding:${rp}px 6px;font-weight:600;">${outE?esc(fmtTimeOnly(outE.at)):(x.noOut?`<span style="color:#9A3F34;font-weight:700;font-size:10px;">${esc(T.wNoOut||'No out time')}</span>`:'')}</td>${showW?cell(fmtHm(x.worked), x.worked, '#1C2320'):''}${showL?cell(fmtHm(x.late), x.late, '#9A5A4E'):''}${showE?cell(fmtHm(x.early), x.early, '#9A5A4E'):''}
+      ${cell(fmtOtMinutes(x.ot), x.ot, '#9A5A4E')}
     </tr>`;
   }
   const logoUrl = printLogoUrl(T);
   const logoAlign = ['left','center','right'].includes(T.logoAlign) ? T.logoAlign : 'center';
-  // Every value below is sized to keep the whole thing -- header, both tables, footer -- inside
+  const sum = (label, val, color) => `<div>${esc(label)} <b style="color:${color||'#1C2320'};">${val}</b></div>`;
+  // Every value below is sized to keep the whole thing -- header, both tables, summary, signatures -- inside
   // one A4 page at the @page margin above: 31 rows is the worst case (longest month), confirmed
   // by rendering this to a PDF with realistic (not zero) print margins and counting pages.
   return `
@@ -15753,18 +15867,66 @@ function attendancePrintHtml(data, T){
         <tr style="border-bottom:2px solid #1C2320;">
           <th style="text-align:left;padding:4px 6px;width:30px;">#</th>
           <th style="text-align:left;padding:4px 6px;">${esc(T.wIn)}</th>
-          <th style="text-align:left;padding:4px 6px;">${esc(T.wOut)}</th>
+          <th style="text-align:left;padding:4px 6px;">${esc(T.wOut)}</th>${showW?`
+          <th style="text-align:left;padding:4px 6px;">${esc(T.wWorked||'Worked')}</th>`:''}${showL?`
+          <th style="text-align:left;padding:4px 6px;">${esc(T.wLate||'Late')}</th>`:''}${showE?`
+          <th style="text-align:left;padding:4px 6px;">${esc(T.wEarly||'Early leave')}</th>`:''}
           <th style="text-align:left;padding:4px 6px;">${esc(T.wOt)} <span style="font-weight:400;color:#6B7570;">${esc(T.wOtNote)}</span></th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>
-    ${T.showSummary===false ? '' : `<div style="display:flex;justify-content:flex-end;gap:28px;margin-top:8px;font-size:11.5px;color:#6B7570;font-family:'Inter',system-ui,sans-serif;">
-      <div>${esc(T.wPresent)} <b style="color:#1C2320;">${presentCount}</b></div>${absentCount ? `
-      <div>${esc(T.wAbsentDays||'Days absent')} <b style="color:#9A3F34;">${absentCount}</b></div>` : ''}
-      <div>${esc(T.wTotalOt)} <b style="color:#1C2320;">${totalOtMinutes?fmtOtMinutes(totalOtMinutes):'0 min'}</b></div>
+    ${T.showSummary===false ? '' : `<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 24px;margin-top:8px;font-size:11.5px;color:#6B7570;font-family:'Inter',system-ui,sans-serif;">
+      ${sum(T.wPresent, tot.present)}${tot.absent ? sum(T.wAbsentDays||'Days absent', tot.absent, '#9A3F34') : ''}${showW ? sum(T.wTotalWorked||'Total worked', esc(fmtHm(tot.worked))) : ''}${showL && tot.lateDays ? sum(T.wTotalLate||'Late', tot.lateDays+' day'+(tot.lateDays===1?'':'s')+' · '+esc(fmtHm(tot.late)), '#9A5A4E') : ''}${showE && tot.earlyDays ? sum(T.wTotalEarly||'Early leave', tot.earlyDays+' day'+(tot.earlyDays===1?'':'s')+' · '+esc(fmtHm(tot.early)), '#9A5A4E') : ''}${tot.noOutDays ? sum(T.wNoOutDays||'Days with no out time', tot.noOutDays, '#9A3F34') : ''}
+      ${sum(T.wTotalOt, tot.ot ? esc(fmtOtMinutes(tot.ot)) : '0 min')}${R.rate && tot.ot ? sum(T.wOtPay||'OT pay', esc((T.wCurrency||'Rs.')+' '+fmtMoneyAtt(tot.pay))) : ''}
     </div>`}
+    ${attSignBlockHtml(T, data.signPosition!=null ? data.signPosition : (T.signPosition||''))}
   </div>`;
+}
+// ALL STAFF on one page for a month (owner, 2026-12-03: "monthly overtime summary for all staff on one page for payroll"): one row per person with days present / absent, worked, late, early leave, overtime and (when a pay rate is set) the overtime pay.
+function attendanceSummaryData(ym){
+  const names = [...new Set([...(state.tempAttendance||[]), ...(state.attendanceAbsences||[])].filter(a=>(a.date||'').slice(0,7)===ym).map(a=>a.staffName))].sort((a,b)=>a.localeCompare(b));
+  return names.map(nm=>{ const d = attendancePrintData(nm, ym); return {name:d.name, key:nm, t:attMonthTotals(d)}; });
+}
+function attendanceSummaryHtml(rows, ym, T, pos){
+  T = T || printTpl('attendance');
+  const R = attRules(T), [y, m] = ym.split('-').map(Number);
+  const monthName = new Date(y, m-1, 1).toLocaleDateString(undefined, {month:'long'});
+  const th = (txt, w) => `<th style="text-align:left;padding:5px 6px;${w?`width:${w}px;`:''}">${esc(txt)}</th>`;
+  const td = (txt, st) => `<td style="padding:5px 6px;${st||''}">${txt}</td>`;
+  let totOt = 0, totPay = 0, totW = 0;
+  const body = rows.map((r,i)=>{ totOt += r.t.ot; totPay += r.t.pay; totW += r.t.worked; return `
+    <tr style="border-bottom:1px solid #E7E9E4;${i%2?'background:#FAFAF8;':''}">
+      ${td(esc(r.name),'font-weight:600;')}${td(r.t.present)}${td(r.t.absent?`<b style="color:#9A3F34;">${r.t.absent}</b>`:'—')}${td(esc(fmtHm(r.t.worked)))}${td(r.t.lateDays?esc(r.t.lateDays+' d · '+fmtHm(r.t.late)):'—')}${td(r.t.earlyDays?esc(r.t.earlyDays+' d · '+fmtHm(r.t.early)):'—')}${td(r.t.ot?esc(fmtOtMinutes(r.t.ot)):'—', r.t.ot?'font-weight:600;color:#9A5A4E;':'')}${R.rate ? td(r.t.pay?esc(fmtMoneyAtt(r.t.pay)):'—') : ''}
+    </tr>`; }).join('');
+  const logoUrl = printLogoUrl(T);
+  return `
+  <div style="max-width:720px;margin:0 auto;padding:${peNum(T.padY,10)}px ${peNum(T.padX,24)}px;font-family:'Fraunces',Georgia,serif;color:#1C2320;">${logoUrl ? `
+    <div style="text-align:center;margin-bottom:6px;"><img src="${escAttr(logoUrl)}" alt="" style="max-height:${peNum(T.logoH,50)}px;max-width:60%;object-fit:contain;"></div>` : ''}
+    <div style="text-align:center;margin-bottom:12px;">
+      <div style="font-size:19px;font-weight:600;">${esc(T.wCompany)}</div>
+      <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6B7570;margin-top:2px;">${esc(T.wSummaryTitle||'Monthly attendance summary')} — ${esc(monthName)} ${y}</div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:11px;font-family:'Inter',system-ui,sans-serif;">
+      <thead><tr style="border-bottom:2px solid #1C2320;">${th(T.wName)}${th(T.wPresent)}${th(T.wAbsentDays||'Days absent')}${th(T.wWorked||'Worked')}${th(T.wLate||'Late')}${th(T.wEarly||'Early leave')}${th(T.wOt)}${R.rate?th((T.wOtPay||'OT pay')+' ('+(T.wCurrency||'Rs.')+')'):''}</tr></thead>
+      <tbody>${body || `<tr><td colspan="8" style="padding:14px 6px;color:#6B7570;">No attendance recorded this month.</td></tr>`}</tbody>
+      ${rows.length ? `<tfoot><tr style="border-top:2px solid #1C2320;font-weight:700;">${td('Total')}${td('')}${td('')}${td(esc(fmtHm(totW)))}${td('')}${td('')}${td(totOt?esc(fmtOtMinutes(totOt)):'—')}${R.rate ? td(esc(fmtMoneyAtt(totPay))) : ''}</tr></tfoot>` : ''}
+    </table>
+    ${attSignBlockHtml({...T, showEmpSign:false}, pos)}
+  </div>`;
+}
+async function printAttendanceSummary(){
+  if(!can('attendance_print')) return;
+  await ensureFullNames();
+  const area = document.getElementById('print-area');
+  if(!area) return;
+  const ym = state._attSumMonth || state._attRecordsMonth || todayStr().slice(0,7);
+  const box = document.getElementById('att-sign-pos');
+  const pos = box ? box.value.trim() : attSignPosGet('*');
+  if(box) attSignPosSet('*', pos);
+  attSignPosRemember(pos);
+  area.innerHTML = attendanceSummaryHtml(attendanceSummaryData(ym), ym, printTpl('attendance'), pos);
+  waitForPrintAreaImages(area).then(()=>window.print());
 }
 // The landing view itself stays lightweight (time + one button) -- tapping the button is what
 // pops up the map/location/fingerprint panel (attendanceCheckinModal below), matching the
@@ -24027,7 +24189,12 @@ function peSampleOrder(){
 }
 function peSampleAttendance(){
   const byDay = {}; const y = 2026, m = 10;
-  for(let d=1; d<=31; d++){ if(d%7===0||d%7===6) continue; byDay[d] = {in:{at:new Date(y,m,d,8,30).toISOString()}, out:{at:new Date(y,m,d,d%3===0?19:17,45).toISOString()}}; }
+  for(let d=1; d<=31; d++){
+    if(d%7===0||d%7===6) continue;
+    const e = {in:{at:new Date(y,m,d,8,d%4===0?50:30).toISOString()}};   // every 4th day arrives 20 minutes late
+    if(d!==10) e.out = {at:new Date(y,m,d,d%3===0?19:(d%5===0?16:18),d%3===0?30:0).toISOString()};   // day 10 has no check-out; every 5th day leaves early; every 3rd stays for overtime
+    byDay[d] = e;
+  }
   return {y, m, byDay, absent:{27:true, 28:true}, name:'Sample Person'};   // 31 days: the worst case for "one page" (27 and 28 show the Absent row)
 }
 function peSampleColorSheet(){
@@ -28188,8 +28355,10 @@ const PRINT_DEFS = {
     title:'Attendance sheet', blurb:'The monthly sheet printed from Attendance records (A4, one page, up to 31 days).',
     groups:[
       {title:'Logo', fields:peLogoFields({mode:'none', h:50, unit:'px', min:20, max:160, step:1, align:'center'})},
-      {title:'Words', fields:[PE_TXT('wCompany','Company name','Audrey Care (Pvt) Ltd.'), PE_TXT('wTitle','Document title (the year is added after it)','Attendance Sheet'), PE_TXT('wName','Name','Name'), PE_TXT('wEmp','Employee number','Employee #'), PE_TXT('wMonth','Month','Month'), PE_TXT('wIn','In time column','In Time'), PE_TXT('wOut','Out time column','Out Time'), PE_TXT('wOt','Overtime column','OT Hours'), PE_TXT('wOtNote','Overtime note','(after 7pm, counted from 6pm)'), PE_TXT('wPresent','Days present','Days present'), PE_TXT('wAbsent','Word printed on an absent day','Absent'), PE_TXT('wAbsentDays','Days absent (summary)','Days absent'), PE_TXT('wTotalOt','Total overtime','Total OT')]},
-      {title:'Show or hide', fields:[PE_BOOL('showEmp','Employee number box',true), PE_BOOL('showSummary','Days present and total overtime',true)]},
+      {title:'Words', fields:[PE_TXT('wCompany','Company name','Audrey Care (Pvt) Ltd.'), PE_TXT('wTitle','Document title (the year is added after it)','Attendance Sheet'), PE_TXT('wName','Name','Name'), PE_TXT('wEmp','Employee number','Employee #'), PE_TXT('wMonth','Month','Month'), PE_TXT('wIn','In time column','In Time'), PE_TXT('wOut','Out time column','Out Time'), PE_TXT('wOt','Overtime column','OT Hours'), PE_TXT('wOtNote','Overtime note','(after 7pm, counted from 6pm)'), PE_TXT('wPresent','Days present','Days present'), PE_TXT('wAbsent','Word printed on an absent day','Absent'), PE_TXT('wAbsentDays','Days absent (summary)','Days absent'), PE_TXT('wTotalOt','Total overtime','Total OT'), PE_TXT('wWorked','Worked column','Worked'), PE_TXT('wLate','Late column','Late'), PE_TXT('wEarly','Early leave column','Early leave'), PE_TXT('wNoOut','Word on a day with a check-in but no check-out','No out time'), PE_TXT('wTotalWorked','Total worked (summary)','Total worked'), PE_TXT('wTotalLate','Late (summary)','Late'), PE_TXT('wTotalEarly','Early leave (summary)','Early leave'), PE_TXT('wNoOutDays','Days with no out time (summary)','Days with no out time'), PE_TXT('wOtPay','Overtime pay (summary)','OT pay'), PE_TXT('wCurrency','Money word before the overtime pay','Rs.'), PE_TXT('wSummaryTitle','Title of the all-staff monthly summary','Monthly attendance summary')]},
+      {title:'Working times and overtime pay (HH:MM, 24 hour clock)', fields:[PE_TXT('startTime','Work starts (a later check-in is Late)','08:30'), PE_TXT('endTime','Work ends (an earlier check-out is Early leave)','18:00'), PE_TXT('otFrom','Overtime is counted from','18:00'), PE_TXT('otNeeds','Overtime only when the check-out is at or after','19:00'), PE_NUM('otRate','Overtime pay for one hour (0 = do not show any pay)',0,'',0,1000000,1)]},
+      {title:'Signatures', fields:[PE_BOOL('showSign','Authorised by: signature, date and position',true), PE_BOOL('showEmpSign','Employee signature and date',true), PE_TXT('signPosition','Position of who signs (the starting choice: it is changed per person on the Attendance Records screen)','Operations Manager'), PE_TXT('wAuthBy','Heading of the authorising block','Authorised by'), PE_TXT('wSignature','Signature line','Signature'), PE_TXT('wSignDate','Date line','Date'), PE_TXT('wSignPosition','Position line','Position'), PE_TXT('wEmpSign','Employee signature line','Employee signature')]},
+      {title:'Show or hide', fields:[PE_BOOL('showEmp','Employee number box',true), PE_BOOL('showSummary','Days present, total worked, late, overtime',true), PE_BOOL('showWorked','Worked column',true), PE_BOOL('showLate','Late column',true), PE_BOOL('showEarly','Early leave column',true)]},
       {title:'Spaces and sizes, by hand (keep it on one page: check the preview with 31 days)', fields:[PE_NUM('padX','Space at the left and right',24,'px',0,120,1), PE_NUM('padY','Space at the top and bottom',10,'px',0,120,1), PE_NUM('rowPad','Height of each day row (padding)',3,'px',0,12,.5), PE_NUM('fs','Text size',100,'%',60,140,5)]},
     ],
   },
@@ -31497,6 +31666,12 @@ function attachShellHandlers(){
   document.querySelectorAll('[data-att-records-open]').forEach(b=>b.addEventListener('click', ()=>{ state._attRecordsOpen = true; render(); ensureFullNames().then(()=>{ if(!state.modal) render(); }); }));
   document.querySelectorAll('[data-att-staff-row]').forEach(b=>b.addEventListener('click', ()=>{ state._attRecordsStaff = b.dataset.attStaffRow; state._attRecordsMonth = null; render(); }));
   document.querySelectorAll('[data-att-print-staff]').forEach(b=>b.addEventListener('click', ()=>printAttendanceSheet(b.dataset.attPrintStaff)));
+  const attSignInput = document.getElementById('att-sign-pos');
+  if(attSignInput) attSignInput.addEventListener('input', ()=>attSignPosSet(attSignInput.dataset.attSignKey, attSignInput.value));
+  const attSumMonth = document.getElementById('att-sum-month');
+  if(attSumMonth) attSumMonth.addEventListener('change', ()=>{ if(/^\d{4}-\d{2}$/.test(attSumMonth.value)) state._attSumMonth = attSumMonth.value; });
+  const attSumBtn = document.getElementById('btn-att-sum-print');
+  if(attSumBtn) attSumBtn.addEventListener('click', ()=>printAttendanceSummary());
   document.querySelectorAll('[data-att-month-prev]').forEach(b=>b.addEventListener('click', ()=>{ state._attRecordsMonth = rndShiftMonth(state._attRecordsMonth||todayStr().slice(0,7), -1); render(); }));
   document.querySelectorAll('[data-att-month-next]').forEach(b=>b.addEventListener('click', ()=>{ state._attRecordsMonth = rndShiftMonth(state._attRecordsMonth||todayStr().slice(0,7), 1); render(); }));
   document.querySelectorAll('[data-my-att-year]').forEach(b=>b.addEventListener('click', ()=>{

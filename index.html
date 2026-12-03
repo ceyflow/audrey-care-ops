@@ -1896,6 +1896,11 @@ html{ visibility:hidden; }
   .vo-chip{border:1px solid var(--border);background:#fff;color:var(--muted);border-radius:999px;font-size:12px;font-weight:700;padding:6px 11px;cursor:pointer;white-space:nowrap;}
   .vo-chip.on{color:#0E7A57;border-color:#9FD9C3;background:#EAF8F2;}
   .vo-chip.wait{color:#A8700A;border-color:#F0D08A;background:#FFF6DF;}
+  .wa-head-vo{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:6px;align-items:center;}
+  .wa-head-vo .wa-ibtn{width:34px;height:34px;font-size:15px;}
+  .wa-head-vo .vo-wa-snd.on{background:#EAF8F2;}.wa-head-vo .vo-wa-snd.wait{background:#FFF6DF;}.wa-head-vo .vo-wa-snd.off{opacity:.65;}
+  .wa-main .wa-head.wa-head-hasvo{padding-left:52px;padding-right:96px;}
+  .vo-banner.vo-top{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
   .vo-modal textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px;font-size:15px;}
   .vo-quick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;}
   .vo-q{border:1px solid var(--border);background:var(--bg);border-radius:999px;font-size:13px;font-weight:600;padding:6px 12px;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:6px;}
@@ -6173,7 +6178,7 @@ const PERMISSION_REGISTRY = [
   {dept:'orders', deptLabel:'Orders board', id:'orders_archive_now', label:'Archive an order immediately'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_restore_archived', label:'Restore an archived order'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_bulk_delete_archive', label:'Bulk-select and delete from the Archive tab'},
-  {dept:'orders', deptLabel:'Orders board', id:'orders_announce', label:'Send voice announcements (Announce button on the Packing board)'},
+  {dept:'chat', deptLabel:'Chat', id:'orders_announce', label:'Send voice announcements (the 📢 button in the Team chat)'},
   {dept:'orders', deptLabel:'Orders board', id:'orders_print', label:'Print an order (Print button in the order window)'},
   {dept:'orders', deptLabel:'Orders board', id:'boxcount_use', label:'Box Count: open it and log how many boxes went out'},
   {dept:'orders', deptLabel:'Orders board', id:'boxcount_edit_any', label:'Box Count: edit any entry (everyone can still fix their own)'},
@@ -6558,7 +6563,7 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 29;   // 29: 'voiceAnnouncements' (Packing board voice announcements) joins the orders page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
+const PAGE_DATA_KEYS_VERSION = 29;   // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
 // (was 21)   // 20: 'mixingStepTemplates' removed from the page -> data map (owner, 2026-11-21): the next Admin load resyncs every role without it
 // Which SYNCED_KEYS each page actually reads or writes (including modals opened from it) —
@@ -6575,7 +6580,7 @@ const PAGE_DATA_KEYS = {
   // auto-send — so that role silently texted every customer with zero confirmation, no matter
   // what an Admin had the toggle set to, because the role_data_access grant to even read it
   // never existed for them.
-  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements'],
+  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings'],
   customercare: ['complaints'],
   orderinquiry: ['orders','customers','salesPersonColors'],
   // deliveryLines added in PAGE_DATA_KEYS_VERSION 18 — Ongoing Orders groups its board into one
@@ -6600,7 +6605,7 @@ const PAGE_DATA_KEYS = {
   rnd: ['rndProjects','rndChemists','rndAttendance'],
   attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'],
   staff: ['staff','staffCategories'],
-  chat: ['chat','chatTheme','staff'],
+  chat: ['chat','chatTheme','staff','voiceAnnouncements'],
   bulksms: ['bulkSmsTemplates','customers','smsCampaigns','outstandingReminderTemplate','outstandingRecipients'],
   ratings: ['orders'],
   settings: ['complaintCategories','complaintPriorities','navOrder','navLabels','branding','batchSheetTemplate','printTemplates','qcChecklists','theme','orderSettings','loginHistory','smsTemplates','settingsCardOrder','userRoles','loginCustomization'],
@@ -13215,12 +13220,13 @@ function renderChat2Conversation(){
   const draft = s.draft[s.cur] || '';
   const reply = s.replyTo, editing = s.editing && s.msgs.find(x=>x.id === s.editing);
   return `
-    <div class="wa-head">
+    <div class="wa-head${t.kind === 'team' && voChatBtnsHtml() ? ' wa-head-hasvo' : ''}">
       <button type="button" class="wa-back" id="wa-back" aria-label="Back to chats">${icon('chevron')}</button>
       <div class="wa-head-tap ${t.kind === 'team' ? 'wa-head-link' : ''}" ${t.kind === 'team' ? 'data-wa-groupinfo="1" role="button" tabindex="0" aria-label="Group info"' : ''}>
         ${c2Avatar(t, 40)}
         <div class="wa-head-main"><div class="wa-head-name">${esc(c2ThreadName(t))}</div><div class="wa-head-sub ${/typing/.test(c2StatusText(t))?'wa-typing':''}" id="wa-status">${esc(c2StatusText(t))}</div></div>
       </div>
+      ${t.kind === 'team' ? voChatBtnsHtml() : ''}
     </div>
     <div id="chat-messages" class="wa-scroll">
       ${s.hasMore ? '<button type="button" class="wa-earlier" id="wa-earlier">Load earlier messages</button>' : ''}
@@ -19006,7 +19012,6 @@ function renderOrdersPage(){
     <div style="display:flex;align-items:center;gap:14px;">
       <label class="os-search">${OL_ICON.search}<input type="search" id="os-search" placeholder="Search orders" value="${escAttr(ordersFilter().q)}" autocomplete="off" aria-label="Search orders"></label>
       ${ordersFilterCount() ? `<button type="button" class="os-fpill" id="btn-os-clear" title="Clear the filters. Dragging cards is paused while a filter is on.">${ordersFilterCount()} filter${ordersFilterCount()===1?'':'s'} on <b>✕</b></button>` : ''}
-      ${voToolbarHtml()}
       ${canUseBoxCount() ? `<button type="button" class="btn-text" id="btn-box-count" style="font-size:12px;color:var(--muted);">📦 Box Count</button>` : ''}
       <button type="button" class="btn-text" data-orders-view="archive" style="font-size:12px;color:var(--muted);" title="Completed orders auto-move here 2 hours after pickup">Archive${archived.length?` (${archived.length})`:''}</button>
       ${canCreate ? `<button class="btn btn-primary" id="btn-new-order">+ New order</button>` : ''}
@@ -19021,9 +19026,9 @@ function renderOrdersPage(){
   ${renderOrdersMobileQueue(active, archived)}
   `;
 }
-/* ===================== Voice announcements (Packing board; owner, 2026-12-03: "I want to say 'Lunch Time' to packing department ... with voice, I will connect a speaker ... a section to notify custom messages ... it should play auto when we send") =====================
-   A person with `orders_announce` (Admin + Sub Admin by default) presses **Announce** on the Packing board, types a message (or taps a quick one like "Lunch time") and sends it.
-   Every device that has the Packing board's SOUND switched on (the chip next to Announce, remembered per device in localStorage `audrey_voice_on`) plays a short chime and then SPEAKS the message
+/* ===================== Voice announcements (sent from the Team CHAT, heard on every device with sound on; owner, 2026-12-03: "I want to say 'Lunch Time' to packing department ... with voice, I will connect a speaker ... a section to notify custom messages ... it should play auto when we send") =====================
+   A person with `orders_announce` (Admin + Sub Admin by default) presses the **📢 button in the Team chat header** (owner, 2026-12-03: "add that part in chat ... not the packing": it is NOT on the Packing board), types a message (or taps a quick one like "Lunch time") and sends it.
+   Every device that has its SOUND switched on (the 🔊 / 🔇 button next to 📢 in the Team chat header, remembered per device in localStorage `audrey_voice_on`; any role with Chat has it) plays a short chime and then SPEAKS the message
    (the browser's own text-to-speech, `speechSynthesis`, nothing to install, no cost, nothing leaves the device), 1-3 times. Every other signed-in device that holds the data shows a silent banner with a Play button.
    DATA: app_data key `voiceAnnouncements` = [{id, kind:'say', text, repeat, by, at}, ...newest first, last 20] + saved quick messages [{id, kind:'quick', text}] (max 8). It travels the normal realtime path, so a sent message reaches
    the speaker within a second or two (`voCheck` in the realtime handler). WHAT IS NEW: `voSeed()` (end of `render()`) remembers the ids that existed when the page loaded, so a reload never replays old messages; a message is only spoken if it is unseen AND its time is within 5 minutes.
@@ -19041,8 +19046,8 @@ function voRecords(){ return (state.voiceAnnouncements||[]).filter(r=>r && r.kin
 function voQuickRecords(){ return (state.voiceAnnouncements||[]).filter(r=>r && r.kind==='quick' && r.text); }
 function voRefreshChip(){
   const el = document.getElementById('btn-vo-toggle'); if(!el) return;
-  const t = document.createElement('div'); t.innerHTML = voChipHtml();
-  const n = t.firstElementChild; if(n){ el.className = n.className; el.textContent = n.textContent; el.title = n.title; }
+  const on = voOn(), ready = voReady();
+  el.classList.remove('on','wait','off'); el.classList.add(!on ? 'off' : ready ? 'on' : 'wait'); el.textContent = on ? '🔊' : '🔇';
 }
 // The first click / key / tap anywhere unlocks sound for this page load (browser rule), so a speaker screen only needs ONE touch after it is opened.
 (function(){
@@ -19158,15 +19163,15 @@ function voToggleDevice(){
   else { voSetOn(true); _voGesture = true; voPlay({text:'Announcement sound is on', repeat:1}); showToast('Announcement sound is on for this device'); }
   render();
 }
-function voChipHtml(){
-  const on = voOn(), ready = voReady();
-  const cls = !on ? 'off' : ready ? 'on' : 'wait';
-  const label = !on ? '🔇 Sound off' : ready ? '🔊 Sound on' : '🔈 Tap to enable sound';
-  const tip = !on ? 'Turn on to hear Packing announcements on this device (connect a speaker to it).' : ready ? 'This device speaks announcements out loud. Click to turn off.' : 'Click anywhere on this page once so the browser allows sound.';
-  return `<button type="button" class="vo-chip ${cls}" id="btn-vo-toggle" title="${escAttr(tip)}">${label}</button>`;
-}
-function voToolbarHtml(){
-  return (voCanSend() ? `<button type="button" class="btn vo-announce-btn" id="btn-vo-announce" title="Say a message out loud on every Packing screen that has sound on">🔊 Announce</button>` : '') + (voSupported() ? voChipHtml() : '');
+// The same two controls inside the Team chat header (owner, 2026-12-03: "add that part in chat"): 🔊 Announce (only with orders_announce) and the per-device sound switch.
+function voChatBtnsHtml(){
+  const canSnd = voSupported() && !!state.session;
+  if(!voCanSend() && !canSnd) return '';
+  const on = voOn(), ready = voReady(), cls = !on ? 'off' : ready ? 'on' : 'wait';
+  return `<div class="wa-head-vo">
+    ${voCanSend() ? `<button type="button" class="wa-ibtn" id="btn-vo-announce" aria-label="Voice announcement" title="Voice announcement: say a message out loud on the Packing screens">📢</button>` : ''}
+    ${canSnd ? `<button type="button" class="wa-ibtn vo-wa-snd ${cls}" id="btn-vo-toggle" aria-label="Announcement sound" title="${on ? (ready ? 'This device speaks announcements. Tap to turn off.' : 'Tap anywhere once so the browser allows sound.') : 'Turn on to hear Packing announcements on this device.'}">${on ? '🔊' : '🔇'}</button>` : ''}
+  </div>`;
 }
 function voVoiceOptions(){
   const vs = voSupported() ? (window.speechSynthesis.getVoices()||[]) : [];
@@ -19212,7 +19217,7 @@ function renderVoBanner(){
   const b = state._voBanner; if(!b) return '';
   const fresh = !!b.fresh; b.fresh = false;
   let when = ''; try{ when = new Date(b.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }catch(e){}
-  return `<div class="vo-banner${fresh?' vo-new':''}" role="alert" id="vo-banner">
+  return `<div class="vo-banner${fresh?' vo-new':''}${state.page==='chat'?' vo-top':''}" role="alert" id="vo-banner">
     <div class="vo-b-ico">📢</div>
     <div class="vo-b-txt"><div class="vo-b-tag">Announcement</div><div class="vo-b-msg">${esc(b.text)}</div><div class="vo-b-by">${esc(b.by||'')}${when?' · '+esc(when):''}</div></div>
     <div class="vo-b-btns"><button type="button" class="btn" id="btn-vo-banner-play">🔊 Play</button><button type="button" class="vo-b-x" id="btn-vo-banner-close" aria-label="Dismiss">✕</button></div>
@@ -20004,8 +20009,6 @@ function renderOrdersMobileQueue(active, archived){
         <button type="button" class="oq-ibtn" id="btn-oq-more" aria-label="More actions" aria-haspopup="menu" aria-expanded="${moreOpen?'true':'false'}">${OQ_ICON.dots}</button>
         ${moreOpen ? `
         <div class="oq-menu" role="menu">
-          ${voCanSend() ? `<button type="button" class="oq-menu-item" role="menuitem" data-vo-announce><span>🔊 Announce (voice)</span></button>` : ''}
-          ${voSupported() ? `<button type="button" class="oq-menu-item" role="menuitem" data-vo-toggle><span>${voOn() ? '🔊 Sound on · tap to turn off' : '🔇 Turn announcement sound on'}</span></button>` : ''}
           ${canUseBoxCount() ? `<button type="button" class="oq-menu-item" role="menuitem" data-oq-boxcount>${OQ_ICON.box}<span>Box Count</span></button>` : ''}
           <button type="button" class="oq-menu-item" role="menuitem" data-orders-view="archive">${OQ_ICON.archive}<span>Archive${archived.length?` (${archived.length})`:''}</span></button>
           ${canCreate ? lines.map(l=>`<button type="button" class="oq-menu-item" role="menuitem" data-new-order-courier="${escAttr(l.key)}"><span>+ New order &middot; ${esc(l.label)}</span></button>`).join('') : ''}

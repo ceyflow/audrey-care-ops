@@ -18996,14 +18996,14 @@ function ordersLayout(){
     let v = {}; try{ v = JSON.parse(localStorage.getItem('audrey_orders_layout')||'{}') || {}; }catch(e){}
     // Layout v2 (owner, 2026-12-02: the dense List and the colour-top Kanban): an older saved choice of WHICH FIELDS to show is dropped once, so the new default
     // look (due date, waiting time and assignee on) shows; mode, size, order, filters, hidden lines and folds are kept.
-    const f = v.ver>=2 ? (v.fields || {}) : {}, k = v.ver>=2 ? (v.kfields || {}) : {};
+    const f = v.ver>=2 ? (v.fields || {}) : {}, k = v.ver>=3 ? (v.kfields || {}) : {};   // v3 (owner, 2026-12-03: the OLD plain Kanban cards are back): the Kanban card FIELD choice saved under v2 is dropped once so the old look (number, priority, note only) shows again
     state._ordersLayout = {
-      ver: 2,
+      ver: 3,
       mode: v.mode==='list' ? 'list' : 'kanban',
       // the fields of the LIST rows ...
       fields:{num:f.num!==false, stage:f.stage!==false, priority:f.priority!==false, assignee:f.assignee!==false, due:f.due!==false, note:f.note!==false, product:f.product===true, wait:f.wait!==false, next:f.next!==false},
       // ... and of the KANBAN cards (the first three are what a card always showed, so the board looks the same until someone switches more on)
-      kfields:{num:k.num!==false, priority:k.priority!==false, note:k.note!==false, assignee:k.assignee!==false, due:k.due!==false, product:k.product===true, wait:k.wait!==false},
+      kfields:{num:k.num!==false, priority:k.priority!==false, note:k.note!==false, assignee:k.assignee===true, due:k.due===true, product:k.product===true, wait:k.wait===true},
       density: v.density==='compact' ? 'compact' : 'comfortable',
       sort: ['priority','due','waiting'].includes(v.sort) ? v.sort : 'priority',
       summary: v.summary===true, hidePicked: v.hidePicked===true,
@@ -19829,7 +19829,7 @@ function renderColumn(stageName, i, sourceOrders, courierKey){
   const key = STAGE_KEYS[i]; const style = STAGE_STYLE[key];
   const orders = (sourceOrders || activeOrders()).filter(o=>o.stage===i).sort((a,b)=>boardOrderOf(a)-boardOrderOf(b));
   return `
-  <div class="column pk-col">
+  <div class="column">
     <div class="column-head" style="background:${style.bg};color:${style.c};">
       <span class="name">${stageName}</span><span class="count">${orders.length}</span>
     </div>
@@ -19848,21 +19848,21 @@ function renderCard(o){
   const dragOn = state.session && roleCan(state.session.role, 'orders_drag') && (orderDragEnabled() || state.session.role === 'Sub Admin') && ordersFilterCount()===0;
   const cardStyle = `${dragOn?'cursor:grab;':''}${o.color?`border-left:4px solid ${o.color};`:''}`;
   const noteText = stripTags(o.notes||'').trim();
-  const kf = ordersLayout().kfields, last = STAGES.length-1, done = o.stage>=last;
-  // The colour-top Kanban card (owner picked "4 - Solid colour tops", 2026-12-02): big order number + priority, the customer under it, then waiting time + due date and the owner's initials.
-  const overdue = orderIsOverdue(o), dueToday = !!o.dueDate && o.dueDate===todayStr() && !done;
-  const metaBits = [];
-  if(kf.wait) metaBits.push(done ? `<span class="kc-w">✓ ${esc(oqAgo(oqStageSince(o)) || 'just now')} ago</span>` : `<span class="kc-w${oqWaitClass(o)}">${OL_ICON.clock}${esc(oqAgo(oqStageSince(o)) || 'now')}</span>`);
-  if(kf.due && o.dueDate) metaBits.push(`<span class="kc-d${overdue?' late':dueToday?' today':''}">Due ${esc(olDueText(o.dueDate))}</span>`);
-  const who = (kf.assignee && o.assignee) ? olAvatar(o.assignee) : '';
+  const kf = ordersLayout().kfields;
+  const extras = [];
+  if(kf.due && o.dueDate) extras.push(`<span class="kx-due${orderIsOverdue(o)?' late':''}">Due ${esc(olDueText(o.dueDate))}</span>`);
+  if(kf.assignee && o.assignee) extras.push(`<span class="kx-who">${esc(o.assignee)}</span>`);
+  if(kf.wait) extras.push(olWaitChip(o));
   const prodLine = kf.product ? (oqProductLines(o.product)[0] || '') : '';
   return `
-  <div class="card kc" data-order="${o.id}" draggable="${dragOn?'true':'false'}" ${cardStyle?`style="${cardStyle}"`:''}>
-    <div class="kc-top"><span class="kc-name">${esc(o.customer)}</span>${kf.priority ? `<span class="pill pill-${priority.toLowerCase()}">${priority}</span>` : ''}</div>
-    ${kf.num ? `<div class="kc-num">${esc(o.orderNumber||o.id)}</div>` : ''}
-    ${(metaBits.length || who) ? `<div class="kc-meta"><span class="kc-mi">${metaBits.join('<i>·</i>')}</span>${who}</div>` : ''}
+  <div class="card" data-order="${o.id}" draggable="${dragOn?'true':'false'}" ${cardStyle?`style="${cardStyle}"`:''}>
+    <div class="top-row"><span class="customer">${esc(o.customer)}</span>${kf.num ? `<span class="order-id">${esc(o.orderNumber||o.id)}</span>` : ''}</div>
+    ${kf.priority ? `<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;">
+      <span class="pill pill-${priority.toLowerCase()}">${priority}</span>
+    </div>` : ''}
+    ${extras.length ? `<div class="kx">${extras.join('')}</div>` : ''}
     ${prodLine ? `<div class="kx-prod" title="${escAttr(prodLine)}">${esc(prodLine)}</div>` : ''}
-    ${(kf.note && noteText) ? `<div class="kc-note" ${o.color?`style="background:${o.color}1f;color:${o.color};"`:''} title="${escAttr(noteText)}">${esc(noteText)}</div>` : ''}
+    ${(kf.note && noteText) ? `<div style="margin-top:6px;padding:4px 7px;border-radius:6px;font-size:11.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${o.color?`background:${o.color}1f;color:${o.color};`:'background:var(--bg);color:var(--muted);'}" title="${escAttr(noteText)}">${esc(noteText)}</div>` : ''}
   </div>`;
 }
 

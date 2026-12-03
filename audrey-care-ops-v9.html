@@ -1940,6 +1940,8 @@ html{ visibility:hidden; }
   .vo-inline select{max-width:220px;min-width:0;}
   .vo-test{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);background:#fff;border-radius:10px;padding:7px 13px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;}
   .vo-test:hover{border-color:var(--accent,#2b5fd9);}
+  .vo-vhint{font-size:12px;line-height:1.45;color:#8A5A00;background:#FFF6DF;border:1px solid #F0D08A;border-radius:10px;padding:8px 10px;}
+  .vo-vhint.ok{color:#0E7A57;background:#EAF8F2;border-color:#9FD9C3;}
   .vo-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:#FFF1EF;color:#B3382D;font-size:12.5px;}
   .vo-actions{margin-top:18px;}
   .vo-send{display:inline-flex;align-items:center;gap:8px;font-weight:800;padding-left:18px;padding-right:20px;}
@@ -19119,20 +19121,42 @@ function voChime(){
     }catch(e){ res(); }
   });
 }
+// HUMAN-SOUNDING VOICES (owner, 2026-12-03: "the voices are too dumb, need humanise natural voices"): the browser offers several voices and the first one is often a basic robotic one.
+// `voScore` ranks them: Microsoft's neural "Natural / Online" voices (free in Microsoft Edge, e.g. Sonia, Ryan, Aria, and Thilini / Sameera for Sinhala) and Google's network voices (Chrome) rank first,
+// the old offline Windows voices (David, Zira ...) last. "Automatic" = the best-scoring voice for the language of the message; a voice picked by hand always wins.
+function voScore(v){
+  const n = (v.name||'')+' '+(v.lang||''); let s = 0;
+  if(/natural|neural/i.test(n)) s += 100;
+  if(/online/i.test(n)) s += 40;
+  if(/google/i.test(n)) s += 30;
+  if(/siri|enhanced|premium/i.test(n)) s += 30;
+  if(/\b(david|zira|mark|hazel|susan|george|james|catherine|heera|ravi|desktop)\b/i.test(n)) s -= 25;
+  if(v.localService===false) s += 15;
+  const l = (v.lang||'').toLowerCase().replace('_','-');
+  if(l==='en-gb' || l==='en-in' || l==='en-lk') s += 8; else if(l==='en-us') s += 5;
+  return s;
+}
+function voIsNatural(v){ return /natural|neural|online|google|siri|enhanced|premium/i.test((v.name||'')); }
+function voVoices(){ try{ return voSupported() ? (window.speechSynthesis.getVoices()||[]) : []; }catch(e){ return []; } }
+function voBestVoice(lang, voices){
+  const list = (voices||voVoices()).filter(v=>v.lang && v.lang.toLowerCase().replace('_','-').indexOf(lang)===0);
+  return list.sort((a,b)=>voScore(b)-voScore(a))[0] || null;
+}
 function voPickVoice(text){
-  const voices = voSupported() ? (window.speechSynthesis.getVoices()||[]) : [];
+  const voices = voVoices();
   const lang = /[඀-෿]/.test(text) ? 'si' : /[஀-௿]/.test(text) ? 'ta' : 'en';
   let saved = ''; try{ saved = localStorage.getItem('audrey_voice_name')||''; }catch(e){}
-  if(lang==='en' && saved){ const v = voices.find(x=>x.name===saved); if(v) return {voice:v, lang}; }
-  const v = voices.find(x=>x.lang && x.lang.toLowerCase().indexOf(lang)===0);
+  if(saved){ const v = voices.find(x=>x.name===saved && (x.lang||'').toLowerCase().indexOf(lang)===0); if(v) return {voice:v, lang}; }
+  const v = voBestVoice(lang, voices);
   return {voice:v||null, lang, missing: lang!=='en' && !v};
 }
+function voHasNatural(){ return voVoices().some(v=>/^en/i.test(v.lang||'') && voScore(v) >= 100); }
 function voSpeakOnce(text){
   return new Promise(res=>{
     try{
       const p = voPickVoice(text), u = new SpeechSynthesisUtterance(text);
       if(p.voice){ u.voice = p.voice; u.lang = p.voice.lang; } else u.lang = p.lang==='en' ? 'en-GB' : p.lang;
-      u.rate = .92; u.volume = 1;
+      u.rate = .95; u.pitch = 1; u.volume = 1;
       let done = false; const fin = ()=>{ if(!done){ done = true; res(); } };
       u.onend = fin; u.onerror = fin; window.speechSynthesis.speak(u); setTimeout(fin, 25000);
     }catch(e){ res(); }
@@ -19223,9 +19247,19 @@ function voChatBtnsHtml(){
   </div>`;
 }
 function voVoiceOptions(){
-  const vs = voSupported() ? (window.speechSynthesis.getVoices()||[]) : [];
+  const vs = voVoices().filter(v=>/^(en|si|ta)/i.test(v.lang||''));
   let saved = ''; try{ saved = localStorage.getItem('audrey_voice_name')||''; }catch(e){}
-  return `<option value="">Automatic</option>` + vs.filter(v=>/^en/i.test(v.lang||'')).map(v=>`<option value="${escAttr(v.name)}"${v.name===saved?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  const best = voBestVoice('en');
+  const order = v=>/^en/i.test(v.lang)?0:/^si/i.test(v.lang)?1:2;
+  const list = vs.slice().sort((a,b)=>order(a)-order(b) || voScore(b)-voScore(a));
+  return `<option value="">Automatic${best ? ' · '+esc(best.name.replace(/^Microsoft\s+/,'').replace(/\s*-\s*.*$/,'')) : ''}</option>`
+    + list.map(v=>`<option value="${escAttr(v.name)}"${v.name===saved?' selected':''}>${voIsNatural(v)?'★ ':''}${esc(v.name.replace(/^Microsoft\s+/,''))} (${esc(v.lang)})</option>`).join('');
+}
+function voVoiceHintHtml(){
+  if(!voSupported()) return '';
+  if(voHasNatural()) return `<div class="vo-vhint ok">★ A natural, human-sounding voice is available on this computer and is used automatically.</div>`;
+  const edge = /Edg\//.test(navigator.userAgent||'');
+  return `<div class="vo-vhint">This computer only has basic voices. ${edge ? 'In Edge, open <b>Settings → Accessibility → Narrator → Voices</b> or Windows <b>Settings → Time &amp; language → Speech</b> to add natural voices.' : 'For a much more natural voice, open this app in <b>Microsoft Edge</b> on the speaker computer (it has free "Natural" voices).'}</div>`;
 }
 function announceModal(){
   if(!voCanSend()) return '';
@@ -19261,6 +19295,7 @@ function announceModal(){
           <label class="vo-inline">Voice <select id="ann-voice">${voVoiceOptions()}</select></label>
           <button type="button" class="vo-test" id="btn-ann-test">${VO_ICON.play}<span>Test here</span></button>
         </div>
+        ${voVoiceHintHtml()}
       </div>
       ${voSupported() ? '' : '<div class="vo-warn">This browser cannot speak messages. Use Chrome or Edge on the speaker computer.</div>'}
       <div class="modal-actions vo-actions">

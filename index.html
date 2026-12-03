@@ -15656,10 +15656,13 @@ function attendanceOtMinutes(outEntry){
   const mins = d.getHours()*60 + d.getMinutes();
   return mins >= ATT_OT_NEEDS_MIN ? mins - ATT_OT_FROM_MIN : 0;
 }
-// Overtime is shown in MINUTES (owner, 2026-12-03: "and count in minutes"): 2 hours = "120 min", 1h 30m = "90 min", the total too.
+// Overtime is shown in HOURS and MINUTES together (owner, 2026-12-03: "need ot hours in minutes and hours"): 120 -> "2 h (120 min)", 90 -> "1 h 30 min (90 min)", 45 -> "45 min".
+// Under an hour there is only the minutes (the two would say the same thing). The total uses the same text.
 function fmtOtMinutes(mins){
   if(!mins) return '';
-  return mins + ' min';
+  const h = Math.floor(mins/60), m = mins%60;
+  if(!h) return mins + ' min';
+  return h + ' h' + (m ? ' ' + m + ' min' : '') + ' (' + mins + ' min)';
 }
 // "Classic Ledger, Refined" -- picked from the 10-sample design gallery. Same header shape as the
 // company's original paper form (name/employee#/month), then one row per calendar day with In

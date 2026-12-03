@@ -1900,6 +1900,8 @@ html{ visibility:hidden; }
   .wa-head-vo .wa-ibtn{width:34px;height:34px;font-size:15px;}
   .wa-head-vo .vo-wa-snd.on{background:#EAF8F2;}.wa-head-vo .vo-wa-snd.wait{background:#FFF6DF;}.wa-head-vo .vo-wa-snd.off{opacity:.65;}
   .wa-main .wa-head.wa-head-hasvo{padding-left:52px;padding-right:96px;}
+  .vo-hint{position:fixed;left:18px;bottom:52px;z-index:640;padding:9px 14px;border-radius:999px;background:#FFF6DF;border:1px solid #F0D08A;color:#8A5A00;font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(20,33,61,.14);}
+  @media (max-width:760px){.vo-hint{left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));text-align:center;}}
   .vo-banner.vo-top{bottom:auto;top:calc(14px + env(safe-area-inset-top));}
   .vo-modal textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px;font-size:15px;}
   .vo-quick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px;}
@@ -6563,7 +6565,7 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 29;   // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
+const PAGE_DATA_KEYS_VERSION = 30;   // 30: 'voiceAnnouncements' also joins the orders page (Packing screens hear announcements without Chat).    // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
 // (was 21)   // 20: 'mixingStepTemplates' removed from the page -> data map (owner, 2026-11-21): the next Admin load resyncs every role without it
 // Which SYNCED_KEYS each page actually reads or writes (including modals opened from it) —
@@ -6580,7 +6582,7 @@ const PAGE_DATA_KEYS = {
   // auto-send — so that role silently texted every customer with zero confirmation, no matter
   // what an Admin had the toggle set to, because the role_data_access grant to even read it
   // never existed for them.
-  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings'],
+  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements'],
   customercare: ['complaints'],
   orderinquiry: ['orders','customers','salesPersonColors'],
   // deliveryLines added in PAGE_DATA_KEYS_VERSION 18 — Ongoing Orders groups its board into one
@@ -17812,7 +17814,7 @@ function renderShell(freshPage){
   ${state.page==='recipes' ? timerAlertsHtml() : ''}
   ${state.adminBroadcast ? `<div class="${freshBroadcast?'':'reopen-noanim'}">${renderAdminBroadcastPanel()}</div>` : ''}
   ${state._dueNoteAlert ? renderDueNoteAlert() : ''}
-  ${state._voBanner ? renderVoBanner() : ''}
+  ${state._voBanner ? renderVoBanner() : voHintHtml()}
   ${state._boxCountAlert ? renderBoxCountAlert() : ''}
   ${state._systemNoticeAlert ? renderSystemNoticeAlert() : ''}
   ${state._attEditAlert ? renderAttEditAlert() : ''}
@@ -19039,7 +19041,10 @@ const VO_QUICK_DEFAULT = ['Lunch time','Tea break is now','Please come to the of
 let _voGesture = false, _voCtx = null, _voChain = Promise.resolve(), _voSending = false, _voBannerTimer = null;
 function voSupported(){ return typeof window.speechSynthesis!=='undefined' && typeof window.SpeechSynthesisUtterance!=='undefined'; }
 function voCanSend(){ return !!state.session && roleCan(state.session.role, 'orders_announce'); }
-function voOn(){ try{ return localStorage.getItem('audrey_voice_on')==='1'; }catch(e){ return false; } }
+// AUTOMATIC for the Packing department (owner, 2026-12-03: "whenever packing department is in, the sound should play automatically"): a device signed in as the Packing role, or showing the Packing board,
+// speaks announcements with NO switch to press. A choice made with the 🔊 / 🔇 button ('1' / '0' in localStorage) always wins; with no choice the default is `voAuto()`.
+function voAuto(){ return !!state.session && (state.session.role === 'Packing' || state.page === 'orders'); }
+function voOn(){ let v = null; try{ v = localStorage.getItem('audrey_voice_on'); }catch(e){} if(v === '1') return true; if(v === '0') return false; return voAuto(); }
 function voSetOn(v){ try{ localStorage.setItem('audrey_voice_on', v?'1':'0'); }catch(e){} }
 function voReady(){ return voOn() && voSupported() && (_voGesture || !!(navigator.userActivation && navigator.userActivation.hasBeenActive)); }
 function voRecords(){ return (state.voiceAnnouncements||[]).filter(r=>r && r.kind!=='quick' && r.text); }
@@ -19051,7 +19056,7 @@ function voRefreshChip(){
 }
 // The first click / key / tap anywhere unlocks sound for this page load (browser rule), so a speaker screen only needs ONE touch after it is opened.
 (function(){
-  const f = ()=>{ if(_voGesture) return; _voGesture = true; if(voOn()) setTimeout(voRefreshChip, 0); };
+  const f = ()=>{ if(_voGesture) return; _voGesture = true; if(voOn()) setTimeout(()=>{ voRefreshChip(); const h = document.getElementById('vo-hint'); if(h) h.remove(); }, 0); };
   ['pointerdown','keydown','touchstart','click'].forEach(ev=>document.addEventListener(ev, f, {capture:true, passive:true}));
   try{ if(voSupported()) window.speechSynthesis.addEventListener('voiceschanged', ()=>{ if(state && state.modal==='announce') render(); }); }catch(e){}
 })();
@@ -19212,6 +19217,11 @@ function announceModal(){
       ${hist ? `<div class="vo-hist"><div class="vo-lbl">Recent announcements</div>${hist}</div>` : ''}
     </div>
   </div>`;
+}
+// Browsers only allow sound after one tap on the page: on a screen that speaks by default but has not been tapped yet (a freshly opened / reloaded Packing screen) this small pill says so; the first tap anywhere removes it.
+function voHintHtml(){
+  if(!voSupported() || !voAuto() || !voOn() || voReady() || state._voBanner) return '';
+  return `<div class="vo-hint" id="vo-hint" role="status">🔈 Tap anywhere once to turn on announcement sound</div>`;
 }
 function renderVoBanner(){
   const b = state._voBanner; if(!b) return '';

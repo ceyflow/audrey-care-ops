@@ -2351,8 +2351,8 @@ html{ visibility:hidden; }
   @keyframes mz-zoom{from{transform:scale(var(--mz-s,.06));}to{transform:none;}}
   @keyframes mz-fade{from{opacity:0;}to{opacity:1;}}
   @media (min-width:761px) and (prefers-reduced-motion:no-preference){
-    .modal.mz-in{animation:mz-zoom .42s cubic-bezier(.2,.9,.3,1.08) both, mz-fade .14s ease-out both;}   /* transform + opacity only: no border-radius animation (repaints every frame) and the blur is NOT toggled (switching backdrop-filter on / off re-rasterises the whole window, measured) */
-    .overlay.mz-in{animation:overlay-fade .24s ease both;}
+    .modal.mz-in, .reopen-noanim .modal.mz-in{animation:mz-zoom .42s cubic-bezier(.2,.9,.3,1.08) var(--mz-delay,0s) both, mz-fade .14s ease-out var(--mz-delay,0s) both !important;}   /* transform + opacity only: no border-radius animation (repaints every frame) and the blur is NOT toggled (switching backdrop-filter on / off re-rasterises the whole window, measured) */
+    .overlay.mz-in, .reopen-noanim .overlay.mz-in{animation:overlay-fade .24s ease var(--mz-delay,0s) both !important;}
   }
   /* state.modal stays the same string across every re-render while a drawer/modal is open — typing,
      a dropdown change, a background save, all call render(). Without this, the whole panel gets
@@ -17229,16 +17229,33 @@ function nwAlertAction(act){
   document.addEventListener('pointerdown', e=>set(e.clientX, e.clientY), true);
   document.addEventListener('keydown', e=>{ if((e.key==='Enter' || e.key===' ') && document.activeElement && document.activeElement.getBoundingClientRect){ const r = document.activeElement.getBoundingClientRect(); set(r.left + r.width/2, r.top + r.height/2); } }, true);
 })();
+let _mzStart = 0, _mzOrigin = '', _mzScale = '', _mzTimer = 0;
+function mzFinishModal(){
+  // Freeze the window in its resting look BEFORE the helper class goes away: with the class gone the base `.modal{animation:modal-pop}` would start again = the window "opens twice".
+  document.querySelectorAll('.overlay, .overlay > .modal').forEach(el=>{ if(!el.classList.contains('mz-in')) return; el.style.animation = 'none'; el.classList.remove('mz-in'); el.style.removeProperty('--mz-delay'); });
+  document.querySelectorAll('.overlay > .modal').forEach(m=>{ m.style.transformOrigin = ''; m.style.removeProperty('--mz-s'); });
+  _mzStart = 0;
+}
 function mzAnimateModal(){
-  if(!_mzFresh) return; _mzFresh = false;
-  if(!state.modal || window.innerWidth < 761 || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const fresh = _mzFresh; _mzFresh = false;
+  // A redraw that lands while the opening animation is still running (a poll, a realtime update) rebuilds the window: carry the animation on from where it was instead of jumping to the end.
+  const mid = !fresh && _mzStart && (Date.now() - _mzStart) < 480;
+  if(!fresh && !mid) return;
+  if(!state.modal || window.innerWidth < 761 || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)){ _mzStart = 0; return; }
   const ov = document.querySelector('.overlay'), m = ov && ov.querySelector('.modal');
   if(!m || m.classList.contains('profile-modal')) return;
-  const p = window.__mzPointer, recent = p && (Date.now() - p.t) < 2000, ovr = ov.getBoundingClientRect(), r = {left: ovr.left + m.offsetLeft, top: ovr.top + m.offsetTop};   // layout position, not the animated one
-  if(recent){ m.style.transformOrigin = (p.x - r.left) + 'px ' + (p.y - r.top) + 'px'; m.style.setProperty('--mz-s', '.06'); }
-  else { m.style.transformOrigin = '50% 50%'; m.style.setProperty('--mz-s', '.9'); }
+  if(fresh){
+    const p = window.__mzPointer, recent = p && (Date.now() - p.t) < 2000, ovr = ov.getBoundingClientRect(), r = {left: ovr.left + m.offsetLeft, top: ovr.top + m.offsetTop};   // layout position, not the animated one
+    if(recent){ _mzOrigin = (p.x - r.left) + 'px ' + (p.y - r.top) + 'px'; _mzScale = '.06'; }
+    else { _mzOrigin = '50% 50%'; _mzScale = '.9'; }
+    _mzStart = Date.now();
+  }
+  const el = Math.max(0, Date.now() - _mzStart);
+  m.style.transformOrigin = _mzOrigin; m.style.setProperty('--mz-s', _mzScale);
+  if(!fresh){ m.style.setProperty('--mz-delay', '-' + el + 'ms'); ov.style.setProperty('--mz-delay', '-' + el + 'ms'); }
   m.classList.add('mz-in'); ov.classList.add('mz-in');
-  setTimeout(()=>{ m.classList.remove('mz-in'); ov.classList.remove('mz-in'); m.style.transformOrigin = ''; m.style.removeProperty('--mz-s'); }, 700);
+  clearTimeout(_mzTimer);
+  _mzTimer = setTimeout(mzFinishModal, Math.max(60, 700 - el));
 }
 function nwReduced(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 function nwToggleOpen(ev){

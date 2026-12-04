@@ -3431,10 +3431,28 @@ html{ visibility:hidden; }
   .bc-edit-btns{display:flex;gap:6px;}
   .bc-bytype{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:0 0 10px;}
   .bc-bytype-l{font-size:11.5px;font-weight:700;color:var(--ink);margin-right:2px;}
+  /* Box Count on a desktop: two columns so a long day never needs scrolling the whole window (owner, 2026-12-04: "if so many box counts done i have to scroll down, i dont want that"):
+     LEFT = date, new entries and Save; RIGHT = the day's total and the saved list, which fills the window height in 2 columns and scrolls only inside itself. */
+  .bc-search{width:100%;box-sizing:border-box;height:36px;border:1px solid var(--border);background:var(--bg);border-radius:10px;padding:0 12px;font-size:13px;margin:0 0 10px;}
+  @media (min-width:761px){
+    .modal.bc-modal{max-width:1120px !important;width:min(1120px,94vw);height:min(780px,calc(100vh - 40px));max-height:none;overflow:hidden;display:flex;flex-direction:column;}
+    .bc-cols{display:grid;grid-template-columns:minmax(380px,430px) minmax(0,1fr);gap:26px;flex:1;min-height:0;}
+    .bc-left{min-height:0;overflow-y:auto;padding:0 6px 0 2px;display:flex;flex-direction:column;}
+    .bc-left #box-count-tbody{max-height:none !important;overflow:visible !important;}
+    .bc-left .modal-actions{position:sticky;bottom:0;background:#FBFBFB;padding-top:10px;margin-top:auto;}
+    .bc-right{min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--border);padding-left:26px;}
+    .bc-modal .bc-saved{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0 !important;padding-top:0 !important;border-top:none !important;}
+    .bc-modal .bc-saved-list{flex:1;min-height:0;max-height:none !important;overflow-y:auto !important;display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:8px;align-content:start;padding:2px 4px 2px 0;}
+    .bc-modal .bc-saved-list .bc-card{margin-bottom:0;padding:8px 10px;}
+    .bc-modal .bc-saved-list .bc-pills,.bc-modal .bc-saved-list .bc-card-meta{margin-top:4px;}
+    .bc-modal .bc-hero{flex:none;}
+  }
   @media (max-width:760px){
     .overlay.bc-overlay{padding:0;align-items:stretch;justify-content:stretch;overflow:hidden;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;}
     .modal.bc-modal{max-width:none !important;width:100%;height:100%;max-height:none;margin:0;border:none;border-radius:0;box-shadow:none;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;padding:calc(14px + env(safe-area-inset-top)) 16px 0;display:flex;flex-direction:column;overflow-y:auto;}
     .bc-modal form#form-box-count{display:contents;}
+    .bc-cols,.bc-left,.bc-right{display:contents;}
+    .bc-search{order:4;}
     .bc-head{display:flex;align-items:center;gap:12px;}
     .bc-back{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border:none;border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(19,32,30,.08);}
     .bc-modal .bc-head h2{margin:0;}
@@ -9884,7 +9902,7 @@ function performGoTo(page){
 }
 function toggleSidebar(){ state.sidebarOpen = !state.sidebarOpen; state._sidebarFresh = state.sidebarOpen; render(); }
 function openModal(m){ state.modal = m; render(); }
-function closeModal(){ state.modal = null; state._bcRows = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; render(); }
+function closeModal(){ state.modal = null; state._bcRows = null; state._bcQuery = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; render(); }
 
 /* ===================== Orders logic ===================== */
 async function createOrder(e){
@@ -19985,6 +20003,7 @@ function boxCountModal(){
   return `
   <div class="overlay bc-overlay" id="overlay">
     <div class="modal bc-modal" style="max-width:480px;">
+      <div class="bc-cols"><div class="bc-left">
       <div class="bc-head">
         <button type="button" class="bc-back" data-bc-close aria-label="Back to board"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
         <div>
@@ -20006,6 +20025,7 @@ function boxCountModal(){
           <button type="submit" class="btn btn-primary">Save all</button>
         </div>
       </form>`}
+      </div><div class="bc-right">
       <div class="bc-saved" style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
           <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;">${isPast?'Saved on this day':'Saved today'} ${todays.length?`(${todays.length})`:''}</div>
@@ -20020,10 +20040,13 @@ function boxCountModal(){
         </div>
         ${todays.length===0 ? `<div class="hint" style="font-size:12.5px;">${isPast?'No box counts were logged on this day.':'Nothing logged yet today.'}</div>` : `
         <div class="bc-hero" aria-label="Boxes by type"><div class="bc-hero-n"><b>${bcBoxes}</b><span>${isPast?'boxes that day':'boxes today'}</span></div><div class="bc-hero-types">${byTypeHtml}</div></div>
+        ${todays.length>5 ? `<input type="search" id="bc-search" class="bc-search" placeholder="Find a customer…" value="${escAttr(state._bcQuery||'')}" autocomplete="off" aria-label="Find a customer">` : ''}
         <div class="bc-saved-list" style="max-height:280px;overflow-y:auto;">
           ${todays.map(b=>boxCountSavedRowHtml(b, isPast)).join('')}
-        </div>`}
+        </div>
+        <div class="hint bc-nomatch" hidden>No customer matches that.</div>`}
       </div>
+      </div></div>
     </div>
   </div>`;
 }
@@ -31243,6 +31266,14 @@ function attachShellHandlers(){
   });
   // Typing a quantity updates that card's total and highlight at once (nothing is redrawn).
   document.querySelectorAll('.bc-modal').forEach(m=>m.addEventListener('input', e=>{ const row = e.target.closest && e.target.closest('.box-count-row'); if(row && e.target.matches('input[data-bc-type]')) boxCountRefreshRow(row); }));
+  const bcSearch = document.getElementById('bc-search');
+  const bcApplySearch = ()=>{
+    const q = (state._bcQuery||'').trim().toLowerCase(); let shown = 0, total = 0;
+    document.querySelectorAll('.bc-saved-list .bc-card').forEach(c=>{ total++; const ok = !q || c.textContent.toLowerCase().includes(q); c.style.display = ok ? '' : 'none'; if(ok) shown++; });
+    const nm = document.querySelector('.bc-nomatch'); if(nm) nm.hidden = !(q && total && !shown);
+  };
+  if(bcSearch) bcSearch.addEventListener('input', ()=>{ state._bcQuery = bcSearch.value; bcApplySearch(); });
+  bcApplySearch();
   document.querySelectorAll('[data-delete-box-count]').forEach(b=>b.addEventListener('click', ()=>deleteBoxCountEntry(b.dataset.deleteBoxCount)));
   document.querySelectorAll('[data-edit-box-count]').forEach(b=>b.addEventListener('click', ()=>startEditBoxCount(b.dataset.editBoxCount)));
   document.querySelectorAll('[data-save-box-count-edit]').forEach(b=>b.addEventListener('click', ()=>saveEditBoxCount(b.dataset.saveBoxCountEdit)));

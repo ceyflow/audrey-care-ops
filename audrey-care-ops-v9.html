@@ -2336,6 +2336,13 @@ html{ visibility:hidden; }
   /* ---------------- Overlay / Modal ---------------- */
   @keyframes overlay-fade{from{opacity:0;}to{opacity:1;}}
   @keyframes modal-pop{from{opacity:0;transform:scale(.94) translateY(10px);}to{opacity:1;transform:scale(1) translateY(0);}}
+  /* Popup windows open like the Notes workspace: grow out of the pressed button with a quick spring (desktop only, see mzAnimateModal). */
+  @keyframes mz-zoom{from{transform:scale(var(--mz-s,.06));}to{transform:none;}}
+  @keyframes mz-fade{from{opacity:0;}to{opacity:1;}}
+  @media (min-width:761px) and (prefers-reduced-motion:no-preference){
+    .modal.mz-in{animation:mz-zoom .42s cubic-bezier(.2,.9,.3,1.08) both, mz-fade .14s ease-out both;}   /* transform + opacity only: no border-radius animation (repaints every frame) and the blur is NOT toggled (switching backdrop-filter on / off re-rasterises the whole window, measured) */
+    .overlay.mz-in{animation:overlay-fade .24s ease both;}
+  }
   /* state.modal stays the same string across every re-render while a drawer/modal is open — typing,
      a dropdown change, a background save, all call render(). Without this, the whole panel gets
      torn down and rebuilt each time and its entrance animation replays, looking like it pops up
@@ -14230,6 +14237,7 @@ function restoreInnerScroll(list){
 }
 let _innerScrollView = null;
 let _lastOpenModal = null;
+let _mzFresh = false;
 let _lastAdminBroadcastId = null;
 let _headerMenuOutsideClickBound = false;
 function render(){
@@ -14271,6 +14279,7 @@ function render(){
   restoreInnerScroll(innerScroll); _innerScrollView = _viewKey;
   syncBgScrollLock();
   voSeed();   // remember which announcements existed when this page loaded, so only NEW ones are ever spoken
+  mzAnimateModal();   // a window that was just opened grows out of the button that was pressed (desktop)
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
@@ -17171,6 +17180,25 @@ function nwAlertAction(act){
   }
   else if(act==='order'){ const n = (state.personalNotes||[]).find(x=>x.id===id); render(); if(n && n.link && n.link.id) c2OpenOrder(n.link.id); }
 }
+// Every popup window opens like the Notes workspace (owner, 2026-12-04: "all popup panel should open with like note"): on a DESKTOP the window grows out of the button / row that was pressed (transform-origin = the press point, scale .06 -> 1,
+// corners relax from round, a quick spring), the dim fades in. Plays ONLY on the render that opens the window (`_mzFresh`, the same "fresh open" test as `.reopen-noanim`), so a redraw never replays it. Only transform / opacity / border-radius move,
+// 0.5 s once; phones keep their bottom sheet, reduced motion = no animation. The press point comes from a capturing pointerdown / Enter / Space listener (`__mzPointer`, valid for 2 s).
+(function(){
+  const set = (x, y)=>{ window.__mzPointer = {x, y, t: Date.now()}; };
+  document.addEventListener('pointerdown', e=>set(e.clientX, e.clientY), true);
+  document.addEventListener('keydown', e=>{ if((e.key==='Enter' || e.key===' ') && document.activeElement && document.activeElement.getBoundingClientRect){ const r = document.activeElement.getBoundingClientRect(); set(r.left + r.width/2, r.top + r.height/2); } }, true);
+})();
+function mzAnimateModal(){
+  if(!_mzFresh) return; _mzFresh = false;
+  if(!state.modal || window.innerWidth < 761 || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const ov = document.querySelector('.overlay'), m = ov && ov.querySelector('.modal');
+  if(!m || m.classList.contains('profile-modal')) return;
+  const p = window.__mzPointer, recent = p && (Date.now() - p.t) < 2000, ovr = ov.getBoundingClientRect(), r = {left: ovr.left + m.offsetLeft, top: ovr.top + m.offsetTop};   // layout position, not the animated one
+  if(recent){ m.style.transformOrigin = (p.x - r.left) + 'px ' + (p.y - r.top) + 'px'; m.style.setProperty('--mz-s', '.06'); }
+  else { m.style.transformOrigin = '50% 50%'; m.style.setProperty('--mz-s', '.9'); }
+  m.classList.add('mz-in'); ov.classList.add('mz-in');
+  setTimeout(()=>{ m.classList.remove('mz-in'); ov.classList.remove('mz-in'); m.style.transformOrigin = ''; m.style.removeProperty('--mz-s'); }, 700);
+}
 function nwReduced(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 function nwToggleOpen(ev){
   const s = nwS(); nwCapture();
@@ -17931,6 +17959,7 @@ function renderShell(freshPage){
   state._justLoggedIn = false;
   const menuAnim = !!state._headerMenuAnim; state._headerMenuAnim = false; // play the drawer's slide-in only on the render that opens it
   const freshModal = state.modal !== _lastOpenModal;
+  _mzFresh = freshModal && !!state.modal;   // consumed by mzAnimateModal() at the end of render()
   _lastOpenModal = state.modal;
   const broadcastId = state.adminBroadcast ? state.adminBroadcast.id : null;
   const freshBroadcast = broadcastId !== _lastAdminBroadcastId;

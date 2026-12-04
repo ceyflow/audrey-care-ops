@@ -1623,8 +1623,13 @@ html{ visibility:hidden; }
   .column-head .name{font-weight:600;font-size:13.5px;}
   .column-head .count{font-size:12px;font-weight:600;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;}
   /* Archive all picked-up orders (column header, list heading, phone tab) */
-  .col-archive{display:block;width:calc(100% - 20px);margin:8px 10px 0;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border:1px dashed var(--accent);border-radius:10px;cursor:pointer;text-align:center;}
-  .col-archive:hover{filter:brightness(.97);}
+  .col-dots{flex:none;width:26px;height:26px;margin-left:6px;padding:0;border:none;border-radius:50%;background:rgba(255,255,255,.6);color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;}
+  .col-dots:hover,.col-dots[aria-expanded="true"]{background:#fff;}
+  .col-dots:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+  .col-pop{position:fixed;z-index:700;min-width:220px;background:var(--surface,#fff);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 30px rgba(20,30,50,.18);padding:6px;}
+  .col-pop button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;border:none;background:none;border-radius:8px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;}
+  .col-pop button:hover{background:var(--bg);}
+  .col-pop button svg{width:16px;height:16px;flex:none;}
   .ol-archive{margin-left:auto;font:inherit;font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border:none;border-radius:999px;padding:5px 12px;cursor:pointer;}
   .ol-archive:hover{filter:brightness(.97);}
   .oq-archive-all{display:block;width:100%;min-height:46px;margin:0 0 10px;border:1.5px dashed var(--oq-fill,var(--accent-dark));border-radius:14px;background:transparent;color:var(--oq-fill,var(--accent-dark));font:inherit;font-size:14px;font-weight:700;cursor:pointer;}
@@ -20493,9 +20498,8 @@ function renderColumn(stageName, i, sourceOrders, courierKey){
   return `
   <div class="column">
     <div class="column-head" style="background:${style.bg};color:${style.c};">
-      <span class="name">${stageName}</span><span class="count">${orders.length}</span>
+      <span class="name">${stageName}</span><span class="count">${orders.length}</span>${(i===STAGES.length-1 && orders.length && courierKey!==undefined && state.session && roleCan(state.session.role, 'orders_archive_now')) ? `<button type="button" class="col-dots" data-col-menu="${escAttr(courierKey)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for this list"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>` : ''}
     </div>
-    ${(i===STAGES.length-1 && orders.length && courierKey!==undefined && state.session && roleCan(state.session.role, 'orders_archive_now')) ? `<button type="button" class="col-archive" data-archive-picked="${escAttr(courierKey)}" title="Move all picked-up orders in this list to Order Inquiry">Archive all ${orders.length}</button>` : ''}
     <div class="column-body" data-stage="${i}" ${courierKey!==undefined?`data-courier="${escAttr(courierKey)}"`:''}>
       ${orders.length===0 ? `<div class="empty-col">Nothing here</div>` : orders.map(o=>renderCard(o)).join('')}
     </div>
@@ -31106,6 +31110,32 @@ function attachShellHandlers(){
   document.querySelectorAll('[data-orders-view]').forEach(b=>b.addEventListener('click', ()=>{ state.ordersView = b.dataset.ordersView; render(); }));
   // Packing board: List view + Settings popover (see ordersLayout)
   document.querySelectorAll('[data-archive-picked]').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); archivePickedUp(b.dataset.archivePicked); }));
+  // Three dots on the picked-up column header -> a small menu with "Archive all N picked-up orders" (lifted onto <body>, position:fixed, so the column never clips it).
+  document.querySelectorAll('.col-pop').forEach(n=>n.remove());   // a redraw while one was open
+  const colMenuClose = ()=>{ document.querySelectorAll('.col-pop').forEach(n=>n.remove()); document.querySelectorAll('.col-dots[aria-expanded="true"]').forEach(d=>d.setAttribute('aria-expanded','false')); };
+  window.__colMenuClose = colMenuClose;
+  document.querySelectorAll('[data-col-menu]').forEach(btn=>btn.addEventListener('click', e=>{
+    e.stopPropagation();
+    const was = btn.getAttribute('aria-expanded')==='true';
+    colMenuClose(); if(was) return;
+    const key = btn.dataset.colMenu, n = archivePickedTargets(key).length;
+    const pop = document.createElement('div'); pop.className = 'col-pop'; pop.setAttribute('role','menu');
+    pop.innerHTML = `<button type="button" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>${n ? 'Archive all '+n+' picked-up order'+(n===1?'':'s') : 'No picked-up orders to archive'}</button>`;
+    document.body.appendChild(pop); window.__colMenuAt = Date.now();
+    btn.setAttribute('aria-expanded','true');
+    const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.right - pw)) + 'px';
+    pop.style.top = (r.bottom + 4 + ph > innerHeight - 8 ? Math.max(8, r.top - ph - 4) : r.bottom + 4) + 'px';
+    pop.querySelector('button').addEventListener('click', ()=>{ colMenuClose(); if(n) archivePickedUp(key); });
+    try{ pop.querySelector('button').focus({preventScroll:true}); }catch(e2){}
+  }));
+  if(!window.__colMenuBound){
+    window.__colMenuBound = true;
+    document.addEventListener('mousedown', e=>{ if(document.querySelector('.col-pop') && e.target.closest && !e.target.closest('.col-pop') && !e.target.closest('[data-col-menu]')) window.__colMenuClose && window.__colMenuClose(); }, true);
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.querySelector('.col-pop')) window.__colMenuClose && window.__colMenuClose(); });
+    window.addEventListener('resize', ()=>window.__colMenuClose && window.__colMenuClose());
+    document.addEventListener('scroll', ()=>{ if(Date.now() - (window.__colMenuAt||0) > 300 && document.querySelector('.col-pop')) window.__colMenuClose && window.__colMenuClose(); }, true);
+  }
   document.querySelectorAll('[data-ol-fold]').forEach(b=>b.addEventListener('click', ()=>{ const c = ordersLayout(), k = b.dataset.olFold; c.collapsed[k] = !c.collapsed[k]; ordersLayoutSave(); render(); }));
   if(byIdEl('btn-orders-settings')) byIdEl('btn-orders-settings').onclick = ()=>{ state._ordersSettingsOpen = !state._ordersSettingsOpen; render(); };
   if(byIdEl('btn-os-close')) byIdEl('btn-os-close').onclick = ()=>{ state._ordersSettingsOpen = false; render(); };

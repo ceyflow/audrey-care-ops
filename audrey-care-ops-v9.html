@@ -1623,8 +1623,8 @@ html{ visibility:hidden; }
   .column-head .name{font-weight:600;font-size:13.5px;}
   .column-head .count{font-size:12px;font-weight:600;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;}
   /* Archive all picked-up orders (column header, list heading, phone tab) */
-  .column-head .col-archive{margin-left:auto;margin-right:8px;flex:none;white-space:nowrap;font:inherit;font-size:11px;font-weight:700;color:inherit;background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.08);border-radius:999px;padding:3px 9px;cursor:pointer;}
-  .column-head .col-archive:hover{background:#fff;}
+  .col-archive{display:block;width:calc(100% - 20px);margin:8px 10px 0;padding:7px 10px;font:inherit;font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border:1px dashed var(--accent);border-radius:10px;cursor:pointer;text-align:center;}
+  .col-archive:hover{filter:brightness(.97);}
   .ol-archive{margin-left:auto;font:inherit;font-size:12px;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border:none;border-radius:999px;padding:5px 12px;cursor:pointer;}
   .ol-archive:hover{filter:brightness(.97);}
   .oq-archive-all{display:block;width:100%;min-height:46px;margin:0 0 10px;border:1.5px dashed var(--oq-fill,var(--accent-dark));border-radius:14px;background:transparent;color:var(--oq-fill,var(--accent-dark));font:inherit;font-size:14px;font-weight:700;cursor:pointer;}
@@ -20493,8 +20493,9 @@ function renderColumn(stageName, i, sourceOrders, courierKey){
   return `
   <div class="column">
     <div class="column-head" style="background:${style.bg};color:${style.c};">
-      <span class="name">${stageName}</span>${(i===STAGES.length-1 && orders.length && courierKey!==undefined && state.session && roleCan(state.session.role, 'orders_archive_now')) ? `<button type="button" class="col-archive" data-archive-picked="${escAttr(courierKey)}" title="Move all picked-up orders in this list to Order Inquiry">Archive all</button>` : ''}<span class="count">${orders.length}</span>
+      <span class="name">${stageName}</span><span class="count">${orders.length}</span>
     </div>
+    ${(i===STAGES.length-1 && orders.length && courierKey!==undefined && state.session && roleCan(state.session.role, 'orders_archive_now')) ? `<button type="button" class="col-archive" data-archive-picked="${escAttr(courierKey)}" title="Move all picked-up orders in this list to Order Inquiry">Archive all ${orders.length}</button>` : ''}
     <div class="column-body" data-stage="${i}" ${courierKey!==undefined?`data-courier="${escAttr(courierKey)}"`:''}>
       ${orders.length===0 ? `<div class="empty-col">Nothing here</div>` : orders.map(o=>renderCard(o)).join('')}
     </div>

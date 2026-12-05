@@ -1048,7 +1048,19 @@ html{ visibility:hidden; }
   table.checklist-grid th.checklist-task-col{background:var(--bg);z-index:2;}
   table.checklist-grid th.ck-today{background:var(--accent);color:#fff;}
   td.checklist-cell.ck-today{box-shadow:inset 2px 0 0 var(--accent),inset -2px 0 0 var(--accent);}
-  .checklist-cell{cursor:pointer;width:30px;height:26px;font-weight:700;font-size:11px;user-select:none;}
+  .checklist-cell{cursor:pointer;width:34px;height:30px;font-weight:700;font-size:14px;user-select:none;}
+  .checklist-cell.gck-open{outline:2px solid var(--accent);outline-offset:-2px;}
+  .gck-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;}
+  .gck-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border:1px solid var(--border);border-radius:999px;background:#fff;}
+  .gck-chip i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .gck-pop{position:fixed;z-index:700;min-width:210px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 36px rgba(20,30,25,.2);padding:6px;display:flex;flex-direction:column;gap:2px;}
+  .gck-opt{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;background:transparent;border-radius:8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);}
+  .gck-opt:hover,.gck-opt:focus{background:var(--accent-soft,#eef3ff);outline:none;}
+  .gck-opt.on{background:rgba(var(--accent-rgb),.08);}
+  .gck-dot{width:26px;height:26px;border-radius:50%;background:#9aa3a0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex-shrink:0;}
+  .gck-t{display:flex;flex-direction:column;line-height:1.2;flex:1;}
+  .gck-t b{font-size:13.5px;}.gck-t small{font-size:11.5px;color:var(--muted);}
+  .gck-tick{color:var(--accent);font-weight:800;}
   .checklist-cell:hover{outline:2px solid var(--accent);outline-offset:-2px;}
   .checklist-signoff-input{width:70px;font-size:11px;padding:3px 4px;border:1px solid var(--border);border-radius:6px;text-align:center;}
   .checklist-sign-btn{width:70px;min-height:36px;padding:3px 4px;border:1px dashed var(--border);border-radius:6px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;}
@@ -7918,7 +7930,7 @@ function blankGmpChecklistEntry(checklistId, year, month){
   gmpChecklistExtraRows(gmpChecklistDefById(checklistId)).forEach(r=>{ entry[r.key] = {}; });
   return entry;
 }
-async function updateGmpChecklistCell(checklistId, year, month, taskCode, day){
+async function updateGmpChecklistCell(checklistId, year, month, taskCode, day, value){
   let entry = gmpChecklistEntryFor(checklistId, year, month);
   if(!entry){
     entry = blankGmpChecklistEntry(checklistId, year, month);
@@ -7926,11 +7938,39 @@ async function updateGmpChecklistCell(checklistId, year, month, taskCode, day){
   }
   const key = taskCode+'_'+day;
   const cur = entry.cells[key] || '';
-  const idx = GMP_CHECKLIST_STATUS_CYCLE.indexOf(cur);
-  const next = GMP_CHECKLIST_STATUS_CYCLE[(idx+1) % GMP_CHECKLIST_STATUS_CYCLE.length];
+  let next;
+  if(value !== undefined) next = value;   // picked from the status menu (owner, 2026-12-05: "when click appear dropdown and select relevant things")
+  else { const idx = GMP_CHECKLIST_STATUS_CYCLE.indexOf(cur); next = GMP_CHECKLIST_STATUS_CYCLE[(idx+1) % GMP_CHECKLIST_STATUS_CYCLE.length]; }
+  if(next === cur) return;
+  const prevUpdated = entry.updatedAt;
   if(next) entry.cells[key] = next; else delete entry.cells[key];
   entry.updatedAt = new Date().toISOString();
-  await save('gmpChecklistEntries'); render();
+  render();   // show it at once, save in the background; a failed save puts the old mark back
+  const ok = await save('gmpChecklistEntries');
+  if(ok === false){ if(cur) entry.cells[key] = cur; else delete entry.cells[key]; entry.updatedAt = prevUpdated; render(); showToast('Could not save that mark. It was put back.'); }
+}
+// ONE status menu for the cleaning grid and the datewise window: a small dropdown lifted onto <body> (windows have backdrop-filter, which would mis-place a fixed child).
+const GCK_OPTIONS = [['OK','OK','Done and clean'],['NOTOK','Not OK','Problem found'],['REDO','Re-Do','Clean it again'],['','Clear','Remove the mark']];
+function gckMenuClose(){ document.querySelectorAll('.gck-pop').forEach(n=>n.remove()); document.querySelectorAll('.gck-open').forEach(n=>n.classList.remove('gck-open')); }
+function gckMenuOpen(anchor, current, onPick){
+  gckMenuClose();
+  const pop = document.createElement('div'); pop.className = 'gck-pop'; pop.setAttribute('role','menu');
+  pop.innerHTML = GCK_OPTIONS.map(([v,label,sub])=>`<button type="button" role="menuitemradio" aria-checked="${(current||'')===v}" class="gck-opt${(current||'')===v?' on':''}" data-gck="${v}"><span class="gck-dot" style="${v?`background:${GMP_CHECKLIST_STATUS_COLOR[v]};`:''}">${v==='OK'?'✓':v==='NOTOK'?'✕':v==='REDO'?'↻':'–'}</span><span class="gck-t"><b>${label}</b><small>${sub}</small></span>${v && (current||'')===v?'<span class="gck-tick">✓</span>':''}</button>`).join('');
+  document.body.appendChild(pop); anchor.classList.add('gck-open'); window.__gckAt = Date.now();
+  const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = Math.min(Math.max(8, r.left + r.width/2 - pw/2), window.innerWidth - pw - 8);
+  let top = r.bottom + 6; if(top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+  pop.style.left = left+'px'; pop.style.top = top+'px';
+  pop.addEventListener('click', e=>{ const b = e.target.closest('[data-gck]'); if(!b) return; const v = b.dataset.gck; gckMenuClose(); onPick(v); });
+  const first = pop.querySelector('.gck-opt.on') || pop.querySelector('.gck-opt'); if(first) first.focus({preventScroll:true});
+  pop.addEventListener('keydown', e=>{ const items = [...pop.querySelectorAll('.gck-opt')], i = items.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){ e.preventDefault(); items[(i+1)%items.length].focus(); } else if(e.key==='ArrowUp'){ e.preventDefault(); items[(i-1+items.length)%items.length].focus(); } });
+  if(!window.__gckBound){ window.__gckBound = true;
+    document.addEventListener('mousedown', e=>{ if(document.querySelector('.gck-pop') && !e.target.closest('.gck-pop') && !e.target.closest('.gck-open')) gckMenuClose(); }, true);
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.querySelector('.gck-pop')){ gckMenuClose(); } });
+    document.addEventListener('scroll', e=>{ if(Date.now() - (window.__gckAt||0) < 300) return; if(document.querySelector('.gck-pop') && !(e.target.closest && e.target.closest('.gck-pop'))) gckMenuClose(); }, true);
+    window.addEventListener('resize', gckMenuClose);
+  }
 }
 async function updateGmpChecklistSignOff(checklistId, year, month, field, day, value){
   let entry = gmpChecklistEntryFor(checklistId, year, month);
@@ -15902,7 +15942,7 @@ function attendancePrintHtml(data, T){
   const {y, m, byDay, name} = data;
   const absent = data.absent || {};
   const R = attRules(T);
-  const showW = T.showWorked!==false, showL = T.showLate!==false, showE = T.showEarly!==false;
+  const showW = T.showWorked!==false, showL = T.showLate===true, showE = T.showEarly===true;   // Late / Early leave are OFF by default (owner, 2026-12-05: "too much details"): the sheet is In, Out, Worked, OT; switch them on in Settings -> Prints edits
   const daysInMonth = new Date(y, m, 0).getDate();
   const monthName = new Date(y, m-1, 1).toLocaleDateString(undefined, {month:'long'});
   const rp = n('rowPad',3), fs = n('fs',100);
@@ -15970,7 +16010,7 @@ function attendancePrintHtml(data, T){
       <tbody>${rows}</tbody>
     </table>
     ${T.showSummary===false ? '' : `<div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 24px;margin-top:8px;font-size:11.5px;color:#6B7570;font-family:'Inter',system-ui,sans-serif;">
-      ${sum(T.wPresent, tot.present)}${tot.absent ? sum(T.wAbsentDays||'Days absent', tot.absent, '#9A3F34') : ''}${showW ? sum(T.wTotalWorked||'Total worked', esc(fmtHm(tot.worked))) : ''}${showL && tot.lateDays ? sum(T.wTotalLate||'Late', tot.lateDays+' day'+(tot.lateDays===1?'':'s')+' · '+esc(fmtHm(tot.late)), '#9A5A4E') : ''}${showE && tot.earlyDays ? sum(T.wTotalEarly||'Early leave', tot.earlyDays+' day'+(tot.earlyDays===1?'':'s')+' · '+esc(fmtHm(tot.early)), '#9A5A4E') : ''}${tot.noOutDays ? sum(T.wNoOutDays||'Days with no out time', tot.noOutDays, '#9A3F34') : ''}
+      ${sum(T.wPresent, tot.present)}${tot.absent ? sum(T.wAbsentDays||'Days absent', tot.absent, '#9A3F34') : ''}${showW ? sum(T.wTotalWorked||'Total worked', esc(fmtHm(tot.worked))) : ''}${showL && tot.lateDays ? sum(T.wTotalLate||'Late', tot.lateDays+' day'+(tot.lateDays===1?'':'s')+' · '+esc(fmtHm(tot.late)), '#9A5A4E') : ''}${showE && tot.earlyDays ? sum(T.wTotalEarly||'Early leave', tot.earlyDays+' day'+(tot.earlyDays===1?'':'s')+' · '+esc(fmtHm(tot.early)), '#9A5A4E') : ''}${(showL||showE) && tot.noOutDays ? sum(T.wNoOutDays||'Days with no out time', tot.noOutDays, '#9A3F34') : ''}
       ${sum(T.wTotalOt, tot.ot ? esc(fmtOtMinutes(tot.ot)) : '0 min')}${R.rate && tot.ot ? sum(T.wOtPay||'OT pay', esc((T.wCurrency||'Rs.')+' '+fmtMoneyAtt(tot.pay))) : ''}
     </div>`}
     ${attSignBlockHtml(T, data.signPosition!=null ? data.signPosition : (T.signPosition||''))}
@@ -22489,7 +22529,7 @@ function renderGmpChecklistsSection(){
     </div>
     ${view==='calendar'
       ? `<div class="hint" style="margin-top:10px;">Click a date to open that day's checklist — plenty of room to see every task and sign off.</div>`
-      : `<div class="hint" style="margin-top:10px;">Click a day cell to cycle its status: blank → <strong style="color:${GMP_CHECKLIST_STATUS_COLOR.OK};">OK</strong> → <strong style="color:${GMP_CHECKLIST_STATUS_COLOR.NOTOK};">Not OK</strong> → <strong style="color:${GMP_CHECKLIST_STATUS_COLOR.REDO};">Re-Do</strong> → blank. Changes save automatically.</div>`}
+      : `<div class="gck-legend"><span class="hint">Click a day cell, then pick a status:</span>${GCK_OPTIONS.slice(0,3).map(([v,l])=>`<span class="gck-chip"><i style="background:${GMP_CHECKLIST_STATUS_COLOR[v]};"></i>${l}</span>`).join('')}<span class="hint">Changes save automatically.</span></div>`}
   </div>
   ${view==='calendar' ? renderChecklistCalendar(checklistId, year, month, def, entry) : `
   <div class="checklist-scroll">
@@ -22508,7 +22548,7 @@ function renderGmpChecklistsSection(){
             const v = cells[t.code+'_'+d] || '';
             const color = v ? GMP_CHECKLIST_STATUS_COLOR[v] : (d===todayDay ? 'rgba(var(--accent-rgb),.10)' : 'transparent');
             const textColor = v ? '#fff' : 'var(--ink)';
-            return `<td class="checklist-cell${d===todayDay?' ck-today':''}" style="background:${color};color:${textColor};" data-checklist-cell data-task="${t.code}" data-day="${d}">${v ? (v==='OK'?'OK':v==='NOTOK'?'X':'R') : ''}</td>`;
+            return `<td class="checklist-cell${d===todayDay?' ck-today':''}" style="background:${color};color:${textColor};" data-checklist-cell data-task="${t.code}" data-day="${d}" title="${esc(t.code)} - day ${d}${v?' - '+(v==='OK'?'OK':v==='NOTOK'?'Not OK':'Re-Do'):''}" tabindex="0" role="button" aria-haspopup="menu">${v ? (v==='OK'?'✓':v==='NOTOK'?'✕':'↻') : ''}</td>`;
           }).join('')}
         </tr>`).join('')}
         ${extraRows.map(r=>{
@@ -22584,6 +22624,7 @@ function checklistDayModal(paramStr){
     <div class="modal" style="max-width:520px;">
       <h2 style="margin-bottom:2px;">${esc(def.name)}</h2>
       <div class="hint" style="margin-bottom:14px;">${MONTH_NAMES[month-1]} ${day}, ${year}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 10px;"><span class="hint">Tap a status to change it.</span><button type="button" class="btn btn-sm" data-checklist-day-allok="${esc(checklistId)}|${year}|${month}|${day}">Mark all OK</button></div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
         ${def.tasks.map(t=>{
           const v = cells[t.code+'_'+day] || '';
@@ -22592,7 +22633,7 @@ function checklistDayModal(paramStr){
           const label = v ? (v==='OK'?'OK':v==='NOTOK'?'Not OK':'Re-Do') : 'Not set';
           return `<button type="button" class="day-task-row" data-checklist-day-cell data-checklist="${esc(checklistId)}" data-year="${year}" data-month="${month}" data-day="${day}" data-task="${t.code}">
             <span>${esc(t.code)}. ${esc(t.label)} <span class="hint">(${esc(t.freq)})</span></span>
-            <span class="day-task-status" style="background:${color};color:${textColor};">${label}</span>
+            <span class="day-task-status" style="background:${color};color:${textColor};">${label} <span aria-hidden="true" style="opacity:.8;">▾</span></span>
           </button>`;
         }).join('')}
       </div>
@@ -28501,7 +28542,7 @@ const PRINT_DEFS = {
       {title:'Words', fields:[PE_TXT('wCompany','Company name','Audrey Care (Pvt) Ltd.'), PE_TXT('wTitle','Document title (the year is added after it)','Attendance Sheet'), PE_TXT('wName','Name','Name'), PE_TXT('wEmp','Employee number','Employee #'), PE_TXT('wMonth','Month','Month'), PE_TXT('wIn','In time column','In Time'), PE_TXT('wOut','Out time column','Out Time'), PE_TXT('wOt','Overtime column','OT Hours'), PE_TXT('wOtNote','Overtime note','(after 7pm, counted from 6pm)'), PE_TXT('wPresent','Days present','Days present'), PE_TXT('wAbsent','Word printed on an absent day','Absent'), PE_TXT('wAbsentDays','Days absent (summary)','Days absent'), PE_TXT('wTotalOt','Total overtime','Total OT'), PE_TXT('wWorked','Worked column','Worked'), PE_TXT('wLate','Late column','Late'), PE_TXT('wEarly','Early leave column','Early leave'), PE_TXT('wNoOut','Word on a day with a check-in but no check-out','No out time'), PE_TXT('wTotalWorked','Total worked (summary)','Total worked'), PE_TXT('wTotalLate','Late (summary)','Late'), PE_TXT('wTotalEarly','Early leave (summary)','Early leave'), PE_TXT('wNoOutDays','Days with no out time (summary)','Days with no out time'), PE_TXT('wOtPay','Overtime pay (summary)','OT pay'), PE_TXT('wCurrency','Money word before the overtime pay','Rs.'), PE_TXT('wSummaryTitle','Title of the all-staff monthly summary','Monthly attendance summary')]},
       {title:'Working times and overtime pay (HH:MM, 24 hour clock)', fields:[PE_TXT('startTime','Work starts (a later check-in is Late)','08:30'), PE_TXT('endTime','Work ends (an earlier check-out is Early leave)','18:00'), PE_TXT('otFrom','Overtime is counted from','18:00'), PE_TXT('otNeeds','Overtime only when the check-out is at or after','19:00'), PE_NUM('otRate','Overtime pay for one hour (0 = do not show any pay)',0,'',0,1000000,1)]},
       {title:'Signatures', fields:[PE_BOOL('showSign','Authorised by: signature, date and position',true), PE_BOOL('showEmpSign','Employee signature and date',true), PE_TXT('signPosition','Position of who signs (the starting choice: it is changed per person on the Attendance Records screen)','Operations Manager'), PE_TXT('wAuthBy','Heading of the authorising block','Authorised by'), PE_TXT('wSignature','Signature line','Signature'), PE_TXT('wSignDate','Date line','Date'), PE_TXT('wSignPosition','Position line','Position'), PE_TXT('wEmpSign','Employee signature line','Employee signature')]},
-      {title:'Show or hide', fields:[PE_BOOL('showEmp','Employee number box',true), PE_BOOL('showSummary','Days present, total worked, late, overtime',true), PE_BOOL('showWorked','Worked column',true), PE_BOOL('showLate','Late column',true), PE_BOOL('showEarly','Early leave column',true)]},
+      {title:'Show or hide', fields:[PE_BOOL('showEmp','Employee number box',true), PE_BOOL('showSummary','Days present, total worked, overtime',true), PE_BOOL('showWorked','Worked column',true), PE_BOOL('showLate','Late column',false), PE_BOOL('showEarly','Early leave column',false)]},
       {title:'Spaces and sizes, by hand (keep it on one page: check the preview with 31 days)', fields:[PE_NUM('padX','Space at the left and right',24,'px',0,120,1), PE_NUM('padY','Space at the top and bottom',10,'px',0,120,1), PE_NUM('rowPad','Height of each day row (padding)',3,'px',0,12,.5), PE_NUM('fs','Text size',100,'%',60,140,5)]},
     ],
   },
@@ -32163,7 +32204,20 @@ function attachShellHandlers(){
   document.querySelectorAll('[data-checklist-view-mode]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistView = b.dataset.checklistViewMode; render(); }));
   document.querySelectorAll('[data-checklist-day]').forEach(b=>b.addEventListener('click', ()=>openModal('checklistday:'+b.dataset.checklistDay)));
   document.querySelectorAll('[data-checklist-day-cell]').forEach(b=>b.addEventListener('click', ()=>{
-    updateGmpChecklistCell(b.dataset.checklist, Number(b.dataset.year), Number(b.dataset.month), b.dataset.task, Number(b.dataset.day));
+    const cid = b.dataset.checklist, yy = Number(b.dataset.year), mm = Number(b.dataset.month), dd = Number(b.dataset.day), task = b.dataset.task;
+    const e0 = gmpChecklistEntryFor(cid, yy, mm), cur = (e0 && e0.cells[task+'_'+dd]) || '';
+    gckMenuOpen(b.querySelector('.day-task-status') || b, cur, v=>updateGmpChecklistCell(cid, yy, mm, task, dd, v));
+  }));
+  document.querySelectorAll('[data-checklist-day-allok]').forEach(b=>b.addEventListener('click', async ()=>{
+    const [cid, yy, mm, dd] = b.dataset.checklistDayAllok.split('|'); const def = gmpChecklistDefById(cid); if(!def) return;
+    let entry = gmpChecklistEntryFor(cid, Number(yy), Number(mm));
+    if(!entry){ entry = blankGmpChecklistEntry(cid, Number(yy), Number(mm)); state.gmpChecklistEntries = [...(state.gmpChecklistEntries||[]), entry]; }
+    const before = {...entry.cells}; let n = 0;
+    def.tasks.forEach(t=>{ const k = t.code+'_'+dd; if(!entry.cells[k]){ entry.cells[k] = 'OK'; n++; } });
+    if(!n){ showToast('Every task already has a mark.'); return; }
+    entry.updatedAt = new Date().toISOString(); render();
+    const ok = await save('gmpChecklistEntries');
+    if(ok === false){ entry.cells = before; render(); showToast('Could not save. The marks were put back.'); } else showToast(n+' task'+(n===1?'':'s')+' marked OK');
   }));
   document.querySelectorAll('.day-extra-input').forEach(el=>el.addEventListener('change', ()=>{
     updateGmpChecklistSignOff(el.dataset.checklist, Number(el.dataset.year), Number(el.dataset.month), el.dataset.signoff, Number(el.dataset.day), el.value);
@@ -32186,11 +32240,15 @@ function attachShellHandlers(){
     let [y,m] = currentChecklistPeriod(); m += 1; if(m>12){ m=1; y+=1; }
     state.filters.gmpChecklistPeriod = y+'-'+m; render();
   };
+  document.querySelectorAll('.gck-pop').forEach(n=>n.remove());   // a redraw while one was open
   document.querySelectorAll('[data-checklist-cell]').forEach(td=>td.addEventListener('click', ()=>{
     const [y,m] = currentChecklistPeriod();
     const checklistId = state.filters.gmpChecklistId || GMP_CHECKLIST_DEFS[0].id;
-    updateGmpChecklistCell(checklistId, y, m, td.dataset.task, Number(td.dataset.day));
+    const task = td.dataset.task, day = Number(td.dataset.day);
+    const e0 = gmpChecklistEntryFor(checklistId, y, m), cur = (e0 && e0.cells[task+'_'+day]) || '';
+    gckMenuOpen(td, cur, v=>updateGmpChecklistCell(checklistId, y, m, task, day, v));
   }));
+  document.querySelectorAll('[data-checklist-cell]').forEach(td=>td.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); td.click(); } }));
   document.querySelectorAll('.checklist-signoff-input').forEach(inp=>inp.addEventListener('change', ()=>{
     const [y,m] = currentChecklistPeriod();
     const checklistId = state.filters.gmpChecklistId || GMP_CHECKLIST_DEFS[0].id;

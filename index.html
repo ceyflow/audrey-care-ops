@@ -1051,6 +1051,7 @@ html{ visibility:hidden; }
   .gh-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
   .gh-seg{display:inline-flex;background:#F1F4FB;border-radius:11px;padding:3px;gap:2px;}.gh-seg button{border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:#6B7690;padding:6px 14px;border-radius:9px;cursor:pointer;}
   .gh-seg button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(var(--accent-rgb),.3);}.gh-seg button:not(.on):hover{background:#fff;color:var(--ink);}
+  .gh-print{display:inline-flex;align-items:center;gap:6px;}.gh-print .btn svg{width:14px;height:14px;vertical-align:-2px;margin-right:2px;}
   .gh-nav{display:inline-flex;align-items:center;gap:6px;}.gh-month{font-weight:700;font-size:13.5px;min-width:112px;text-align:center;}
   .gh-nb{width:30px;height:30px;border-radius:9px;border:1px solid var(--border);background:#fff;font-size:17px;line-height:1;cursor:pointer;color:var(--ink);}.gh-nb:hover{border-color:rgba(var(--accent-rgb),.5);background:var(--accent-soft,#eef3ff);}
   .gh-stats .stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 10px;}
@@ -6487,6 +6488,7 @@ const PERMISSION_REGISTRY = [
   {dept:'attendance', deptLabel:'Attendance', id:'attendance_mark_absent', label:'Mark days as Absent for a staff member (shows on the printed sheet) and remove those marks'},
   // GMP checklists
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_delete', label:'Delete a GMP log entry or calibration record'},
+  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_print_reports', label:'Print the monthly report of a GMP cleaning checklist (one list, or all of them)'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_docs_upload', label:'Upload documents to the Document library'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_docs_delete', label:'Delete a document from the Document library'},
   // Customers
@@ -6554,6 +6556,7 @@ const PERMISSION_DEFAULTS = {};
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
   inh('notes_access', ['notes_assign','notes_attach']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
+  PERMISSION_DEFAULTS.gmp_print_reports = {page:'gmp'};   // whoever can open Documents can print the monthly reports (nobody loses anything)
   PERMISSION_DEFAULTS.blending_view_archive = {page:'blending'};   // everyone who can open Mixing and Filling can look at its archive
   roles(AS, ['blending_archive_now','blending_restore_archived']);
   inh('costing_edit', ['costing_transfer_to_sheets']);
@@ -9127,9 +9130,15 @@ function pollCitypakTrackingIfActive(){
 // queue makes same-key saves run one at a time so each one's merge always sees the previous one's
 // result. Different keys still save fully in parallel.
 let _saveQueues = {};
+const _saveWaiting = {};   // key -> the save that is queued but has NOT started yet
 function save(key){
+  // A save reads the LATEST state when it starts, so while one is still waiting in line a second call for the same key needs no extra save: it shares the waiting one. Six quick clicks on the
+  // cleaning grid used to queue six full save round trips one behind the other (owner, 2026-12-05: "it's slow because the app drops marks when I click too fast"); now it is the one running + one waiting.
+  if(_saveWaiting[key]) return _saveWaiting[key];
   const prior = _saveQueues[key] || Promise.resolve();
-  const run = prior.then(()=>_saveOnce(key), ()=>_saveOnce(key));
+  const start = ()=>{ delete _saveWaiting[key]; return _saveOnce(key); };
+  const run = prior.then(start, start);
+  _saveWaiting[key] = run;
   _saveQueues[key] = run;
   return run;
 }
@@ -9176,9 +9185,20 @@ async function _saveOnce(key){
       // most of the time (throttled to once per 60s server-side already).
       await pingServerLastSeen();
       const merged = await mergeBeforeSave(key);
+      // What THIS save sends, and what the screen looked like when it was sent. Edits made WHILE the save is on its way (quick clicks on the cleaning grid, a second tick, a fast second edit) must
+      // not be lost: the old code re-snapshotted the baseline from the live state after the save, so a mark added mid-flight looked "already saved" to the NEXT save, which then wrote the server copy
+      // without it and put the screen back to match (owner, 2026-12-05: "the app drops marks when I click too fast").
+      const sentJson = JSON.stringify(merged), localAtSend = JSON.stringify(state[key]);
       const ok = await kvSet(key, merged);
       if(ok){
-        state[key] = merged; snapshotBaseline(key);
+        if(JSON.stringify(state[key]) === localAtSend){
+          state[key] = merged; snapshotBaseline(key);
+        } else {
+          // changed while saving: the baseline is exactly what the server now holds; keep the newer local edits so the next save sends them
+          const written = JSON.parse(sentJson);
+          _syncBaseline[key] = written;
+          if(isMergeableRecordArray(state[key]) && Array.isArray(written)) state[key] = reconcileRecordArray(key, written);
+        }
         if(key==='branding') _cacheBrandingForLoggedOutView();
         if(key==='loginCustomization') _cacheLoginCustomizationForLoggedOutView();
         return true;
@@ -22903,6 +22923,7 @@ function renderGmpChecklistsSection(){
     <div class="gh-right">
       <div class="gh-seg" role="tablist"><button type="button" role="tab" class="${view==='day'?'on':''}" data-checklist-view-mode="day">Day</button><button type="button" role="tab" class="${view==='grid'?'on':''}" data-checklist-view-mode="grid">Month grid</button></div>
       <div class="gh-nav"><button type="button" class="gh-nb" id="btn-checklist-prev-month" aria-label="Previous month">‹</button><span class="gh-month">${MONTH_NAMES[month-1]} ${year}</span><button type="button" class="gh-nb" id="btn-checklist-next-month" aria-label="Next month">›</button>${(view==='day' || isThisMonth) ? `<button type="button" class="btn btn-sm" id="btn-checklist-today" title="${view==='day'?'Go to today':"Scroll to today's column"}">Today</button>` : ''}</div>
+      ${can('gmp_print_reports') ? `<div class="gh-print"><button type="button" class="btn btn-sm btn-primary" id="btn-checklist-print" title="Print the monthly report of this checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg> Print month</button><button type="button" class="btn btn-sm" id="btn-checklist-print-all" title="Print the monthly report of every checklist, one page each">Print all lists</button></div>` : ''}
     </div>
     </div>
   </div>
@@ -22954,6 +22975,92 @@ function renderGmpChecklistsSection(){
   `}
   ${entry ? `<div class="hint" style="margin-top:8px;">Last updated ${fmtDateTime(entry.updatedAt)}</div>` : ''}
   `;
+}
+
+/* ===================== GMP cleaning checklists: MONTHLY REPORT PRINT (owner, 2026-12-05: "need to get each of them monthly report print") =====================
+   One A4 LANDSCAPE page per checklist for the month on screen: the tasks x every day of the month with OK / Not OK / Re-Do marks, the Cleaned by / Checked by rows (names, signature pictures),
+   a summary (marks, % filled up to today, days completed) and a list of everything marked Not OK / Re-Do. `printGmpChecklistReport(false)` = the open checklist, `(true)` = all of them (one page each). Switch: `gmp_print_reports`. */
+function gmpChecklistReportHtml(def, y, m){
+  const entry = gmpChecklistEntryFor(def.id, y, m), cells = entry ? entry.cells : {};
+  const dim = new Date(y, m, 0).getDate(), days = Array.from({length:dim}, (_,i)=>i+1);
+  const now = new Date(), isThis = y===now.getFullYear() && m===now.getMonth()+1;
+  const upTo = isThis ? now.getDate() : (new Date(y, m-1, 1) > now ? 0 : dim);
+  const daily = def.tasks.filter(t=>t.freq==='Daily');
+  const SYM = {OK:'✓', NOTOK:'✕', REDO:'R'}, BG = {OK:'#CDEBD6', NOTOK:'#F5C9C5', REDO:'#F7E0B0'}, FG = {OK:'#17653A', NOTOK:'#A32A24', REDO:'#8A5A0A'}, LBL = {OK:'OK', NOTOK:'Not OK', REDO:'Re-Do'};
+  const cnt = {OK:0, NOTOK:0, REDO:0}, issues = [];
+  def.tasks.forEach(t=>days.forEach(d=>{ const v = cells[t.code+'_'+d]; if(v && cnt[v]!==undefined){ cnt[v]++; if(v!=='OK') issues.push({d, t, v}); } }));
+  issues.sort((a,b)=>a.d-b.d || String(a.t.code).localeCompare(String(b.t.code)));
+  const filled = daily.reduce((n,t)=>{ for(let d=1; d<=upTo; d++){ if(cells[t.code+'_'+d]) n++; } return n; }, 0), expected = daily.length*upTo;
+  const pct = expected ? Math.round(filled/expected*100) : 0;
+  const fullDays = days.filter(d=>d<=upTo && daily.length && daily.every(t=>cells[t.code+'_'+d])).length;
+  const wd = d => ['S','M','T','W','T','F','S'][new Date(y, m-1, d).getDay()], wk = d => { const g = new Date(y, m-1, d).getDay(); return g===0 || g===6; };
+  const small = def.tasks.length > 11;
+  const rowH = small ? 6.4 : 8.6;
+  const cellTd = (v, d) => v ? `<td style="background:${BG[v]};color:${FG[v]};font-weight:800;text-align:center;border:.3pt solid #9AA3B5;font-size:8.5pt;">${SYM[v]}</td>` : `<td style="${wk(d)?'background:#F1F2F6;':''}border:.3pt solid #9AA3B5;"></td>`;
+  const bodyRows = def.tasks.map(t=>`<tr style="height:${rowH}mm;"><td style="padding:0 2mm;border:.3pt solid #9AA3B5;font-size:${small?7.5:8.5}pt;line-height:1.15;"><b>${esc(t.code)}.</b> ${esc(t.label)} <span style="color:#6B7690;font-size:6.5pt;">(${esc(t.freq)})</span></td>${days.map(d=>cellTd(cells[t.code+'_'+d], d)).join('')}</tr>`).join('');
+  const extra = gmpChecklistExtraRows(def).map(r=>{
+    const vals = entry && entry[r.key] ? entry[r.key] : {};
+    return `<tr style="height:${r.type==='signature'?13:15}mm;"><td style="padding:0 2mm;border:.3pt solid #9AA3B5;font-size:8.5pt;font-weight:700;">${esc(r.label)}</td>${days.map(d=>{
+      const v = vals[d];
+      if(r.type==='signature'){
+        if(v && v.dataUrl) return `<td style="border:.3pt solid #9AA3B5;text-align:center;padding:.3mm;"><img src="${v.dataUrl}" alt="" style="max-width:100%;max-height:11mm;object-fit:contain;"></td>`;
+        return `<td style="border:.3pt solid #9AA3B5;"></td>`;
+      }
+      const nm = (typeof v==='string' ? v : (v && v.name) || '').trim();
+      return `<td style="border:.3pt solid #9AA3B5;text-align:center;vertical-align:middle;padding:0;"><span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:6.5pt;white-space:nowrap;display:inline-block;max-height:13mm;overflow:hidden;">${esc(nm)}</span></td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  const shownIssues = issues.slice(0, 12);
+  const monthName = MONTH_NAMES[m-1];
+  return `
+  <section class="gmp-rep" style="font-family:'Inter',system-ui,sans-serif;color:#16213B;">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10mm;border-bottom:.6mm solid #16213B;padding-bottom:2mm;margin-bottom:2.5mm;">
+      <div><div style="font-family:'Fraunces',Georgia,serif;font-size:15pt;font-weight:600;">Audrey Care (Pvt) Ltd.</div><div style="font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:#56627C;margin-top:.5mm;">GMP cleaning checklist — monthly report</div></div>
+      <div style="text-align:right;"><div style="font-size:13pt;font-weight:800;">${esc(def.name)}</div><div style="font-size:10pt;font-weight:600;color:#56627C;">${monthName} ${y}</div></div>
+    </div>
+    <div style="display:flex;gap:9mm;font-size:8.5pt;margin-bottom:2.5mm;"><span><span style="color:#6B7690;">Area</span> <b>${esc(def.area)}</b></span><span><span style="color:#6B7690;">Responsibility</span> <b>${esc(def.responsibility)}</b></span><span><span style="color:#6B7690;">Accountability</span> <b>${esc(def.accountability)}</b></span></div>
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
+      <colgroup><col style="width:${small?58:62}mm;">${days.map(()=>'<col>').join('')}</colgroup>
+      <thead><tr style="background:#E9EDF6;"><th style="text-align:left;padding:1mm 2mm;border:.3pt solid #9AA3B5;font-size:8pt;">Task</th>${days.map(d=>`<th style="border:.3pt solid #9AA3B5;font-size:7.5pt;padding:.3mm 0;${wk(d)?'background:#DDE2EE;':''}">${d}<div style="font-size:5.5pt;font-weight:600;color:#6B7690;">${wd(d)}</div></th>`).join('')}</tr></thead>
+      <tbody>${bodyRows}${extra}</tbody>
+    </table>
+    <div style="display:flex;gap:7mm;align-items:flex-start;margin-top:3mm;">
+      <div style="flex:none;font-size:8.5pt;line-height:1.55;min-width:62mm;">
+        <div style="font-size:7pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6B7690;margin-bottom:.8mm;">Summary</div>
+        <div><b style="color:${FG.OK};">${cnt.OK}</b> OK &nbsp; <b style="color:${FG.NOTOK};">${cnt.NOTOK}</b> Not OK &nbsp; <b style="color:${FG.REDO};">${cnt.REDO}</b> Re-Do</div>
+        <div>Daily marks filled: <b>${expected ? pct+'%' : '—'}</b>${expected ? ` (${filled} of ${expected})` : ''}</div>
+        <div>Days with every daily task marked: <b>${fullDays}</b>${upTo ? ` of ${upTo}` : ''}</div>
+        <div style="margin-top:1mm;color:#56627C;font-size:7.5pt;">✓ OK &nbsp; ✕ Not OK &nbsp; R Re-Do</div>
+      </div>
+      <div style="flex:1;font-size:8pt;">
+        <div style="font-size:7pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6B7690;margin-bottom:.8mm;">Marked Not OK / Re-Do${issues.length ? ` (${issues.length})` : ''}</div>
+        ${issues.length ? `<div style="columns:2;column-gap:7mm;line-height:1.5;">${shownIssues.map(i=>`<div style="break-inside:avoid;"><b style="color:${FG[i.v]};">${LBL[i.v]}</b> · ${i.d} ${monthName.slice(0,3)} · ${esc(i.t.code)}. ${esc(i.t.label.length>34 ? i.t.label.slice(0,33)+'…' : i.t.label)}</div>`).join('')}${issues.length>shownIssues.length ? `<div style="color:#6B7690;">+ ${issues.length-shownIssues.length} more</div>` : ''}</div>` : `<div style="color:#56627C;">Nothing was marked Not OK or Re-Do.</div>`}
+      </div>
+      <div style="flex:none;width:62mm;font-size:8pt;">
+        <div style="height:9mm;border-bottom:.3mm solid #16213B;"></div><div style="color:#6B7690;font-size:7pt;margin-bottom:2.5mm;">Reviewed by (name, signature)</div>
+        <div style="height:6mm;border-bottom:.3mm solid #16213B;"></div><div style="color:#6B7690;font-size:7pt;">Date</div>
+      </div>
+    </div>
+    <div style="margin-top:2.5mm;font-size:6.5pt;color:#8792AA;">Printed ${esc(fmtDateTime(new Date().toISOString()))}${state.session ? ' by '+esc(state.session.name) : ''}</div>
+  </section>`;
+}
+function printGmpChecklistReport(all){
+  if(!can('gmp_print_reports')) return;
+  const area = document.getElementById('print-area'); if(!area) return;
+  const now = new Date(), per = state.filters.gmpChecklistPeriod;
+  let y = now.getFullYear(), m = now.getMonth()+1;
+  if(per && /^\d{4}-\d{1,2}$/.test(per)) [y, m] = per.split('-').map(Number);
+  let id = state.filters.gmpChecklistId; if(!id || !gmpChecklistDefById(id)) id = GMP_CHECKLIST_DEFS[0].id;
+  const defs = all ? GMP_CHECKLIST_DEFS : [gmpChecklistDefById(id)];
+  area.innerHTML = defs.map(d=>gmpChecklistReportHtml(d, y, m)).join('');
+  let st = document.getElementById('gmp-report-page'); if(st) st.remove();
+  st = document.createElement('style'); st.id = 'gmp-report-page';
+  st.textContent = '@page{size:A4 landscape;margin:8mm}@media print{.gmp-rep{page-break-after:always;break-after:page}.gmp-rep:last-child{page-break-after:auto;break-after:auto}}';
+  document.head.appendChild(st);
+  const clean = ()=>{ const e = document.getElementById('gmp-report-page'); if(e) e.remove(); window.removeEventListener('afterprint', clean); };
+  window.addEventListener('afterprint', clean);
+  logActivity('Printed the '+(all ? 'monthly reports of all cleaning checklists' : 'monthly report of '+defs[0].name)+' for '+MONTH_NAMES[m-1]+' '+y);
+  waitForPrintAreaImages(area).then(()=>window.print());
 }
 const GMP_WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 // TODAY FOCUS (owner picked design 2 of 10 image samples, 2026-12-05: "need this"): the chosen day's tasks with an OK / Not OK / Re-Do switch each, the sign-off rows of that day, and a month strip to pick the day.
@@ -32624,6 +32731,8 @@ function attachShellHandlers(){
   };
   // GMP Checklists
   document.querySelectorAll('[data-checklist-select]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistId = b.dataset.checklistSelect; render(); }));
+  if(byIdEl('btn-checklist-print')) byIdEl('btn-checklist-print').onclick = ()=>printGmpChecklistReport(false);
+  if(byIdEl('btn-checklist-print-all')) byIdEl('btn-checklist-print-all').onclick = ()=>printGmpChecklistReport(true);
   document.querySelectorAll('[data-checklist-view-mode]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistView = b.dataset.checklistViewMode; render(); }));
   const gdCtx = ()=>{ const [y,m] = currentChecklistPeriod(); return {y, m, cid: state.filters.gmpChecklistId || GMP_CHECKLIST_DEFS[0].id}; };
   document.querySelectorAll('[data-gd-day]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistDay = Number(b.dataset.gdDay); render(); }));

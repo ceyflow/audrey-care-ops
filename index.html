@@ -4974,7 +4974,7 @@ const SYNCED_KEYS = ['orders','staff','customers','suppliers','complaints','reci
 // was: a "Loading…" flash on every single visit to the page, instead of being there instantly like
 // the rest of the app.)
 const DEFERRED_KEYS = ['blendArchive','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','tempAttendance','attendanceEditRequests','attendanceAbsences'];
-const DEFERRED_KEY_PAGES = { gmp: ['gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets'], attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'], myattendance: ['tempAttendance','attendanceEditRequests'] };
+const DEFERRED_KEY_PAGES = { customerfeedback: ['gmpLogEntries'], gmp: ['gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets'], attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'], myattendance: ['tempAttendance','attendanceEditRequests'] };
 const DEFAULT_ORDER_SETTINGS = {smsAutoSend:true, dragEnabled:false};
 function orderSmsAutoSend(){ return !state.orderSettings || state.orderSettings.smsAutoSend!==false; }
 function orderDragEnabled(){ return !!(state.orderSettings && state.orderSettings.dragEnabled); }
@@ -6344,18 +6344,18 @@ const DEFAULT_AUTH = {
 };
 const ASSIGNEE_TEAMS = ['Packing','Blending'];
 const ROLE_PAGES = {
-  Admin: ['dashboard','orders','customercare','orderinquiry','ongoingorders','deliveryruns','blendingdept','blending','recipes','recipelibrary','costing','customers','suppliers','itemlist','complaints','gmp','rnd','staff','chat','bulksms','ratings','attendance','settings'],
-  'Sub Admin': ['orders','deliveryruns','blendingdept','blending','customers','customercare','complaints'],
+  Admin: ['dashboard','orders','customercare','orderinquiry','ongoingorders','customerfeedback','deliveryruns','blendingdept','blending','recipes','recipelibrary','costing','customers','suppliers','itemlist','complaints','gmp','rnd','staff','chat','bulksms','ratings','attendance','settings'],
+  'Sub Admin': ['orders','deliveryruns','blendingdept','blending','customers','customercare','complaints','customerfeedback'],
   Driver: ['driverrun'],
   Blending: ['blendingdept','blending','chat','recipes','recipelibrary'],
   Packing: ['orders','chat'],
-  'Customer Care': ['customercare','complaints','orderinquiry','chat'],
+  'Customer Care': ['customercare','complaints','orderinquiry','customerfeedback','chat'],
   'Orders Process': ['ordersprocess'],
   'R&D': ['rnd','chat'],
   Dashboard: ['dashboard','chat'],
 };
 // Pages an Admin can hand out to a custom role from Settings → User roles.
-const ASSIGNABLE_ROLE_PAGES = ['dashboard','orders','customercare','orderinquiry','ongoingorders','deliveryruns','driverrun','blendingdept','blending','recipes','recipelibrary','costing','customers','suppliers','itemlist','complaints','gmp','rnd','staff','chat','bulksms','ratings','attendance','settings'];
+const ASSIGNABLE_ROLE_PAGES = ['dashboard','orders','customercare','orderinquiry','ongoingorders','customerfeedback','deliveryruns','driverrun','blendingdept','blending','recipes','recipelibrary','costing','customers','suppliers','itemlist','complaints','gmp','rnd','staff','chat','bulksms','ratings','attendance','settings'];
 // A role defined in Settings → User roles (state.userRoles) always wins when one exists for that
 // name — an Inactive one locks the role out entirely. Falls back to the hardcoded ROLE_PAGES
 // above only for a role with no custom record at all (Blending/Packing/Orders Process/R&D, which
@@ -6783,7 +6783,8 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 32;   // 32: 'gmpChecklistSheets' (extra checklist sheets) replaces 'gmpDocuments' on the gmp page.
+const PAGE_DATA_KEYS_VERSION = 33;   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
+// (32:   // 32: 'gmpChecklistSheets' (extra checklist sheets) replaces 'gmpDocuments' on the gmp page.
 //   // 30: 'voiceAnnouncements' also joins the orders page (Packing screens hear announcements without Chat).    // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
 // (was 21)   // 20: 'mixingStepTemplates' removed from the page -> data map (owner, 2026-11-21): the next Admin load resyncs every role without it
@@ -6829,6 +6830,7 @@ const PAGE_DATA_KEYS = {
   chat: ['chat','chatTheme','staff','voiceAnnouncements'],
   bulksms: ['bulkSmsTemplates','customers','smsCampaigns','outstandingReminderTemplate','outstandingRecipients'],
   ratings: ['orders'],
+  customerfeedback: ['gmpLogEntries'],
   settings: ['complaintCategories','complaintPriorities','navOrder','navLabels','branding','batchSheetTemplate','printTemplates','qcChecklists','theme','orderSettings','loginHistory','smsTemplates','settingsCardOrder','userRoles','loginCustomization'],
 };
 // Every mutating action across every page calls logActivity() — which now just adds one small row through the database function log_activity
@@ -15254,6 +15256,7 @@ const NAV = [
       {id:'orderinquiry', label:'Order inquiry'},
       {id:'complaints', label:'Complaints'},
       {id:'ongoingorders', label:'Ongoing orders'},
+      {id:'customerfeedback', label:'Customer feedback'},   // owner, 2026-12-07: Customer feedback moved here from Documents -> GMP
       {id:'ratings', label:'Customer ratings'},   // owner, 2026-11-25: Customer ratings lives inside Customer Care (page id, permission and data unchanged)
     ]},
     {id:'customers', label:'Customers', icon:'customers'},
@@ -18177,11 +18180,12 @@ const PAGE_META = {
   deliveryruns:{title:'Delivery runs', sub:'Send AC deliveries out with the lorry and follow every stop.'},
   driverrun:{title:'My delivery run', sub:'Your stops for today. Mark each one as you go.'},
   ordersprocess:{title:'Orders Process', sub:'A quick look at the orders board — processing and invoicing.'},
-  gmp:{title:'Documents', sub:'GMP checklists, your own documents and waste water treatment information.'},
+  gmp:{title:'Documents', sub:'GMP checklists and waste water treatment information.'},
   rnd:{title:'R&D', sub:'New product development and improvements — formulas, sample tests, chemist attendance, and progress.'},
   staff:{title:'Staff', sub:'Team members and attendance.'},
   chat:{title:'Chat', sub:'Team chat and private messages.'},
   bulksms:{title:'Bulk SMS', sub:'Send one message to a list of customers at once.'},
+  customerfeedback:{title:'Customer feedback', sub:'Customer satisfaction surveys and complaint records (GMP / QMS).'},
   ratings:{title:'Customer ratings', sub:'What customers said about their delivery experience.'},
   attendance:{title:'Attendance', sub:'Mark your check-in and check-out, with your location.'},
   myattendance:{title:'My Attendance', sub:'Your own check-in and check-out history.'},
@@ -18421,6 +18425,7 @@ function renderPage(){
     case 'staff': return renderStaffPage();
     case 'chat': return renderChat2Page();
     case 'bulksms': return renderBulkSmsPage();
+    case 'customerfeedback': return renderGmpFeedbackSection();
     case 'ratings': return renderRatingsPage();
     case 'attendance': return renderAttendancePage();
     case 'myattendance': return renderMyAttendancePage();
@@ -20755,6 +20760,7 @@ function renderCustomerCarePage(){
     {id:'orderinquiry', label:'Order inquiry', icon:'orders'},
     {id:'complaints', label:'Complaints', icon:'headset', badge: openComplaints || null},
     {id:'ongoingorders', label:'Ongoing orders', icon:'list'},
+    {id:'customerfeedback', label:'Customer feedback', icon:'star'},
     {id:'ratings', label:'Customer ratings', icon:'star', sub: ratingsCardSub()},
   ].filter(c=>pageAllowed(c.id));
   return `
@@ -22155,7 +22161,6 @@ function renderGmpPage(){
     : section==='inspections' ? renderGmpInspectionsSection()
     : section==='maintenance' ? renderGmpMaintenanceSection()
     : section==='pest' ? renderGmpPestSection()
-    : section==='feedback' ? renderGmpFeedbackSection()
     : null;
   if(!inner) return renderGmpHub();
   return inner;
@@ -22207,7 +22212,6 @@ function gmpHubStatus(id){
     return list.length ? {text:'All calibrations up to date', tone:'ok'} : null;
   }
   if(id==='pest'){ const e = gmpPestEntryFor(y, m), n = e ? Object.keys(e.cells||{}).length : 0; return {text: n ? `${n} check${n===1?'':'s'} logged this month` : 'Nothing logged this month', tone: n ? '' : 'warn'}; }
-  if(id==='feedback'){ const n = logs(GMP_FEEDBACK_IDS); return {text: n ? `${n} entr${n===1?'y':'ies'} this month` : 'Nothing logged this month', tone: ''}; }
   return null;
 }
 function renderGmpHub(){
@@ -22216,7 +22220,6 @@ function renderGmpHub(){
     {id:'inspections', label:'Inspections', icon:'search'},
     {id:'maintenance', label:'Maintenance & Calibration', icon:'wrench'},
     {id:'pest', label:'Pest Control Monitoring', icon:'pest'},
-    {id:'feedback', label:'Customer Feedback', icon:'star'},
   ];
   return `
   <div class="landing-section">

@@ -1081,12 +1081,12 @@ html{ visibility:hidden; }
   .hy-all{width:52px;}.hy-allbtn{border:1px solid var(--border);background:#fff;border-radius:9px;font:inherit;font-size:11px;font-weight:700;color:#56627C;padding:5px 9px;cursor:pointer;}.hy-allbtn:hover{border-color:var(--accent);color:var(--accent);}
   .hy-rem{min-width:170px;padding-right:12px !important;}.hy-rem input{width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:12.5px;background:#FBFCFF;}.hy-rem input:focus{outline:2px solid var(--accent);outline-offset:0;background:#fff;}
   .hy-none td{padding:18px;color:var(--muted);font-weight:600;}
-  .hy-bottom{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start;}
-  .hy-legend,.hy-sign{padding:14px 16px;}.hy-lh{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
-  .hy-legend ol{list-style:none;margin:0;padding:0;columns:2;column-gap:20px;}.hy-legend li{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12.5px;font-weight:600;break-inside:avoid;}
-  .hy-sign .field{margin-bottom:10px;}
-  @media (max-width:900px){ .hy-bottom{grid-template-columns:1fr;} }
-  @media (max-width:560px){ .hy-legend ol{columns:1;} .hy-name-h,.hy-name{min-width:150px;} .hy-nm b{font-size:12.5px;} .hy-prog{display:none;} .hy-scroll{max-height:70vh;} }
+  .hy-key{display:flex;flex-wrap:wrap;gap:6px 18px;padding:11px 16px;background:#F6F8FD;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:#3C4760;}.hy-key>span{display:inline-flex;align-items:center;gap:6px;}.hy-key .hy-num{width:19px;height:19px;font-size:10.5px;background:#DCE5FB;color:#2B4FB3;}
+  .hy-signbar{position:sticky;bottom:calc(var(--clock-bar-h,38px) + 6px);z-index:30;display:flex;align-items:center;gap:14px;margin-top:14px;padding:10px 90px 10px 16px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 -6px 18px rgba(30,50,110,.10);}
+  .hy-sbl{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);line-height:1.25;flex:none;}.hy-sbl small{display:block;letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:600;}
+  .hy-signbar label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#56627C;}.hy-signbar label span{flex:none;}.hy-signbar input{flex:1;min-width:0;padding:8px 11px;border:1.5px solid var(--border);border-radius:10px;background:#F6F8FD;font:inherit;font-size:13px;font-weight:500;}
+  @media (max-width:760px){ .hy-signbar{bottom:calc(86px + env(safe-area-inset-bottom,0px));padding:10px 12px;flex-wrap:wrap;gap:8px 10px;} .hy-sbl{width:100%;display:flex;gap:8px;align-items:baseline;} .hy-signbar label{flex:1 1 calc(50% - 6px);} .hy-signbar label span{display:none;} .hy-key{gap:5px 12px;padding:9px 12px;font-size:11.5px;} }
+  @media (max-width:560px){ .hy-name-h,.hy-name{min-width:150px;} .hy-nm b{font-size:12.5px;} .hy-prog{display:none;} .hy-scroll{max-height:70vh;} }
   .gs-add{border-style:dashed !important;color:var(--accent) !important;font-weight:700;}
   .gs-edit{margin-left:auto;}
   .gs-trow{display:flex;align-items:center;gap:8px;margin-bottom:8px;}.gs-code{flex:none;width:28px;text-align:center;font-size:12px;font-weight:800;color:var(--muted);}.field .gs-trow input{flex:1 1 0;width:auto;min-width:0;}.field .gs-trow select{flex:none;width:140px;}.gs-x{flex:none;width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--danger);cursor:pointer;font-size:15px;line-height:1;}
@@ -22460,6 +22460,7 @@ function renderGmpHygieneRoster(){
   ${people.length===0 ? `<div class="empty-state">No staff yet. Add people on the Staff page (Team Members) and they will appear here.</div>` : `
   ${people.length>8 ? `<div class="hy-search"><input type="search" id="hy-search" placeholder="Find a person" value="${escAttr(state._hySearch||'')}" autocomplete="off"></div>` : ''}
   <div class="hy-card">
+  <div class="hy-key" aria-label="What each number means">${GMP_HYGIENE_CHECKS.map((c,i)=>`<span><span class="hy-num">${i+1}</span>${esc(c)}</span>`).join('')}</div>
   <div class="hy-scroll">
     <table class="hy-grid">
       <thead><tr><th class="hy-name-h">Staff <span class="hy-count">${people.length}</span></th>${GMP_HYGIENE_CHECKS.map((c,i)=>`<th title="${escAttr((i+1)+'. '+c)}"><span class="hy-num">${i+1}</span></th>`).join('')}<th class="hy-all-h"></th><th class="hy-rem-h">Remarks</th></tr></thead>
@@ -22482,12 +22483,10 @@ function renderGmpHygieneRoster(){
     </table>
   </div>
   </div>
-  <div class="hy-bottom">
-    <div class="hy-legend card-like"><div class="hy-lh">What is checked</div><ol>${GMP_HYGIENE_CHECKS.map((c,i)=>`<li><span class="hy-num">${i+1}</span>${esc(c)}</li>`).join('')}</ol></div>
-    <div class="hy-sign card-like"><div class="hy-lh">Sign-off for ${esc(dateText)}</div>
-      <div class="field"><label>Checked by</label><input data-gmp-hygiene-field="checkedBy" value="${escAttr(roster?roster.checkedBy||'':'')}" placeholder="Name"></div>
-      <div class="field"><label>Approved by</label><input data-gmp-hygiene-field="approvedBy" value="${escAttr(roster?roster.approvedBy||'':'')}" placeholder="Name"></div>
-    </div>
+  <div class="hy-signbar" role="group" aria-label="Sign-off for ${escAttr(dateText)}">
+    <div class="hy-sbl">Sign-off<small>${esc(dateText)}</small></div>
+    <label><span>Checked by</span><input data-gmp-hygiene-field="checkedBy" value="${escAttr(roster?roster.checkedBy||'':'')}" placeholder="Name"></label>
+    <label><span>Approved by</span><input data-gmp-hygiene-field="approvedBy" value="${escAttr(roster?roster.approvedBy||'':'')}" placeholder="Name"></label>
   </div>`}
   `;
 }

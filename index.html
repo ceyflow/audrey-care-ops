@@ -1127,7 +1127,8 @@ html{ visibility:hidden; }
   .gd-side{display:flex;flex-direction:column;gap:14px;min-width:0;}
   .gd-side .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;}
   .gd-side .stat-card .value{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1.1;}.gd-side .stat-card .value span{display:block;line-height:1.25;}
-  .gd-strip{padding:14px 16px;}.gd-strip-h{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--muted);margin-bottom:10px;}
+  .gd-strip{padding:14px 16px;}.gd-strip-h{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--muted);margin-bottom:10px;}
+  .gd-nv{width:28px;height:28px;border-radius:8px;border:0;background:#F1F4FB;color:var(--muted);font:inherit;font-size:16px;line-height:1;cursor:pointer;}.gd-nv:hover{background:rgba(var(--accent-rgb),.12);color:var(--accent);}
   .gd-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}
   .gd-wd{text-align:center;font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--muted);padding:2px 0 4px;}.gd-wd.we{color:#C0645E;}
   .gd-blank{height:36px;}
@@ -23104,7 +23105,7 @@ function gmpDayViewHtml(checklistId, def, year, month, day, entry, ctx){
       ${extra ? `<div class="gd-signs">${extra}</div>` : ''}
     </div>
     <div class="gd-side">
-      <div class="gd-strip card-like"><div class="gd-strip-h">${MONTH_NAMES[month-1].toUpperCase()} ${year}</div><div class="gd-days" role="group" aria-label="${MONTH_NAMES[month-1]} ${year}">${gdHead}${gdBlanks}${strip}</div>
+      <div class="gd-strip card-like"><div class="gd-strip-h"><button type="button" class="gd-nv" data-gd-nav="prev" aria-label="Previous month">‹</button><span>${MONTH_NAMES[month-1].toUpperCase()} ${year}</span><button type="button" class="gd-nv" data-gd-nav="next" aria-label="Next month">›</button></div><div class="gd-days" role="group" aria-label="${MONTH_NAMES[month-1]} ${year}">${gdHead}${gdBlanks}${strip}</div>
         <div class="gd-key"><span><i class="ok"></i>All OK</span><span><i class="part"></i>Part filled</span><span><i class="warn"></i>Re-Do</span><span><i class="bad"></i>Not OK</span></div></div>
       ${ctx.statsHtml}
     </div>
@@ -32740,6 +32741,7 @@ function attachShellHandlers(){
   if(byIdEl('btn-checklist-print-all')) byIdEl('btn-checklist-print-all').onclick = ()=>printGmpChecklistReport(true);
   document.querySelectorAll('[data-checklist-view-mode]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistView = b.dataset.checklistViewMode; render(); }));
   const gdCtx = ()=>{ const [y,m] = currentChecklistPeriod(); return {y, m, cid: state.filters.gmpChecklistId || GMP_CHECKLIST_DEFS[0].id}; };
+  document.querySelectorAll('[data-gd-nav]').forEach(b=>b.addEventListener('click', ()=>{ const t = document.getElementById(b.dataset.gdNav==='prev' ? 'btn-checklist-prev-month' : 'btn-checklist-next-month'); if(t) t.click(); }));
   document.querySelectorAll('[data-gd-day]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.gmpChecklistDay = Number(b.dataset.gdDay); render(); }));
   document.querySelectorAll('[data-gd-set]').forEach(b=>b.addEventListener('click', ()=>{
     const {y, m, cid} = gdCtx(), day = Number(document.querySelector('.gd-day.sel') && document.querySelector('.gd-day.sel').dataset.gdDay), task = b.dataset.task, k = b.dataset.gdSet;

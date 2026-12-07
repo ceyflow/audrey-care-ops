@@ -1128,8 +1128,10 @@ html{ visibility:hidden; }
   .gd-side .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;}
   .gd-side .stat-card .value{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1.1;}.gd-side .stat-card .value span{display:block;line-height:1.25;}
   .gd-strip{padding:14px 16px;}.gd-strip-h{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--muted);margin-bottom:10px;}
-  .gd-days{display:flex;flex-wrap:wrap;gap:6px;}
-  .gd-day{width:36px;height:36px;border-radius:10px;border:1.5px solid transparent;background:#F1F4FB;color:#8F9AB2;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;}
+  .gd-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}
+  .gd-wd{text-align:center;font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--muted);padding:2px 0 4px;}.gd-wd.we{color:#C0645E;}
+  .gd-blank{height:36px;}
+  .gd-day{width:100%;height:38px;border-radius:10px;border:1.5px solid transparent;background:#F1F4FB;color:#8F9AB2;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s;}
   .gd-day:hover{border-color:rgba(var(--accent-rgb),.5);}
   .gd-day.part{background:#EAF3EE;color:#2E7D52;}.gd-day.ok{background:#DDF3E6;color:#1F7A44;}.gd-day.warn{background:#FCEFD3;color:#9A6410;}.gd-day.bad{background:#FBE0DE;color:#B3322D;}
   .gd-day.today:not(.sel){border-color:var(--accent);}
@@ -1138,7 +1140,7 @@ html{ visibility:hidden; }
   .gd-key span{display:inline-flex;align-items:center;gap:5px;}.gd-key i{width:10px;height:10px;border-radius:3px;display:inline-block;}
   .gd-key i.ok{background:#DDF3E6;border:1px solid #9AD5B1;}.gd-key i.part{background:#EAF3EE;border:1px solid #BCE0CC;}.gd-key i.warn{background:#FCEFD3;border:1px solid #EBC675;}.gd-key i.bad{background:#FBE0DE;border:1px solid #EDA7A3;}
   @media (max-width:900px){ .gd-wrap{grid-template-columns:1fr;} .gd-side{display:contents;} .gd-strip{order:0;} .gd-main{order:1;} .gd-side .stat-grid{order:2;grid-template-columns:repeat(3,minmax(0,1fr));} }
-  @media (max-width:560px){ .gd-row{flex-direction:column;align-items:stretch;gap:8px;} .gd-seg{width:100%;} .gd-opt{flex:1;padding:11px 0;font-size:13.5px;} .gd-day{width:calc((100% - 6*6px)/7);height:40px;} .gd-signs{grid-template-columns:1fr;} .gd-main{padding:14px;} }
+  @media (max-width:560px){ .gd-row{flex-direction:column;align-items:stretch;gap:8px;} .gd-seg{width:100%;} .gd-opt{flex:1;padding:11px 0;font-size:13.5px;} .gd-day{height:42px;}.gd-blank{height:42px;} .gd-signs{grid-template-columns:1fr;} .gd-main{padding:14px;} }
   .checklist-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
   table.checklist-grid{border-collapse:collapse;font-size:11.5px;white-space:nowrap;}
   table.checklist-grid th, table.checklist-grid td{border:1px solid var(--border);padding:5px 6px;text-align:center;}
@@ -23082,6 +23084,9 @@ function gmpDayViewHtml(checklistId, def, year, month, day, entry, ctx){
     }
     return `<div class="gd-sign"><span class="gd-sign-l">${esc(r.label)}</span><input type="text" class="checklist-signoff-input" data-signoff="${r.key}" data-day="${day}" value="${escAttr(vals[day]||'')}" placeholder="Name"></div>`;
   }).join('');
+  const gdLead = (new Date(year, month-1, 1).getDay() + 6) % 7;  // Monday-first calendar: blank cells before the 1st
+  const gdHead = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((n,i)=>`<div class="gd-wd${i>4?' we':''}" aria-hidden="true">${n}</div>`).join('');
+  const gdBlanks = '<div class="gd-blank" aria-hidden="true"></div>'.repeat(gdLead);
   const strip = Array.from({length:ctx.daysInMonth}, (_,i)=>{
     const d = i+1; let set=0, no=0, re=0;
     def.tasks.forEach(t=>{ const v = cells[t.code+'_'+d]; if(v){ if(t.freq==='Daily') set++; if(v==='NOTOK') no++; else if(v==='REDO') re++; } });
@@ -23099,7 +23104,7 @@ function gmpDayViewHtml(checklistId, def, year, month, day, entry, ctx){
       ${extra ? `<div class="gd-signs">${extra}</div>` : ''}
     </div>
     <div class="gd-side">
-      <div class="gd-strip card-like"><div class="gd-strip-h">${MONTH_NAMES[month-1].toUpperCase()} ${year}</div><div class="gd-days">${strip}</div>
+      <div class="gd-strip card-like"><div class="gd-strip-h">${MONTH_NAMES[month-1].toUpperCase()} ${year}</div><div class="gd-days" role="group" aria-label="${MONTH_NAMES[month-1]} ${year}">${gdHead}${gdBlanks}${strip}</div>
         <div class="gd-key"><span><i class="ok"></i>All OK</span><span><i class="part"></i>Part filled</span><span><i class="warn"></i>Re-Do</span><span><i class="bad"></i>Not OK</span></div></div>
       ${ctx.statsHtml}
     </div>

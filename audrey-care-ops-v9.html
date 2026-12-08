@@ -5136,10 +5136,28 @@ function batchSheetLogo(){
   return (found && found.image) || null;
 }
 
-async function kvGet(key){
+// ---- ORDERS = TWO ROWS (owner, 2026-12-08: "Reduce what the app downloads"): `orders` holds only the LIVE orders and `ordersArchive` the archived ones (430 of 432 were archived = 471 KB re-sent to every device on EVERY order change).
+// The split lives ONLY in this layer (kvGet / kvSet / the first load / the realtime handler): everything above still sees ONE array, state.orders = live + archived, so no screen, sweep or merge changed.
+// Rule: an order belongs to the archive row exactly when `archived===true`. The split is switched on per browser only once the archive row has been SEEN (`_ordersArchiveKnown`): before the database was
+// migrated (no row) or for a role that cannot read it, every save keeps writing everything into `orders` exactly as before, so nothing can be lost; the next browser that can see both rows moves them.
+const ORDERS_ARCHIVE_KEY = 'ordersArchive';
+let _ordersArchiveRow = [], _ordersArchiveJson = null, _ordersArchiveKnown = false;
+function ordersSplit(arr){ const live = [], arch = []; (arr||[]).forEach(o=>{ (o && o.archived===true ? arch : live).push(o); }); return {live, arch}; }
+// live copies win when an id is in both rows (a restore / archive in flight, or an old page that wrote everything back into `orders`)
+function ordersJoin(live, arch){ const ids = new Set((live||[]).map(o=>o && o.id)); return [...(live||[]), ...(arch||[]).filter(o=>o && !ids.has(o.id))]; }
+function ordersRememberArchive(row){ if(Array.isArray(row)){ _ordersArchiveRow = row; _ordersArchiveJson = stableStringify(row); _ordersArchiveKnown = true; } }
+async function kvGetRaw(key){
   const { data, error } = await supabaseClient.from('app_data').select('value').eq('key', key).maybeSingle();
   if(error){ console.error('kvGet '+key, error); return null; }
   return data ? data.value : null;
+}
+async function kvGet(key){
+  const v = await kvGetRaw(key);
+  if(key==='orders' && Array.isArray(v)){
+    if(!_ordersArchiveKnown){ const a = await kvGetRaw(ORDERS_ARCHIVE_KEY); if(Array.isArray(a)) ordersRememberArchive(a); }   // only the very first time: later saves merge against the cached archive, they do not download it again
+    return _ordersArchiveKnown ? ordersJoin(v, _ordersArchiveRow) : v;
+  }
+  return v;
 }
 // The one read that retries before giving up. Every other kvGet call falls back to an empty
 // list on a transient blip, which is harmless for one page load — but a failed 'auth' read
@@ -5190,6 +5208,7 @@ async function kvSet(key, value){
   // provider/column that DOES allow null silently wiping the row's real value.
   if(value===undefined){ console.error('kvSet '+key+': refusing to save undefined'); return false; }
   _recentSaveAt[key] = Date.now();
+  if(key==='orders' && Array.isArray(value) && _ordersArchiveKnown) return kvSetOrdersSplit(value);
   // Snapshot synchronously, before the first await. A few callers fire this off without
   // awaiting it (e.g. loadAll()'s one-time seed saves) and keep mutating the SAME array/object
   // right after — since JS passes it by reference, an un-cloned value would end up saving
@@ -5201,6 +5220,27 @@ async function kvSet(key, value){
   const snapshot = (value && typeof value==='object') ? JSON.parse(JSON.stringify(value)) : value;
   const { error } = await supabaseClient.from('app_data').upsert({ key, value: snapshot, updated_at: new Date().toISOString() });
   if(error){ console.error('kvSet '+key, error); return false; }
+  return true;
+}
+// Writes the two order rows (see the note above kvGet). Archive row FIRST (only when its contents really changed, and merged with what is on the server right now so another device's newly
+// archived orders are never dropped), then the live row; a failure of the first write returns false and the live row is NOT touched, so an order can never exist in neither row.
+async function kvSetOrdersSplit(value){
+  const snap = JSON.parse(JSON.stringify(value));
+  const { live, arch } = ordersSplit(snap);
+  if(stableStringify(arch) !== _ordersArchiveJson){
+    const serverArch = await kvGetRaw(ORDERS_ARCHIVE_KEY);
+    let merged = arch;
+    if(Array.isArray(serverArch)){
+      const mine = new Set(arch.map(o=>o.id)), liveIds = new Set(live.map(o=>o.id));
+      merged = [...arch, ...serverArch.filter(o=>o && !mine.has(o.id) && !liveIds.has(o.id) && !(_ordersArchiveRow||[]).some(k=>k && k.id===o.id))];   // server-only orders that we did not know about stay; ones we knew and moved / removed go
+    }
+    _recentSaveAt[ORDERS_ARCHIVE_KEY] = Date.now();
+    const { error: e1 } = await supabaseClient.from('app_data').upsert({ key: ORDERS_ARCHIVE_KEY, value: merged, updated_at: new Date().toISOString() });
+    if(e1){ console.error('kvSet '+ORDERS_ARCHIVE_KEY, e1); return false; }
+    ordersRememberArchive(merged);
+  }
+  const { error } = await supabaseClient.from('app_data').upsert({ key: 'orders', value: live, updated_at: new Date().toISOString() });
+  if(error){ console.error('kvSet orders', error); return false; }
   return true;
 }
 // Every SYNCED_KEY is stored as one row holding its whole array/object — so a plain save()
@@ -5895,8 +5935,18 @@ function subscribeRealtime(){
       // ensureDeferredKeysLoaded) — before that there's no local copy to reconcile against, and no
       // UI showing it anyway, so an update arriving for a page nobody's opened yet is simply
       // picked up by the normal fetch whenever that page is first opened.
+      if(k===ORDERS_ARCHIVE_KEY){
+        // the archived orders changed on another device: swap that part of our list (live orders and any unsaved local change stay)
+        const inc = payload.new ? payload.new.value : [];
+        if(!Array.isArray(inc) || recentlySavedByUs(k) || stableStringify(inc)===_ordersArchiveJson) return;
+        ordersRememberArchive(inc);
+        const mineArch = ordersSplit(state.orders).arch, mineIds = new Set(mineArch.map(o=>o.id));
+        state.orders = ordersJoin(ordersSplit(state.orders).live, [...mineArch, ...inc.filter(o=>o && !mineIds.has(o.id))]);
+        snapshotBaseline('orders'); renderOrDefer(); return;
+      }
       if(SYNCED_KEYS.includes(k) || (DEFERRED_KEYS.includes(k) && state._deferredLoaded[k])){
-        const incoming = payload.new ? payload.new.value : _syncedKeyDefault(k);
+        let incoming = payload.new ? payload.new.value : _syncedKeyDefault(k);
+        if(k==='orders' && _ordersArchiveKnown && Array.isArray(incoming)) incoming = ordersJoin(incoming, _ordersArchiveRow);   // the broadcast holds only the live orders
         if(stableStringify(state[k])===stableStringify(incoming) || recentlySavedByUs(k)) return;
         const prevComplaintsById = (k==='complaints' && Array.isArray(state.complaints)) ? new Map(state.complaints.map(c=>[c.id,c])) : null;
         // Don't blindly replace local state with this broadcast — if we have a record (e.g. an
@@ -6829,7 +6879,7 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 33;   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
+const PAGE_DATA_KEYS_VERSION = 34;   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
 // (32:   // 32: 'gmpChecklistSheets' (extra checklist sheets) replaces 'gmpDocuments' on the gmp page.
 //   // 30: 'voiceAnnouncements' also joins the orders page (Packing screens hear announcements without Chat).    // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
@@ -6838,7 +6888,7 @@ const PAGE_DATA_KEYS_VERSION = 33;   // 33: the Customer feedback page (Customer
 // mapped by reading every render function's state.* references. Drives the database-level
 // role_data_access table: a role only gets the keys its visible pages genuinely need.
 const PAGE_DATA_KEYS = {
-  dashboard: ['orders','complaints','customers'],
+  dashboard: ['orders','ordersArchive','complaints','customers'],
   // orderSettings governs whether advancing a stage auto-sends the customer SMS or asks first
   // (orderSmsAutoSend()) and whether board drag-and-drop is on (orderDragEnabled()) — both are
   // read right on this page, not just Settings where the toggle itself lives. Missing here meant
@@ -6848,16 +6898,16 @@ const PAGE_DATA_KEYS = {
   // auto-send — so that role silently texted every customer with zero confirmation, no matter
   // what an Admin had the toggle set to, because the role_data_access grant to even read it
   // never existed for them.
-  orders: ['orders','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements'],
+  orders: ['orders','ordersArchive','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements'],
   customercare: ['complaints'],
-  orderinquiry: ['orders','customers','salesPersonColors'],
+  orderinquiry: ['orders','ordersArchive','customers','salesPersonColors'],
   // deliveryLines added in PAGE_DATA_KEYS_VERSION 18 — Ongoing Orders groups its board into one
   // section per delivery line (CityPak Deliveries, AC Deliveries, ...); without read access to it
   // a role sees every order dumped into one "Unassigned" section instead of split correctly.
-  ongoingorders: ['orders','customers','deliveryLines'],
+  ongoingorders: ['orders','ordersArchive','customers','deliveryLines'],
   // deliveryruns / driverrun (v19): the lorry pages read their runs only through database functions;
   // the office page also lists the orders waiting to go on a run. A Driver account reads no shared data.
-  deliveryruns: ['orders'],
+  deliveryruns: ['orders','ordersArchive'],
   driverrun: [],
   blendingdept: [],
   blending: ['blendBatches','blendStages','qcChecklists','colorSheets','blendArchive'],
@@ -6868,14 +6918,14 @@ const PAGE_DATA_KEYS = {
   itemlist: ['inventoryItems'],
   recipelibrary: ['recipes'],
   complaints: ['complaints','complaintCategories','complaintPriorities','staff','customers'],
-  ordersprocess: ['orders','branding'],
+  ordersprocess: ['orders','ordersArchive','branding'],
   gmp: ['gmpChecklistEntries','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','staff'],
   rnd: ['rndProjects','rndChemists','rndAttendance'],
   attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'],
   staff: ['staff','staffCategories'],
   chat: ['chat','chatTheme','staff','voiceAnnouncements'],
   bulksms: ['bulkSmsTemplates','customers','smsCampaigns','outstandingReminderTemplate','outstandingRecipients'],
-  ratings: ['orders'],
+  ratings: ['orders','ordersArchive'],
   customerfeedback: ['gmpLogEntries'],
   settings: ['complaintCategories','complaintPriorities','navOrder','navLabels','branding','batchSheetTemplate','printTemplates','qcChecklists','theme','orderSettings','loginHistory','smsTemplates','settingsCardOrder','userRoles','loginCustomization'],
 };
@@ -8410,11 +8460,14 @@ const _syncedKeyDefault = k => BATCH_SLOT_KEYS.includes(k) ? null : (k==='brandi
 // avoiding the multiplied cost). Falls back to the old per-key behavior if the batched query
 // itself fails outright (network error, not just an empty/RLS-blocked result).
 async function _fetchSyncedKeys(){
+  _ordersArchiveKnown = false; _ordersArchiveRow = []; _ordersArchiveJson = null;   // forget the last person's archive: this sign-in decides again what it can see
   try{
-    const { data, error } = await supabaseClient.from('app_data').select('key, value').in('key', SYNCED_KEYS);
+    const { data, error } = await supabaseClient.from('app_data').select('key, value').in('key', [...SYNCED_KEYS, ORDERS_ARCHIVE_KEY]);
     if(error) throw error;
     const byKey = {};
     (data||[]).forEach(row => { byKey[row.key] = row.value; });
+    if(Array.isArray(byKey[ORDERS_ARCHIVE_KEY])) ordersRememberArchive(byKey[ORDERS_ARCHIVE_KEY]);
+    if(_ordersArchiveKnown && Array.isArray(byKey.orders)) byKey.orders = ordersJoin(byKey.orders, _ordersArchiveRow);   // the screens see ONE list of orders
     return SYNCED_KEYS.map(k => (byKey[k] !== undefined) ? byKey[k] : null);
   }catch(e){
     console.error('_fetchSyncedKeys batched query failed, falling back to per-key fetch', e);

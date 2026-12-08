@@ -71,7 +71,8 @@ else {
   const loaded = new Set([...SYNCED, ...(DEFERRED || [])]);
   // a) every key granted to a page must be loadable
   // 'chat' is not a real row any more: a role_data_access row with data_key 'chat' is how the database decides who may use the Chat page, so it stays on purpose.
-  const ACCESS_MARKERS = new Set(['chat']), STALE_GRANTS = new Set(['chat -> chatTheme']);   // chatTheme: the old chat themes were not carried over; the grant is harmless and only goes away with the next PAGE_DATA_KEYS_VERSION change
+  const ACCESS_MARKERS = new Set(['chat', 'ordersArchive']),   // 'ordersArchive' = the second orders row, fetched together with `orders` by the first load (see ORDERS_ARCHIVE_KEY); not a SYNCED key on purpose
+       STALE_GRANTS = new Set(['chat -> chatTheme']);   // chatTheme: the old chat themes were not carried over; the grant is harmless and only goes away with the next PAGE_DATA_KEYS_VERSION change
   const notLoaded = [], markers = [], stale = []; Object.entries(PAGE_KEYS).forEach(([pg, keys]) => (keys || []).forEach(k => { if (!loaded.has(k)) (ACCESS_MARKERS.has(k) ? markers : STALE_GRANTS.has(pg + ' -> ' + k) ? stale : notLoaded).push(pg + ' -> ' + k); }));
   console.log('   data keys: ' + SYNCED.length + ' synced + ' + (DEFERRED || []).length + ' deferred;  pages with grants: ' + Object.keys(PAGE_KEYS).length);
   if (notLoaded.length) hard.push('DATA: granted to a page but never loaded (not in SYNCED_KEYS / DEFERRED_KEYS): ' + notLoaded.join(', '));

@@ -22936,16 +22936,22 @@ function gmpChecklistReportHtml(def, y, m){
   const pct = expected ? Math.round(filled/expected*100) : 0;
   const fullDays = days.filter(d=>d<=upTo && daily.length && daily.every(t=>cells[t.code+'_'+d])).length;
   const wd = d => ['S','M','T','W','T','F','S'][new Date(y, m-1, d).getDay()], wk = d => { const g = new Date(y, m-1, d).getDay(); return g===0 || g===6; };
-  const small = def.tasks.length > 11;
-  const rowH = small ? 6.4 : 8.6;
+  const nT = def.tasks.length, small = nT > 11;
+  const rowH = small ? 6.4 : nT > 8 ? 7.4 : 8.6;   // a long list gets slightly lower rows so the taller signature row still fits ONE page
   const cellTd = (v, d) => v ? `<td style="background:${BG[v]};color:${FG[v]};font-weight:800;text-align:center;border:.3pt solid #9AA3B5;font-size:8.5pt;">${SYM[v]}</td>` : `<td style="${wk(d)?'background:#F1F2F6;':''}border:.3pt solid #9AA3B5;"></td>`;
   const bodyRows = def.tasks.map(t=>`<tr style="height:${rowH}mm;"><td style="padding:0 2mm;border:.3pt solid #9AA3B5;font-size:${small?7.5:8.5}pt;line-height:1.15;"><b>${esc(t.code)}.</b> ${esc(t.label)} <span style="color:#6B7690;font-size:6.5pt;">(${esc(t.freq)})</span></td>${days.map(d=>cellTd(cells[t.code+'_'+d], d)).join('')}</tr>`).join('');
+  // SIGNATURES must be readable on paper (owner, 2026-12-08, photo of a printed sheet: "signature is too much tiny, need to show visibly that who signed"): a day column is only ~7 mm wide, so the
+  // picture is turned 90 degrees (like the names) to use the row's HEIGHT (16 mm long instead of 7 mm), and the signer's NAME is written under it in bold.
+  const sigH = Math.round(Math.min(32, Math.max(20, 104 - nT*rowH))), sigImg = sigH >= 28 ? 16 : sigH >= 24 ? 14 : 12, sigNameH = sigH - sigImg - 2;
   const extra = gmpChecklistExtraRows(def).map(r=>{
     const vals = entry && entry[r.key] ? entry[r.key] : {};
-    return `<tr style="height:${r.type==='signature'?13:15}mm;"><td style="padding:0 2mm;border:.3pt solid #9AA3B5;font-size:8.5pt;font-weight:700;">${esc(r.label)}</td>${days.map(d=>{
+    return `<tr style="height:${r.type==='signature'?sigH:15}mm;"><td style="padding:0 2mm;border:.3pt solid #9AA3B5;font-size:8.5pt;font-weight:700;">${esc(r.label)}</td>${days.map(d=>{
       const v = vals[d];
       if(r.type==='signature'){
-        if(v && v.dataUrl) return `<td style="border:.3pt solid #9AA3B5;text-align:center;padding:.3mm;"><img src="${v.dataUrl}" alt="" style="max-width:100%;max-height:11mm;object-fit:contain;"></td>`;
+        if(v && (v.dataUrl || v.name)){
+          const nm = String(v.name||'').trim();
+          return `<td style="border:.3pt solid #9AA3B5;padding:0;vertical-align:top;"><div class="gmp-sig" style="position:relative;height:${sigH}mm;overflow:hidden;">${v.dataUrl ? `<img src="${v.dataUrl}" alt="" style="position:absolute;left:50%;top:${(sigImg/2+.5).toFixed(1)}mm;width:${sigImg}mm;max-width:none;height:auto;transform:translate(-50%,-50%) rotate(-90deg);">` : ''}<span style="position:absolute;left:0;right:0;bottom:.6mm;text-align:center;"><span style="writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;font-size:7pt;font-weight:800;white-space:nowrap;max-height:${sigNameH}mm;overflow:hidden;">${esc(nm)}</span></span></div></td>`;
+        }
         return `<td style="border:.3pt solid #9AA3B5;"></td>`;
       }
       const nm = (typeof v==='string' ? v : (v && v.name) || '').trim();

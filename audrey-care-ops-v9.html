@@ -5146,23 +5146,86 @@ function batchSheetLogo(){
 // Rule: an order belongs to the archive row exactly when `archived===true`. The split is switched on per browser only once the archive row has been SEEN (`_ordersArchiveKnown`): before the database was
 // migrated (no row) or for a role that cannot read it, every save keeps writing everything into `orders` exactly as before, so nothing can be lost; the next browser that can see both rows moves them.
 const ORDERS_ARCHIVE_KEY = 'ordersArchive';
-let _ordersArchiveRow = [], _ordersArchiveJson = null, _ordersArchiveKnown = false;
+// PHASE 2 (owner, 2026-12-08: "load the archive only when needed"): the archive row (about 470 KB) is NOT downloaded at sign-in any more. The first load only PROBES that the row exists and is readable
+// (`_ordersArchiveKnown`, a tiny query that returns just the key). The archived orders are downloaded once, by `ensureOrdersArchiveLoaded()`, when a screen that shows them is opened (Dashboard, Order inquiry,
+// Customer ratings, Customer Care, the Orders Archive view, an order link / search that finds nothing yet): `_ordersArchiveLoaded`. Until then state.orders = the live orders (+ the few archived this session).
+// Archive WRITES send only what changed (`orders_archive_merge`, a database function; one row lock, no 470 KB download or upload), and Realtime does not broadcast the archive row at all (see subscribeRealtime).
+let _ordersArchiveRow = [], _ordersArchiveKnown = false, _ordersArchiveLoaded = false, _ordersArchiveAt = 0, _ordersArchiveWriteAt = 0, _ordersArchiveLoadP = null;
+let _ordersArchiveSig = new Map();   // id -> stable JSON of that order as it is in the archive row (what the server holds, as far as we know)
 function ordersSplit(arr){ const live = [], arch = []; (arr||[]).forEach(o=>{ (o && o.archived===true ? arch : live).push(o); }); return {live, arch}; }
 // live copies win when an id is in both rows (a restore / archive in flight, or an old page that wrote everything back into `orders`)
 function ordersJoin(live, arch){ const ids = new Set((live||[]).map(o=>o && o.id)); return [...(live||[]), ...(arch||[]).filter(o=>o && !ids.has(o.id))]; }
-function ordersRememberArchive(row){ if(Array.isArray(row)){ _ordersArchiveRow = row; _ordersArchiveJson = stableStringify(row); _ordersArchiveKnown = true; } }
+function ordersArchiveResetState(){ _ordersArchiveKnown = false; _ordersArchiveLoaded = false; _ordersArchiveRow = []; _ordersArchiveSig = new Map(); _ordersArchiveAt = 0; _ordersArchiveWriteAt = 0; _ordersArchiveLoadP = null; }
 async function kvGetRaw(key){
   const { data, error } = await supabaseClient.from('app_data').select('value').eq('key', key).maybeSingle();
   if(error){ console.error('kvGet '+key, error); return null; }
   return data ? data.value : null;
 }
+// Does the archive row exist and can this sign-in read it? (a few bytes: only the key comes back). No row / no access = the split stays OFF and every save writes everything into `orders`, as before.
+async function ordersArchiveProbe(){
+  try{
+    const { data, error } = await supabaseClient.from('app_data').select('key').eq('key', ORDERS_ARCHIVE_KEY).maybeSingle();
+    if(!error && data) _ordersArchiveKnown = true;
+  }catch(e){}
+  return _ordersArchiveKnown;
+}
 async function kvGet(key){
   const v = await kvGetRaw(key);
   if(key==='orders' && Array.isArray(v)){
-    if(!_ordersArchiveKnown){ const a = await kvGetRaw(ORDERS_ARCHIVE_KEY); if(Array.isArray(a)) ordersRememberArchive(a); }   // only the very first time: later saves merge against the cached archive, they do not download it again
+    if(!_ordersArchiveKnown) await ordersArchiveProbe();   // only the very first time; the archive itself is NOT downloaded here
     return _ordersArchiveKnown ? ordersJoin(v, _ordersArchiveRow) : v;
   }
   return v;
+}
+// Which screens need the archived orders (they count / chart / list them). Everything else (the Packing board, Production, chat ...) never downloads the archive.
+const ORDER_ARCHIVE_PAGES = ['dashboard','orderinquiry','ratings','customercare'];
+function ordersArchiveNeededNow(){ return ORDER_ARCHIVE_PAGES.includes(state.page) || (state.page==='orders' && state.ordersView==='archive'); }
+// Puts the downloaded archive row into state.orders: an order we do not hold is added; one we hold is replaced by the server copy unless THIS tab changed it (a rating that arrived on the server, an archive / restore
+// done elsewhere); a local archived order the server no longer has (restored or deleted elsewhere) is dropped. The baseline follows, so none of this looks like a local edit at the next save.
+function ordersArchiveApply(row, allowDrops){
+  const cur = Array.isArray(state.orders) ? state.orders : [];
+  const base = Array.isArray(_syncBaseline.orders) ? _syncBaseline.orders : [];
+  const baseById = new Map(base.map(o=>[o && o.id, o])), curById = new Map(cur.map(o=>[o && o.id, o]));
+  const rowIds = new Set(row.map(o=>o && o.id));
+  const out = [], newBase = base.slice();
+  const setBase = (o)=>{ const i = newBase.findIndex(b=>b && b.id===o.id); const c = JSON.parse(JSON.stringify(o)); if(i>=0) newBase[i] = c; else newBase.push(c); };
+  cur.forEach(o=>{
+    if(!o) return;
+    const r = rowIds.has(o.id) ? row.find(x=>x && x.id===o.id) : null;
+    if(r){
+      const b = baseById.get(o.id);
+      if(b && stableStringify(o)===stableStringify(b)){ out.push(r); setBase(r); } else out.push(o);   // unchanged here -> the server copy; edited here -> ours stays
+    } else if(allowDrops && o.archived===true && _ordersArchiveSig.has(o.id) && baseById.has(o.id) && stableStringify(o)===stableStringify(baseById.get(o.id))){
+      const bi = newBase.findIndex(b=>b && b.id===o.id); if(bi>=0) newBase.splice(bi,1);   // restored / deleted on another device
+    } else out.push(o);
+  });
+  row.forEach(r=>{ if(r && !curById.has(r.id)){ out.push(r); setBase(r); } });
+  state.orders = out; _syncBaseline.orders = newBase;
+  _ordersArchiveRow = row; _ordersArchiveSig = new Map(row.map(o=>[o.id, stableStringify(o)]));
+}
+// Downloads the archive row (once; again only when asked for a `fresh` copy older than a minute). Resolves true when state.orders changed (the caller redraws).
+function ensureOrdersArchiveLoaded(fresh){
+  if(!_ordersArchiveKnown || !BACKEND_CONFIGURED) return Promise.resolve(false);
+  if(_ordersArchiveLoaded && !(fresh && Date.now() - _ordersArchiveAt > 60000)) return Promise.resolve(false);
+  if(_ordersArchiveLoadP) return _ordersArchiveLoadP;
+  const startedAt = Date.now();
+  _ordersArchiveLoadP = (async()=>{
+    try{
+      const row = await kvGetRaw(ORDERS_ARCHIVE_KEY);
+      if(!Array.isArray(row)) return false;
+      ordersArchiveApply(row, _ordersArchiveWriteAt < startedAt);   // a write of ours during the download makes the row we got possibly older than our own: then nothing is dropped
+      _ordersArchiveLoaded = true; _ordersArchiveAt = Date.now();
+      return true;
+    }catch(e){ console.error('ensureOrdersArchiveLoaded', e); return false; }
+    finally{ _ordersArchiveLoadP = null; }
+  })();
+  return _ordersArchiveLoadP;
+}
+// Called at the end of every render(): a cheap flag check; downloads the archive the first time a screen that needs it is on screen.
+function ordersArchiveCheckNeeded(){
+  if(!_ordersArchiveKnown || _ordersArchiveLoaded || _ordersArchiveLoadP || !state.session) return;
+  if(!ordersArchiveNeededNow()) return;
+  ensureOrdersArchiveLoaded().then(f=>{ if(f) render(); });
 }
 // The one read that retries before giving up. Every other kvGet call falls back to an empty
 // list on a transient blip, which is harmless for one page load — but a failed 'auth' read
@@ -5227,22 +5290,35 @@ async function kvSet(key, value){
   if(error){ console.error('kvSet '+key, error); return false; }
   return true;
 }
-// Writes the two order rows (see the note above kvGet). Archive row FIRST (only when its contents really changed, and merged with what is on the server right now so another device's newly
-// archived orders are never dropped), then the live row; a failure of the first write returns false and the live row is NOT touched, so an order can never exist in neither row.
+// Writes the two order rows (see the note above kvGet). Archive row FIRST and only what changed (added / changed archived orders, and, only when the archive is fully loaded, orders that left it), then the live row; a failure
+// of the first write returns false and the live row is NOT touched, so an order can never exist in neither row.
 async function kvSetOrdersSplit(value){
   const snap = JSON.parse(JSON.stringify(value));
   const { live, arch } = ordersSplit(snap);
-  if(stableStringify(arch) !== _ordersArchiveJson){
-    const serverArch = await kvGetRaw(ORDERS_ARCHIVE_KEY);
-    let merged = arch;
-    if(Array.isArray(serverArch)){
-      const mine = new Set(arch.map(o=>o.id)), liveIds = new Set(live.map(o=>o.id));
-      merged = [...arch, ...serverArch.filter(o=>o && !mine.has(o.id) && !liveIds.has(o.id) && !(_ordersArchiveRow||[]).some(k=>k && k.id===o.id))];   // server-only orders that we did not know about stay; ones we knew and moved / removed go
-    }
-    _recentSaveAt[ORDERS_ARCHIVE_KEY] = Date.now();
-    const { error: e1 } = await supabaseClient.from('app_data').upsert({ key: ORDERS_ARCHIVE_KEY, value: merged, updated_at: new Date().toISOString() });
-    if(e1){ console.error('kvSet '+ORDERS_ARCHIVE_KEY, e1); return false; }
-    ordersRememberArchive(merged);
+  const archIds = new Set(arch.map(o=>o.id));
+  const add = [], remove = [], addSig = [];
+  arch.forEach(o=>{ const sg = stableStringify(o); if(_ordersArchiveSig.get(o.id) !== sg){ add.push(o); addSig.push([o.id, sg]); } });
+  if(_ordersArchiveLoaded) _ordersArchiveSig.forEach((_, id)=>{ if(!archIds.has(id)) remove.push(id); });   // removals only when we hold the WHOLE archive: a partial copy must never delete anything
+  if(add.length || remove.length){
+    _recentSaveAt[ORDERS_ARCHIVE_KEY] = Date.now(); _ordersArchiveWriteAt = Date.now();
+    let ok = false;
+    const { data: rpcOk, error: rpcErr } = await supabaseClient.rpc('orders_archive_merge', { p_add: add, p_remove: remove });
+    if(!rpcErr && rpcOk === true) ok = true;
+    else if(rpcErr && /orders_archive_merge|PGRST202|schema cache|does not exist/i.test((rpcErr.code||'')+' '+(rpcErr.message||''))){
+      // the database function is not there (page deployed first): the old way, merge into the server's current archive row and write it whole
+      const serverArch = await kvGetRaw(ORDERS_ARCHIVE_KEY);
+      if(Array.isArray(serverArch)){
+        const rm = new Set(remove), ad = new Map(add.map(o=>[o.id, o]));
+        const merged = [...serverArch.filter(o=>o && !rm.has(o.id) && !ad.has(o.id)), ...add];
+        const { error: e1 } = await supabaseClient.from('app_data').upsert({ key: ORDERS_ARCHIVE_KEY, value: merged, updated_at: new Date().toISOString() });
+        ok = !e1; if(e1) console.error('kvSet '+ORDERS_ARCHIVE_KEY, e1);
+      }
+    } else console.error('orders_archive_merge', rpcErr || rpcOk);
+    if(!ok) return false;
+    const rm = new Set(remove);
+    const addIds = new Set(add.map(o=>o.id));
+    _ordersArchiveRow = [..._ordersArchiveRow.filter(o=>o && !rm.has(o.id) && !addIds.has(o.id)), ...add];
+    remove.forEach(id=>_ordersArchiveSig.delete(id)); addSig.forEach(([id, sg])=>_ordersArchiveSig.set(id, sg));
   }
   const { error } = await supabaseClient.from('app_data').upsert({ key: 'orders', value: live, updated_at: new Date().toISOString() });
   if(error){ console.error('kvSet orders', error); return false; }
@@ -5914,7 +5990,7 @@ let realtimeChannel = null;
 function subscribeRealtime(){
   if(realtimeChannel || !BACKEND_CONFIGURED) return;
   realtimeChannel = supabaseClient.channel('app_data_changes')
-    .on('postgres_changes', {event:'*', schema:'public', table:'app_data'}, payload => {
+    .on('postgres_changes', {event:'*', schema:'public', table:'app_data', filter:'key=neq.'+ORDERS_ARCHIVE_KEY}, payload => {   // the archive row (about 470 KB) is never broadcast: archive changes reach a device when it loads the archive
       const row = payload.new || payload.old;
       if(!row || !row.key) return;
       const k = row.key;
@@ -5940,15 +6016,6 @@ function subscribeRealtime(){
       // ensureDeferredKeysLoaded) — before that there's no local copy to reconcile against, and no
       // UI showing it anyway, so an update arriving for a page nobody's opened yet is simply
       // picked up by the normal fetch whenever that page is first opened.
-      if(k===ORDERS_ARCHIVE_KEY){
-        // the archived orders changed on another device: swap that part of our list (live orders and any unsaved local change stay)
-        const inc = payload.new ? payload.new.value : [];
-        if(!Array.isArray(inc) || recentlySavedByUs(k) || stableStringify(inc)===_ordersArchiveJson) return;
-        ordersRememberArchive(inc);
-        const mineArch = ordersSplit(state.orders).arch, mineIds = new Set(mineArch.map(o=>o.id));
-        state.orders = ordersJoin(ordersSplit(state.orders).live, [...mineArch, ...inc.filter(o=>o && !mineIds.has(o.id))]);
-        snapshotBaseline('orders'); renderOrDefer(); return;
-      }
       if(SYNCED_KEYS.includes(k) || (DEFERRED_KEYS.includes(k) && state._deferredLoaded[k])){
         let incoming = payload.new ? payload.new.value : _syncedKeyDefault(k);
         if(k==='orders' && _ordersArchiveKnown && Array.isArray(incoming)) incoming = ordersJoin(incoming, _ordersArchiveRow);   // the broadcast holds only the live orders
@@ -5958,8 +6025,11 @@ function subscribeRealtime(){
         // order) that's brand new or locally edited and not yet saved, a wholesale overwrite here
         // would silently erase it the instant any unrelated realtime update for this key arrives.
         // reconcileRecordArray no-ops back to a plain overwrite for non-array/non-record keys.
+        // The archive is not broadcast: when the live row no longer holds an order we still show as live, another device archived (or deleted) it, so a loaded archive is fetched again shortly.
+        const ordersLeft = (k==='orders' && _ordersArchiveLoaded && Array.isArray(incoming)) ? (()=>{ const have = new Set(incoming.map(o=>o && o.id)); return (state.orders||[]).some(o=>o && !o.archived && !have.has(o.id)); })() : false;
         state[k] = reconcileRecordArray(k, incoming);
         snapshotBaseline(k);
+        if(ordersLeft){ clearTimeout(state._oaRefreshT); state._oaRefreshT = setTimeout(()=>{ _ordersArchiveAt = 0; ensureOrdersArchiveLoaded(true).then(f=>{ if(f) renderOrDefer(); }); }, 1500); }
         if(k==='theme') applyTheme();
         if(k==='branding'){ applyFavicon(); applyMobileUiRuntime(); }
         // An Admin's unacknowledged-box-count/edit-request check has to run before the render call
@@ -8465,13 +8535,12 @@ const _syncedKeyDefault = k => BATCH_SLOT_KEYS.includes(k) ? null : (k==='brandi
 // avoiding the multiplied cost). Falls back to the old per-key behavior if the batched query
 // itself fails outright (network error, not just an empty/RLS-blocked result).
 async function _fetchSyncedKeys(){
-  _ordersArchiveKnown = false; _ordersArchiveRow = []; _ordersArchiveJson = null;   // forget the last person's archive: this sign-in decides again what it can see
+  ordersArchiveResetState();   // forget the last person's archive: this sign-in decides again what it can see
   try{
-    const { data, error } = await supabaseClient.from('app_data').select('key, value').in('key', [...SYNCED_KEYS, ORDERS_ARCHIVE_KEY]);
+    const [{ data, error }] = await Promise.all([supabaseClient.from('app_data').select('key, value').in('key', SYNCED_KEYS), ordersArchiveProbe()]);
     if(error) throw error;
     const byKey = {};
     (data||[]).forEach(row => { byKey[row.key] = row.value; });
-    if(Array.isArray(byKey[ORDERS_ARCHIVE_KEY])) ordersRememberArchive(byKey[ORDERS_ARCHIVE_KEY]);
     if(_ordersArchiveKnown && Array.isArray(byKey.orders)) byKey.orders = ordersJoin(byKey.orders, _ordersArchiveRow);   // the screens see ONE list of orders
     return SYNCED_KEYS.map(k => (byKey[k] !== undefined) ? byKey[k] : null);
   }catch(e){
@@ -11988,6 +12057,7 @@ async function addStaffMember(e){
     s.name = name; s.title = title; s.category = category; s.phone = phone;
     const saves = [save('staff')];
     if(oldName!==name){
+      await ensureOrdersArchiveLoaded();   // archived orders carry the name too
       // Renaming isn't just cosmetic — this name string is the live assignment pointer on
       // complaints, orders, and blend batches, so every open reference has to move with it or
       // that person silently loses access to what's assigned to them.
@@ -12148,6 +12218,7 @@ function downloadFile(filename, content, mimeType){
 // fetches each DEFERRED_KEY fresh rather than trusting whatever happens to already be in memory,
 // so the backup is actually complete regardless of which pages this Admin has visited.
 async function downloadFullBackup(){
+  await ensureOrdersArchiveLoaded(true);   // the backup holds EVERY order, archived ones included
   const data = {};
   SYNCED_KEYS.forEach(k => { data[k] = state[k]; });
   const deferredPairs = await Promise.all(DEFERRED_KEYS.map(async k => [k, await kvGet(k)]));
@@ -12160,7 +12231,8 @@ async function downloadFullBackup(){
   logActivity('Downloaded a full data backup');
   showToast('Backup downloaded');
 }
-function downloadOrdersCsv(){
+async function downloadOrdersCsv(){
+  await ensureOrdersArchiveLoaded(true);
   const headers = ['Order number','Customer','Phone','Address','Product / task','Stage','Priority','Delivery method','Tracking number','Start date','Due date','Created at','Archived'];
   const rows = state.orders.map(o => [
     o.orderNumber || o.id, o.customer||'', o.phone||'', o.address||'', stripTags(o.product||''),
@@ -12991,8 +13063,9 @@ function c2LinkText(text){
     return m;
   });
 }
-function c2OpenOrder(id){
+function c2OpenOrder(id, retried){
   const o = (state.orders || []).find(x=>x.id === id);
+  if(!o && !retried && _ordersArchiveKnown && !_ordersArchiveLoaded){ ensureOrdersArchiveLoaded().then(()=>c2OpenOrder(id, true)); return; }   // an archived order: download the archive first
   if(!o){ showToast('That order is not available to your account', 4000); return; }
   openModal('order:' + id);
 }
@@ -14101,7 +14174,10 @@ function attachChat2Handlers(){
     if(s.menuFor){ const el = document.querySelector('.wa-menu'); if(el) el.scrollIntoView({block:'nearest'}); }
   });
   on('[data-wa-order]', 'click', e=>{ e.stopPropagation(); c2OpenOrder(e.currentTarget.dataset.waOrder); });
-  on('[data-wa-order-num]', 'click', e=>{ e.stopPropagation(); c2OrderNotFound(e.currentTarget.dataset.waOrderNum); });
+  on('[data-wa-order-num]', 'click', e=>{ e.stopPropagation(); const num = e.currentTarget.dataset.waOrderNum;
+    const find = ()=>{ const idx = c2OrderIndex(); const k = String(num).toLowerCase(); return idx.full.get(k) || (/^\d{5,}$/.test(num) ? idx.digits.get(num) : null); };
+    if(!find() && _ordersArchiveKnown && !_ordersArchiveLoaded){ ensureOrdersArchiveLoaded().then(()=>{ const id = find(); if(id) c2OpenOrder(id, true); else c2OrderNotFound(num); }); return; }
+    c2OrderNotFound(num); });
   on('[data-wa-order],[data-wa-order-num]', 'keydown', e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.currentTarget.click(); } });
   c2AttachSwipe();
   on('[data-wa-react]', 'click', e=>{ e.stopPropagation(); c2React(e.currentTarget.dataset.waReact, e.currentTarget.dataset.waEmoji); });
@@ -14381,6 +14457,7 @@ function buildDallyContext(){
 // streams in (once, with the whole text, for the built-in-answer cases — same callback either
 // way, so the caller doesn't need to know which path produced the answer).
 async function askDally(question, history, onChunk){
+  await ensureOrdersArchiveLoaded();   // its answers count every order, archived ones included
   if(!dallyAiEnabled() || !DALLY_CONFIGURED){ onChunk(answerAiQuery(question)); return; }
   try{
     const fh = await functionHeaders(true);
@@ -14677,6 +14754,7 @@ function render(){
   voSeed();   // remember which announcements existed when this page loaded, so only NEW ones are ever spoken
   mzAnimateModal();   // a window that was just opened grows out of the button that was pressed (desktop)
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
+  ordersArchiveCheckNeeded();   // the archived orders are downloaded only when a screen that shows them is open
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
 // drawer (e.g. typing in the order edit form) — a background update (a teammate moving a
@@ -17728,6 +17806,7 @@ function nwAttach(){
     const res = g('nw-link-res');
     g('nw-link-q').addEventListener('input', e=>{
       const v = e.target.value.trim().toLowerCase(); if(!v){ res.innerHTML = ''; return; }
+      if(_ordersArchiveKnown && !_ordersArchiveLoaded) ensureOrdersArchiveLoaded().then(f=>{ if(f && g('nw-link-q') && g('nw-link-q').value.trim().toLowerCase()===v) g('nw-link-q').dispatchEvent(new Event('input')); });   // older orders are archived: fetch them, then search again
       const hits = (state.orders||[]).filter(o=>String(o.number||'').toLowerCase().includes(v) || String(o.customer||'').toLowerCase().includes(v)).slice(0,6);
       res.innerHTML = hits.length ? hits.map(o=>`<button type="button" data-nw-link-pick="${escAttr(o.id)}"><b>${esc(o.number||o.id)}</b><span>${esc(o.customer||'')}</span></button>`).join('') : '<div class="nw-mu nw-sm" style="padding:8px">No order found</div>';
       res.querySelectorAll('[data-nw-link-pick]').forEach(b=>b.addEventListener('click', ()=>{ const o = (state.orders||[]).find(x=>x.id===b.dataset.nwLinkPick); if(!o) return; nwCapture(); s.draft.link = {type:'order', id:o.id, label:(o.number||o.id)+(o.customer?' · '+o.customer:'')}; render(); }));

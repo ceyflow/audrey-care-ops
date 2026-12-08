@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
-<meta name="app-build" content="20261207134154">
+<meta name="app-build" content="20261208130324">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -1059,6 +1059,21 @@ html{ visibility:hidden; }
   .gh-stats .stat-card .label{margin:0;font-size:12px;}.gh-stats .stat-card .value{font-size:18px;display:flex;align-items:baseline;gap:6px;white-space:nowrap;}.gh-stats .stat-card .value span{font-size:11.5px !important;}
   .gh-hint{margin:0 0 10px;font-size:12.5px;color:var(--muted);}.gh-hint.gck-legend{margin-top:0;}
   @media (max-width:760px){ .gh-bar{padding:10px 12px;} .gh-left,.gh-right{width:100%;} .gh-pick{width:100%;}.gh-pick .gh-sel{flex:1;}.gh-sel select{width:100%;min-width:0;} .gh-right{justify-content:space-between;} .gh-meta{gap:2px 12px;} .gh-stats .stat-grid{grid-template-columns:1fr;gap:6px;} .gh-stats .stat-card{padding:7px 12px;} }
+  /* Cleaning header = "banner with tabs" (owner picked design A of 4, 2026-12-08): light-blue banner (sheet name + details + print) with the sheet chips as tabs hanging off its bottom, then one thin row for Day / Month switch + month arrows */
+  .gh-card{background:#fff;border:1px solid #BCD3F6;border-radius:16px;overflow:hidden;margin-bottom:10px;box-shadow:0 4px 16px rgba(30,50,110,.05);}
+  .gh-ban{background:#BCD3F6;padding:14px 20px 0;}
+  .gh-ban-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px 18px;flex-wrap:wrap;}
+  .gh-ban-l{min-width:0;}.gh-kick{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#2B4FB3;}
+  .gh-title{font-size:22px;font-weight:800;color:var(--ink);margin:2px 0 8px;line-height:1.2;}
+  .gh-meta3{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:flex-end;}.gh-meta3 div{display:flex;flex-direction:column;}.gh-meta3 i{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#4B63A8;}.gh-meta3 b{font-size:13.5px;font-weight:700;color:var(--ink);}
+  .gh-ban-r{padding-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;}.gh-ban .btn:not(.btn-primary):not(.btn-danger){background:#fff;border-color:#9FBDEB;}.gh-ban-notabs{padding-bottom:14px;}.gh-ban .hy-sum{background:#fff;}
+  .gh-sub{font-size:12.5px;color:#3A5088;margin:-4px 0 2px;}.gh-ctl-grp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}
+  .gh-tabs{display:flex;flex-wrap:nowrap;gap:4px;margin:14px 0 0;overflow-x:auto;scrollbar-width:none;}.gh-tabs::-webkit-scrollbar{display:none;}
+  .gh-tab{flex:none;border:0;font:inherit;font-size:12.5px;font-weight:700;padding:9px 15px;border-radius:10px 10px 0 0;background:rgba(255,255,255,.45);color:#35508F;cursor:pointer;white-space:nowrap;}
+  .gh-tab:hover{background:rgba(255,255,255,.75);}.gh-tab.on{background:#fff;color:#1F46B8;}.gh-tab.gs-add{background:transparent;color:#2B4FB3 !important;font-weight:800;}.gh-tab.gs-add:hover{background:rgba(255,255,255,.5);}
+  .gh-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .gh-ctl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 18px;padding:12px 18px;}
+  @media (max-width:760px){ .gh-ban{padding:12px 12px 0;} .gh-title{font-size:19px;} .gh-ban-r{width:100%;padding-top:0;} .gh-ctl{padding:10px 12px;} .gh-ctl .gh-seg{flex:1;}.gh-ctl .gh-seg button{flex:1;} .gh-meta3{gap:6px 18px;} }
   .hy-date{border:1.5px solid var(--border);background:#F6F8FD;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;font-weight:600;}
   .hy-sum{font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:999px;background:#F1F4FB;}.hy-sum b{color:var(--ink);font-size:14px;}.hy-sum.ok{background:#E3F5EA;color:#1F7A44;}.hy-sum.ok b{color:#1F7A44;}
   .hy-search{margin:0 0 10px;}.hy-search input{width:100%;max-width:300px;padding:8px 12px;border:1.5px solid var(--border);border-radius:11px;background:#fff;font:inherit;font-size:13px;}
@@ -22151,6 +22166,23 @@ function renderSuppliersPage(){
 /* ===================== GMP page (document attachments) ===================== */
 // Documents (owner, 2026-11-25: "rename GMP checklist to Documents ... 2 small cards named GMP Checklists and Waste Water Treatment"): the page id stays `gmp` (permissions, data grants, links), only the words changed.
 // state.filters.docsTab: null = the two cards, 'gmp' = the GMP checklists (its own hub + sections below), 'wwt' = Waste Water Treatment (the plant information is still to come).
+// One banner for EVERY Documents page (owner picked "banner with tabs", 2026-12-08, then "apply that to everything in document"):
+// light-blue banner = small caption + big title (+ details) on the left, the page's buttons on the right, the sub-sections as tabs hanging off its bottom;
+// an optional thin row under it (`ctl`) holds the date / month / year arrows. o = {kick, title, sub, meta, right, tabs:[{attr, name, on}], ctl}. Same classes as the Cleaning header.
+function gmpBanHtml(o){
+  o = o||{};
+  const tabs = (o.tabs||[]).length>1 ? `<div class="gh-chips gh-tabs" role="tablist">${o.tabs.map(t=>`<button type="button" role="tab" class="gh-tab ${t.on?'on':''}" ${t.attr}>${esc(t.name)}</button>`).join('')}</div>` : '';
+  return `<div class="gh-card">
+    <div class="gh-ban${tabs?'':' gh-ban-notabs'}">
+      <div class="gh-ban-top">
+        <div class="gh-ban-l">${o.kick?`<div class="gh-kick">${esc(o.kick)}</div>`:''}<div class="gh-title">${esc(o.title||'')}</div>${o.sub?`<div class="gh-sub">${esc(o.sub)}</div>`:''}${o.meta||''}</div>
+        <div class="gh-ban-r">${o.right||''}</div>
+      </div>
+      ${tabs}
+    </div>
+    ${o.ctl?`<div class="gh-ctl">${o.ctl}</div>`:''}
+  </div>`;
+}
 function renderGmpPage(){
   const f = state.filters;
   const tab = f.docsTab || (f.gmpSection ? 'gmp' : null);
@@ -22184,8 +22216,8 @@ function renderDocumentsHub(){
 }
 function renderWasteWaterPage(){
   return `
+  ${gmpBanHtml({kick:'Documents', title:'Waste Water Treatment'})}
   <div class="panel">
-    <div class="panel-head"><h3>Waste Water Treatment</h3></div>
     <div class="panel-body"><div class="empty-state">The treatment plant information will be added here.</div></div>
   </div>`;
 }
@@ -22239,14 +22271,8 @@ function renderGmpInspectionsSection(){
   let id = state.filters.gmpInspectionId;
   if(!id || !GMP_INSPECTION_IDS.includes(id)) id = GMP_INSPECTION_IDS[0];
   const tabNames = {employeeHygiene:'Employee Health & Hygiene'};
-  return `
-  <div class="toolbar" style="flex-wrap:wrap;">
-    <div class="tabs" style="flex-wrap:wrap;">
-      ${GMP_INSPECTION_IDS.map(i=>`<button class="tab ${id===i?'active':''}" data-gmp-inspection-select="${i}">${esc(tabNames[i]||gmpLogDefById(i).name)}</button>`).join('')}
-    </div>
-  </div>
-  ${id==='employeeHygiene' ? renderGmpHygieneRoster() : renderGmpLogSection(id)}
-  `;
+  const ban = {kick:'Inspections', title: tabNames[id]||gmpLogDefById(id).name, tabs: GMP_INSPECTION_IDS.map(i=>({attr:`data-gmp-inspection-select="${i}"`, name: tabNames[i]||gmpLogDefById(i).name, on:id===i}))};
+  return id==='employeeHygiene' ? renderGmpHygieneRoster(ban) : renderGmpLogSection(id, ban);
 }
 
 const GMP_MAINTENANCE_SUBS = [
@@ -22256,28 +22282,15 @@ const GMP_MAINTENANCE_SUBS = [
 function renderGmpMaintenanceSection(){
   let id = state.filters.gmpMaintenanceSub;
   if(!id || !GMP_MAINTENANCE_SUBS.some(s=>s.id===id)) id = 'pm';
-  return `
-  <div class="toolbar" style="flex-wrap:wrap;">
-    <div class="tabs" style="flex-wrap:wrap;">
-      ${GMP_MAINTENANCE_SUBS.map(s=>`<button class="tab ${id===s.id?'active':''}" data-gmp-maintenance-select="${s.id}">${esc(s.name)}</button>`).join('')}
-    </div>
-  </div>
-  ${id==='pm' ? renderGmpMaintenanceGrid() : id==='calibrationSchedule' ? renderGmpCalibrationRegistry() : renderGmpLogSection(id)}
-  `;
+  const ban = {kick:'Maintenance & Calibration', title:(GMP_MAINTENANCE_SUBS.find(s=>s.id===id)||{}).name||'', tabs: GMP_MAINTENANCE_SUBS.map(s=>({attr:`data-gmp-maintenance-select="${s.id}"`, name:s.name, on:id===s.id}))};
+  return id==='pm' ? renderGmpMaintenanceGrid(ban) : id==='calibrationSchedule' ? renderGmpCalibrationRegistry(ban) : renderGmpLogSection(id, ban);
 }
 
 const GMP_FEEDBACK_IDS = ['customerSurvey','complaintRecord'];
 function renderGmpFeedbackSection(){
   let id = state.filters.gmpFeedbackSub;
   if(!id || !GMP_FEEDBACK_IDS.includes(id)) id = GMP_FEEDBACK_IDS[0];
-  return `
-  <div class="toolbar" style="flex-wrap:wrap;">
-    <div class="tabs" style="flex-wrap:wrap;">
-      ${GMP_FEEDBACK_IDS.map(i=>`<button class="tab ${id===i?'active':''}" data-gmp-feedback-select="${i}">${esc(gmpLogDefById(i).name)}</button>`).join('')}
-    </div>
-  </div>
-  ${renderGmpLogSection(id)}
-  `;
+  return renderGmpLogSection(id, {kick:'Customer feedback', title:gmpLogDefById(id).name, tabs: GMP_FEEDBACK_IDS.map(i=>({attr:`data-gmp-feedback-select="${i}"`, name:gmpLogDefById(i).name, on:id===i}))});
 }
 
 const GMP_LOG_COLUMN_LABELS = {
@@ -22287,15 +22300,12 @@ const GMP_LOG_COLUMN_LABELS = {
   mechanicSign:'Mechanic', totalDowntime:'Downtime', customerName:'Customer', validity:'Validity',
   correctiveActionResponsibility:'Responsibility',
 };
-function renderGmpLogSection(defId){
+function renderGmpLogSection(defId, ban){
   const def = gmpLogDefById(defId);
   const entries = gmpLogEntriesFor(defId);
   const cols = def.summaryCols;
   return `
-  <div class="toolbar">
-    <div>${entries.length ? gmpPrintBtn(`data-gmp-log-print-list="${defId}"`, 'Print list') : ''}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">${gmpPrintBtn(`data-gmp-log-print-blank="${defId}"`, 'Print blank form')}<button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button></div>
-  </div>
+  ${gmpBanHtml(Object.assign({kick:'Documents', title:def.name}, ban||{}, {right: `${entries.length ? gmpPrintBtn(`data-gmp-log-print-list="${defId}"`, 'Print list') : ''}${gmpPrintBtn(`data-gmp-log-print-blank="${defId}"`, 'Print blank form')}<button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button>`}))}
   <div class="panel">
     ${entries.length===0 ? `<div class="empty-state">No entries yet.</div>` : `
     <table class="data-table">
@@ -22315,13 +22325,10 @@ function renderGmpLogSection(defId){
   </div>`;
 }
 
-function renderGmpCalibrationRegistry(){
+function renderGmpCalibrationRegistry(ban){
   const rows = state.gmpCalibrationInstruments||[];
   return `
-  <div class="toolbar">
-    <div>${rows.length ? gmpPrintBtn('id="btn-gmp-cal-print"', 'Print list') : ''}</div>
-    <button type="button" class="btn btn-primary" id="btn-gmp-cal-new">+ Add instrument</button>
-  </div>
+  ${gmpBanHtml(Object.assign({kick:'Maintenance & Calibration', title:'Calibration Schedule'}, ban||{}, {right: `${rows.length ? gmpPrintBtn('id="btn-gmp-cal-print"', 'Print list') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-cal-new">+ Add instrument</button>`}))}
   <div class="panel">
     ${rows.length===0 ? `<div class="empty-state">No instruments added yet.</div>` : `
     <table class="data-table">
@@ -22347,18 +22354,13 @@ function renderGmpCalibrationRegistry(){
   </div>`;
 }
 
-function renderGmpMaintenanceGrid(){
+function renderGmpMaintenanceGrid(ban){
   const machines = state.gmpMaintenanceMachines||[];
   const year = state.filters.gmpMaintenanceYear || new Date().getFullYear();
   return `
-  <div class="toolbar">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <button type="button" class="btn btn-sm" data-gmp-maint-year="-1">‹ Prev</button>
-      <div style="font-weight:600;font-size:13px;min-width:50px;text-align:center;">${year}</div>
-      <button type="button" class="btn btn-sm" data-gmp-maint-year="1">Next ›</button>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">${machines.length ? gmpPrintBtn('id="btn-gmp-maint-print"', 'Print year') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-machine-new">+ Add machine</button></div>
-  </div>
+  ${gmpBanHtml(Object.assign({kick:'Maintenance & Calibration', title:'Preventive Maintenance'}, ban||{}, {
+    ctl: `<div class="gh-nav"><button type="button" class="gh-nb" data-gmp-maint-year="-1" aria-label="Previous year">‹</button><span class="gh-month" style="min-width:60px;">${year}</span><button type="button" class="gh-nb" data-gmp-maint-year="1" aria-label="Next year">›</button></div>`,
+    right: `${machines.length ? gmpPrintBtn('id="btn-gmp-maint-print"', 'Print year') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-machine-new">+ Add machine</button>`}))}
   <div class="hint" style="margin:0 0 10px;">Click a week cell to mark preventive maintenance done for that machine that week. Changes save automatically.</div>
   ${machines.length===0 ? `<div class="empty-state">No machines added yet.</div>` : `
   <div class="checklist-scroll">
@@ -22400,14 +22402,9 @@ function renderGmpPestSection(){
   const entry = gmpPestEntryFor(year, month);
   const cells = entry ? entry.cells : {};
   return `
-  <div class="toolbar" style="flex-wrap:wrap;">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <button type="button" class="btn btn-sm" id="btn-gmp-pest-prev">‹ Prev</button>
-      <div style="font-weight:600;font-size:13px;min-width:120px;text-align:center;">${MONTH_NAMES[month-1]} ${year}</div>
-      <button type="button" class="btn btn-sm" id="btn-gmp-pest-next">Next ›</button>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">${points.length ? gmpPrintBtn('id="btn-gmp-pest-print"', 'Print month') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-pestpoint-new">+ Add point</button></div>
-  </div>
+  ${gmpBanHtml({kick:'Documents', title:'Pest Control Monitoring',
+    ctl: `<div class="gh-nav"><button type="button" class="gh-nb" id="btn-gmp-pest-prev" aria-label="Previous month">‹</button><span class="gh-month">${MONTH_NAMES[month-1]} ${year}</span><button type="button" class="gh-nb" id="btn-gmp-pest-next" aria-label="Next month">›</button></div>`,
+    right: `${points.length ? gmpPrintBtn('id="btn-gmp-pest-print"', 'Print month') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-pestpoint-new">+ Add point</button>`})}
   <div class="hint" style="margin:0 0 10px;">Click a day cell to record how many of each pest were seen at that point — empty/zero shows green, any count shows red.</div>
   ${points.length===0 ? `<div class="empty-state">No pest points added yet.</div>` : `
   <div class="checklist-scroll">
@@ -22436,7 +22433,7 @@ function renderGmpPestSection(){
   `;
 }
 
-function renderGmpHygieneRoster(){
+function renderGmpHygieneRoster(ban){
   const date = state.filters.gmpHygieneDate || todayStr();
   const roster = gmpHygieneRosterFor(date);
   const people = gmpHygienePeople(date, roster);
@@ -22446,18 +22443,11 @@ function renderGmpHygieneRoster(){
   const dateObj = new Date(date+'T00:00:00'), isToday = date === todayStr();
   const dateText = isNaN(dateObj) ? date : `${GMP_WEEKDAYS[dateObj.getDay()]} ${dateObj.getDate()} ${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
   return `
-  <div class="gh-bar">
-    <div class="gh-left">
-      <div class="gh-nav"><button type="button" class="gh-nb" id="btn-gmp-hygiene-prev" aria-label="Previous day">‹</button><span class="gh-month" style="min-width:150px;">${isToday?'Today · ':''}${esc(dateText)}</span><button type="button" class="gh-nb" id="btn-gmp-hygiene-next" aria-label="Next day">›</button></div>
+  ${gmpBanHtml(Object.assign({kick:'Inspections', title:'Employee Health & Hygiene'}, ban||{}, {
+    ctl: `<div class="gh-ctl-grp"><div class="gh-nav"><button type="button" class="gh-nb" id="btn-gmp-hygiene-prev" aria-label="Previous day">‹</button><span class="gh-month" style="min-width:150px;">${isToday?'Today · ':''}${esc(dateText)}</span><button type="button" class="gh-nb" id="btn-gmp-hygiene-next" aria-label="Next day">›</button></div>
       <input type="date" id="gmp-hygiene-date" value="${escAttr(date)}" class="hy-date" aria-label="Pick a date">
-      ${isToday ? '' : `<button type="button" class="btn btn-sm" id="btn-gmp-hygiene-today">Today</button>`}
-    </div>
-    <div class="gh-right">
-      <span class="hy-sum${people.length && full===people.length ? ' ok' : ''}"><b>${full}</b> of ${people.length} fully checked</span>
-      ${people.length ? gmpPrintBtn('id="btn-gmp-hygiene-print"', 'Print day') : ''}
-      ${people.length ? `<button type="button" class="btn btn-primary btn-sm" data-gmp-hygiene-allday>Mark everyone satisfied</button>` : ''}
-    </div>
-  </div>
+      ${isToday ? '' : `<button type="button" class="btn btn-sm" id="btn-gmp-hygiene-today">Today</button>`}</div>`,
+    right: `<span class="hy-sum${people.length && full===people.length ? ' ok' : ''}"><b>${full}</b> of ${people.length} fully checked</span>${people.length ? gmpPrintBtn('id="btn-gmp-hygiene-print"', 'Print day') : ''}${people.length ? `<button type="button" class="btn btn-primary btn-sm" data-gmp-hygiene-allday>Mark everyone satisfied</button>` : ''}`}))}
   <div class="gh-hint">Each person is checked for the ${N} items below before entering the production area. Tap a box to tick it, or <b>All</b> to tick the whole row. The list is your <b>Staff</b> page: add or remove someone there and it changes here. Changes save automatically.</div>
   ${people.length===0 ? `<div class="empty-state">No staff yet. Add people on the Staff page (Team Members) and they will appear here.</div>` : `
   ${people.length>8 ? `<div class="hy-search"><input type="search" id="hy-search" placeholder="Find a person" value="${escAttr(state._hySearch||'')}" autocomplete="off"></div>` : ''}
@@ -22769,17 +22759,23 @@ function renderGmpChecklistsSection(){
   </div>`;
   const selDay = Math.min(daysInMonth, Math.max(1, Number(state.filters.gmpChecklistDay) || (isThisMonth ? todayDay : 1)));
   return `
-  <div class="gh-bar gh-col">
-    <div class="gh-chips tabs" role="tablist" aria-label="Checklist">${defs.map(d=>`<button type="button" role="tab" class="tab ${checklistId===d.id?'active':''}" data-checklist-select="${d.id}">${esc(d.name)}</button>`).join('')}${can('gmp_sheets_manage') ? `<button type="button" class="tab gs-add" id="btn-gs-add" title="Add your own checklist sheet">+ Add sheet</button>` : ''}</div>
-    <div class="gh-row">
-      <div class="gh-left">
-        <div class="gh-meta"><span><i>Area</i><b>${esc(def.area||'—')}</b></span><span><i>Responsibility</i><b>${esc(def.responsibility||'—')}</b></span><span><i>Accountability</i><b>${esc(def.accountability||'—')}</b></span>${def.custom && can('gmp_sheets_manage') ? `<button type="button" class="btn btn-sm gs-edit" id="btn-gs-edit" data-gs-id="${escAttr(def.id)}">Edit sheet</button>` : ''}</div>
+  <div class="gh-card">
+    <div class="gh-ban">
+      <div class="gh-ban-top">
+        <div class="gh-ban-l">
+          <div class="gh-kick">GMP cleaning checklist</div>
+          <div class="gh-title">${esc(def.name)}</div>
+          <div class="gh-meta3"><div><i>Area</i><b>${esc(def.area||'—')}</b></div><div><i>Responsibility</i><b>${esc(def.responsibility||'—')}</b></div><div><i>Accountability</i><b>${esc(def.accountability||'—')}</b></div>${def.custom && can('gmp_sheets_manage') ? `<button type="button" class="btn btn-sm gs-edit" id="btn-gs-edit" data-gs-id="${escAttr(def.id)}">Edit sheet</button>` : ''}</div>
+        </div>
+        <div class="gh-ban-r">
+          ${can('gmp_print_reports') ? `<div class="gh-print"><button type="button" class="btn btn-sm btn-primary" id="btn-checklist-print" title="Print the monthly report of this checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg> Print month</button><button type="button" class="btn btn-sm" id="btn-checklist-print-all" title="Print the monthly report of every checklist, one page each">Print all lists</button></div>` : ''}
+        </div>
       </div>
-    <div class="gh-right">
+      <div class="gh-chips gh-tabs" role="tablist" aria-label="Checklist">${defs.map(d=>`<button type="button" role="tab" class="gh-tab ${checklistId===d.id?'on':''}" data-checklist-select="${d.id}">${esc(d.name)}</button>`).join('')}${can('gmp_sheets_manage') ? `<button type="button" class="gh-tab gs-add" id="btn-gs-add" title="Add your own checklist sheet">+ Add sheet</button>` : ''}</div>
+    </div>
+    <div class="gh-ctl">
       <div class="gh-seg" role="tablist"><button type="button" role="tab" class="${view==='day'?'on':''}" data-checklist-view-mode="day">Day</button><button type="button" role="tab" class="${view==='grid'?'on':''}" data-checklist-view-mode="grid">Month grid</button></div>
       <div class="gh-nav"><button type="button" class="gh-nb" id="btn-checklist-prev-month" aria-label="Previous month">‹</button><span class="gh-month">${MONTH_NAMES[month-1]} ${year}</span><button type="button" class="gh-nb" id="btn-checklist-next-month" aria-label="Next month">›</button>${(view==='day' || isThisMonth) ? `<button type="button" class="btn btn-sm" id="btn-checklist-today" title="${view==='day'?'Go to today':"Scroll to today's column"}">Today</button>` : ''}</div>
-      ${can('gmp_print_reports') ? `<div class="gh-print"><button type="button" class="btn btn-sm btn-primary" id="btn-checklist-print" title="Print the monthly report of this checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg> Print month</button><button type="button" class="btn btn-sm" id="btn-checklist-print-all" title="Print the monthly report of every checklist, one page each">Print all lists</button></div>` : ''}
-    </div>
     </div>
   </div>
   ${view==='day' ? '' : `<div class="gh-stats">${statsHtml}</div>`}

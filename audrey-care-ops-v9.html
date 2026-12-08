@@ -1072,6 +1072,11 @@ html{ visibility:hidden; }
   .gh-tab{flex:none;border:0;font:inherit;font-size:12.5px;font-weight:700;padding:9px 15px;border-radius:10px 10px 0 0;background:rgba(255,255,255,.45);color:#35508F;cursor:pointer;white-space:nowrap;}
   .gh-tab:hover{background:rgba(255,255,255,.75);}.gh-tab.on{background:#fff;color:#1F46B8;}.gh-tab.gs-add{background:transparent;color:#2B4FB3 !important;font-weight:800;}.gh-tab.gs-add:hover{background:rgba(255,255,255,.5);}
   .gh-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .gh-tabs-wrap{position:relative;margin-top:14px;}.gh-tabs-wrap .gh-tabs{margin-top:0;}
+  .gh-tabarrow{display:none;position:absolute;bottom:0;z-index:2;width:34px;height:36px;border:0;cursor:pointer;font-size:24px;line-height:1;color:#1F46B8;font-weight:700;padding:0 0 3px;}
+  .gh-tabarrow.l{left:0;background:linear-gradient(90deg,#BCD3F6 55%,rgba(188,211,246,0));justify-content:flex-start;padding-left:6px;}.gh-tabarrow.r{right:0;background:linear-gradient(270deg,#BCD3F6 55%,rgba(188,211,246,0));justify-content:flex-end;padding-right:6px;}
+  .gh-tabs-wrap.ov-l .gh-tabarrow.l,.gh-tabs-wrap.ov-r .gh-tabarrow.r{display:flex;align-items:center;}.gh-tabarrow:hover{color:#16213B;}
+  @media (max-width:760px){ .gh-tabarrow{display:none !important;} }
   .gh-ctl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 18px;padding:12px 18px;}
   @media (max-width:760px){ .gh-ban{padding:12px 12px 0;} .gh-title{font-size:19px;} .gh-ban-r{width:100%;padding-top:0;} .gh-ctl{padding:10px 12px;} .gh-ctl .gh-seg{flex:1;}.gh-ctl .gh-seg button{flex:1;} .gh-meta3{gap:6px 18px;} }
   /* Documents entry windows = "Form 1" (owner picked it from 5 previews, 2026-12-08): light-blue title band, two-column fields, Yes | No / Good | Bad switches with a progress line, pinned Cancel / Add entry */
@@ -17031,7 +17036,7 @@ function renderNotesQuick(){
     <div class="nq-list">${body}</div>
     <div class="nq-qa">
       <div class="nq-in"><input type="text" id="nq-quick" autocomplete="off" value="${escAttr(q.quickText||'')}" placeholder="${qa.list?'Title; item; item …':'Add a note…'}"><button type="button" class="nq-send" id="nq-add" aria-label="Add note">${icon('check')}</button></div>
-      <div class="nq-chips">
+      <div class="nq-chips" data-wheel-x>
         ${chip(qa.date===today,'today', icon('clock')+'Today')}
         ${chip(qa.date===tom,'tomorrow','Tomorrow')}
         ${chip(when && qa.date!==today && qa.date!==tom,'time', icon('calendar')+(when && qa.date!==today && qa.date!==tom ? esc(when) : 'Time'))}
@@ -22312,9 +22317,10 @@ function renderSuppliersPage(){
 // One banner for EVERY Documents page (owner picked "banner with tabs", 2026-12-08, then "apply that to everything in document"):
 // light-blue banner = small caption + big title (+ details) on the left, the page's buttons on the right, the sub-sections as tabs hanging off its bottom;
 // an optional thin row under it (`ctl`) holds the date / month / year arrows. o = {kick, title, sub, meta, right, tabs:[{attr, name, on}], ctl}. Same classes as the Cleaning header.
+function ghTabsWrap(inner){ return `<div class="gh-tabs-wrap"><button type="button" class="gh-tabarrow l" data-gh-tabscroll="-1" aria-label="Scroll the tabs left" tabindex="-1">&#8249;</button>${inner}<button type="button" class="gh-tabarrow r" data-gh-tabscroll="1" aria-label="Scroll the tabs right" tabindex="-1">&#8250;</button></div>`; }
 function gmpBanHtml(o){
   o = o||{};
-  const tabs = (o.tabs||[]).length>1 ? `<div class="gh-chips gh-tabs" role="tablist">${o.tabs.map(t=>`<button type="button" role="tab" class="gh-tab ${t.on?'on':''}" ${t.attr}>${esc(t.name)}</button>`).join('')}</div>` : '';
+  const tabs = (o.tabs||[]).length>1 ? ghTabsWrap(`<div class="gh-chips gh-tabs" role="tablist">${o.tabs.map(t=>`<button type="button" role="tab" class="gh-tab ${t.on?'on':''}" ${t.attr}>${esc(t.name)}</button>`).join('')}</div>`) : '';
   return `<div class="gh-card">
     <div class="gh-ban${tabs?'':' gh-ban-notabs'}">
       <div class="gh-ban-top">
@@ -22915,7 +22921,7 @@ function renderGmpChecklistsSection(){
           ${can('gmp_print_reports') ? `<div class="gh-print"><button type="button" class="btn btn-sm btn-primary" id="btn-checklist-print" title="Print the monthly report of this checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg> Print month</button><button type="button" class="btn btn-sm" id="btn-checklist-print-all" title="Print the monthly report of every checklist, one page each">Print all lists</button></div>` : ''}
         </div>
       </div>
-      <div class="gh-chips gh-tabs" role="tablist" aria-label="Checklist">${defs.map(d=>`<button type="button" role="tab" class="gh-tab ${checklistId===d.id?'on':''}" data-checklist-select="${d.id}">${esc(d.name)}</button>`).join('')}${can('gmp_sheets_manage') ? `<button type="button" class="gh-tab gs-add" id="btn-gs-add" title="Add your own checklist sheet">+ Add sheet</button>` : ''}</div>
+      ${ghTabsWrap(`<div class="gh-chips gh-tabs" role="tablist" aria-label="Checklist">${defs.map(d=>`<button type="button" role="tab" class="gh-tab ${checklistId===d.id?'on':''}" data-checklist-select="${d.id}">${esc(d.name)}</button>`).join('')}${can('gmp_sheets_manage') ? `<button type="button" class="gh-tab gs-add" id="btn-gs-add" title="Add your own checklist sheet">+ Add sheet</button>` : ''}</div>`)}
     </div>
     <div class="gh-ctl">
       <div class="gh-seg" role="tablist"><button type="button" role="tab" class="${view==='day'?'on':''}" data-checklist-view-mode="day">Day</button><button type="button" role="tab" class="${view==='grid'?'on':''}" data-checklist-view-mode="grid">Month grid</button></div>
@@ -31484,7 +31490,24 @@ async function autoSaveRoleToggle(){
   syncAllRoleDataAccess();
 }
 /* ===================== Event wiring ===================== */
+// The sheet / section tabs of the Documents banner scroll sideways when there are many: on a PC the mouse wheel moves them, small arrows appear at the ends that still have tabs hidden,
+// and the open tab is scrolled into view after every redraw (owner, 2026-12-08: "i cant scroll this in pc").
+function ghTabsInit(){
+  // any sideways row with a hidden scrollbar (marked data-wheel-x) moves with the mouse wheel on a PC
+  document.querySelectorAll('[data-wheel-x]').forEach(t=>t.addEventListener('wheel', e=>{ if(t.scrollWidth <= t.clientWidth) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if(!d) return; t.scrollLeft += d; e.preventDefault(); }, {passive:false}));
+  document.querySelectorAll('.gh-tabs-wrap').forEach(w=>{
+    const t = w.querySelector('.gh-tabs'); if(!t) return;
+    const upd = ()=>{ w.classList.toggle('ov-l', t.scrollLeft > 2); w.classList.toggle('ov-r', t.scrollLeft + t.clientWidth < t.scrollWidth - 2); };
+    t.addEventListener('scroll', upd, {passive:true});
+    t.addEventListener('wheel', e=>{ if(t.scrollWidth <= t.clientWidth) return; const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if(!d) return; t.scrollLeft += d; e.preventDefault(); }, {passive:false});
+    w.querySelectorAll('[data-gh-tabscroll]').forEach(b=>b.addEventListener('click', ()=>{ t.scrollBy({left: Number(b.dataset.ghTabscroll) * Math.max(160, t.clientWidth*0.6), behavior:'smooth'}); }));
+    const on = t.querySelector('.gh-tab.on');
+    if(on){ const l = on.offsetLeft - t.offsetLeft; t.scrollLeft = Math.max(0, l - (t.clientWidth - on.offsetWidth)/2); }
+    upd();
+  });
+}
 function attachShellHandlers(){
+  ghTabsInit();
   const byIdEl = id => document.getElementById(id);
   mountDallyOrbs();
 

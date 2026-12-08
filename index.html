@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
-<meta name="app-build" content="20261208132407">
+<meta name="app-build" content="20261208135433">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -9117,6 +9117,7 @@ async function loadAll(){
     if(state.page==='chat') c2Enter(); else c2Boot();
   }
   migrateBrandingImagesToStorage(); // fire-and-forget (Admin only): images out of the branding row, into storage
+  setTimeout(migrateRowImagesToStorage, 6000); // fire-and-forget (Admin only): signature pictures + staff photos out of their rows, into storage
   shrinkOversizedLoginHeroPhotoIfNeeded(); // fire-and-forget, see its own comment
   setTimeout(shrinkOversizedStaffPhotosIfNeeded, 4000); // fire-and-forget, after the page has settled
   // Customer-facing tracking page: while a CityPak shipment is still in transit, silently
@@ -11423,6 +11424,60 @@ async function brandImageToStorage(image, addonId){
     return (data && data.publicUrl) ? data.publicUrl : image;
   }catch(e){ console.warn('branding image upload failed, keeping it inside the row for now', e); return image; }
 }
+// ---- Signature pictures and staff photos live in a STORAGE BUCKET, not inside the shared rows (owner, 2026-12-08: "reduce what the app downloads").
+// Measured on the live data: 3 cleaning sign-off rows held ~400 KB of signature PNGs and the staff row 153 KB of photos, and a whole row is downloaded at sign-in AND
+// re-sent to every connected device each time anyone changes it (one cleaning mark = 431 KB to everyone). The row now keeps only a short public link
+// (the same property names as before: checkedBy[day].dataUrl and staff[].photo simply hold a link instead of the base64 text, so every reader keeps working).
+// Bucket 'gmp-files' (public by link; the storage policy lets any signed-in, switched-on member add files). A failed upload keeps the picture in the row, so nothing breaks.
+const APP_IMAGES_BUCKET = 'gmp-files';
+async function imageToAppBucket(image, folder){
+  if(!image || typeof image!=='string' || !/^data:image\//.test(image)) return image;
+  try{
+    const blob = dataUrlToBlob(image);
+    const ext = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp'})[blob.type] || 'png';
+    const path = String(folder||'images').replace(/[^A-Za-z0-9_-]/g,'') + '/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
+    const { error } = await supabaseClient.storage.from(APP_IMAGES_BUCKET).upload(path, blob, {contentType: blob.type, cacheControl: '31536000', upsert: false});
+    if(error){ console.warn('image upload failed, keeping it inside the row for now', error); return image; }
+    const { data } = supabaseClient.storage.from(APP_IMAGES_BUCKET).getPublicUrl(path);
+    return (data && data.publicUrl) ? data.publicUrl : image;
+  }catch(e){ console.warn('image upload failed, keeping it inside the row for now', e); return image; }
+}
+// Once, from an Admin's browser after load: move every signature / staff photo that is still stored as base64 inside its row into the bucket.
+let _imgMigrating = false;
+async function migrateRowImagesToStorage(){
+  if(_imgMigrating) return;
+  try{
+    if(!(state.session && state.session.role==='Admin') || !BACKEND_CONFIGURED) return;
+    _imgMigrating = true;
+    // (a) cleaning sign-offs
+    let signs = 0;
+    const entries = Array.isArray(state.gmpChecklistEntries) ? state.gmpChecklistEntries : [];
+    for(const en of entries){
+      for(const fk of ['checkedBy','cleanedBy']){
+        const byDay = en && en[fk]; if(!byDay || typeof byDay!=='object') continue;
+        for(const d of Object.keys(byDay)){
+          const v = byDay[d];
+          if(v && typeof v==='object' && typeof v.dataUrl==='string' && /^data:image\//.test(v.dataUrl)){
+            const url = await imageToAppBucket(v.dataUrl, 'signatures');
+            if(url !== v.dataUrl){ v.dataUrl = url; signs++; }
+          }
+        }
+      }
+    }
+    if(signs){ await saveQuietly('gmpChecklistEntries'); console.log('Moved ' + signs + ' signature picture(s) into storage.'); }
+    // (b) staff photos
+    let photos = 0;
+    for(const st of (Array.isArray(state.staff) ? state.staff : [])){
+      if(st && typeof st.photo==='string' && /^data:image\//.test(st.photo)){
+        const url = await imageToAppBucket(st.photo, 'staff-photos');
+        if(url !== st.photo){ st.photo = url; photos++; }
+      }
+    }
+    if(photos){ await saveQuietly('staff'); console.log('Moved ' + photos + ' staff photo(s) into storage.'); }
+    if(signs || photos) render();
+  }catch(e){ console.error('migrateRowImagesToStorage failed', e); }
+  finally{ _imgMigrating = false; }
+}
 // Once, from an Admin's browser after load: move every image that is still stored inside the branding row into the bucket.
 async function migrateBrandingImagesToStorage(){
   try{
@@ -11537,6 +11592,7 @@ function initChecklistSignCanvas(){
   ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#1a1a1a';
   if(canvas.dataset.existing){
     const img = new Image();
+    if(/^https?:/i.test(canvas.dataset.existing)) img.crossOrigin = 'anonymous';   // a stored signature is a link: the canvas must stay readable so it can be saved again
     img.onload = ()=>{ ctx.drawImage(img, 0, 0, canvas.width, canvas.height); canvas.dataset.hasDrawing = '1'; };
     img.src = canvas.dataset.existing;
   }
@@ -11897,7 +11953,7 @@ async function uploadStaffPhoto(staffId, file){
   let dataUrl;
   try{ dataUrl = await downscaleDataUrl(await fileToDataUrl(file), 256, 0.82); } // small avatar, not the full camera photo
   catch(e){ showToast('Could not read that file'); return; }
-  s.photo = dataUrl;
+  s.photo = await imageToAppBucket(dataUrl, 'staff-photos');   // a short link, not the picture itself (the picture inside the shared Staff row was downloaded by every device)
   if(!(await save('staff'))) return;
   showToast('Photo updated');
 }
@@ -32855,7 +32911,9 @@ function attachShellHandlers(){
     if(!name){ openAlertModal('Please enter who is signing.'); return; }
     if(!canvas || !canvas.dataset.hasDrawing){ openAlertModal('Please draw a signature first.'); return; }
     const [checklistId, y, m, day, fieldKey] = btn.dataset.signTarget.split('|');
-    const dataUrl = canvas.toDataURL('image/png');
+    let dataUrl = canvas.toDataURL('image/png');
+    if(btn.disabled) return; btn.disabled = true;
+    dataUrl = await imageToAppBucket(dataUrl, 'signatures');   // a short link in the row, the picture in storage
     await updateGmpChecklistSignOff(checklistId, Number(y), Number(m), fieldKey, Number(day), {name, dataUrl, signedAt:new Date().toISOString()});
     closeModal();
   };

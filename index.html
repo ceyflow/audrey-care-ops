@@ -6475,7 +6475,7 @@ const PERMISSION_REGISTRY = [
   {dept:'attendance', deptLabel:'Attendance', id:'attendance_mark_absent', label:'Mark days as Absent for a staff member (shows on the printed sheet) and remove those marks'},
   // GMP checklists
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_delete', label:'Delete a GMP log entry or calibration record'},
-  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_print_reports', label:'Print the monthly report of a GMP cleaning checklist (one list, or all of them)'},
+  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_print_reports', label:'Print GMP documents: cleaning monthly reports, inspection / maintenance / pest control / feedback documents'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_sheets_manage', label:'Add, edit and delete extra checklist sheets (next to Lab Cleaning ...)'},
   // Customers
   {dept:'customers', deptLabel:'Customers', id:'customers_add', label:'Add a customer'},
@@ -22293,8 +22293,8 @@ function renderGmpLogSection(defId){
   const cols = def.summaryCols;
   return `
   <div class="toolbar">
-    <div></div>
-    <button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button>
+    <div>${entries.length ? gmpPrintBtn(`data-gmp-log-print-list="${defId}"`, 'Print list') : ''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${gmpPrintBtn(`data-gmp-log-print-blank="${defId}"`, 'Print blank form')}<button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button></div>
   </div>
   <div class="panel">
     ${entries.length===0 ? `<div class="empty-state">No entries yet.</div>` : `
@@ -22306,6 +22306,7 @@ function renderGmpLogSection(defId){
           ${cols.map(c=>`<td>${esc(gmpLogSummaryCell(c, e.data, e.at))}</td>`).join('')}
           <td class="row-actions">
             <button class="btn btn-sm" data-gmp-log-open="${e.id}" data-gmp-log-def="${defId}">Open</button>
+            ${gmpPrintBtn(`data-gmp-log-print="${e.id}"`, 'Print')}
             ${can('gmp_delete')?`<button class="btn btn-sm btn-danger" data-gmp-log-delete="${e.id}">Delete</button>`:''}
           </td>
         </tr>`).join('')}
@@ -22318,7 +22319,7 @@ function renderGmpCalibrationRegistry(){
   const rows = state.gmpCalibrationInstruments||[];
   return `
   <div class="toolbar">
-    <div></div>
+    <div>${rows.length ? gmpPrintBtn('id="btn-gmp-cal-print"', 'Print list') : ''}</div>
     <button type="button" class="btn btn-primary" id="btn-gmp-cal-new">+ Add instrument</button>
   </div>
   <div class="panel">
@@ -22356,7 +22357,7 @@ function renderGmpMaintenanceGrid(){
       <div style="font-weight:600;font-size:13px;min-width:50px;text-align:center;">${year}</div>
       <button type="button" class="btn btn-sm" data-gmp-maint-year="1">Next ›</button>
     </div>
-    <button type="button" class="btn btn-primary" id="btn-gmp-machine-new">+ Add machine</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${machines.length ? gmpPrintBtn('id="btn-gmp-maint-print"', 'Print year') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-machine-new">+ Add machine</button></div>
   </div>
   <div class="hint" style="margin:0 0 10px;">Click a week cell to mark preventive maintenance done for that machine that week. Changes save automatically.</div>
   ${machines.length===0 ? `<div class="empty-state">No machines added yet.</div>` : `
@@ -22405,7 +22406,7 @@ function renderGmpPestSection(){
       <div style="font-weight:600;font-size:13px;min-width:120px;text-align:center;">${MONTH_NAMES[month-1]} ${year}</div>
       <button type="button" class="btn btn-sm" id="btn-gmp-pest-next">Next ›</button>
     </div>
-    <button type="button" class="btn btn-primary" id="btn-gmp-pestpoint-new">+ Add point</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${points.length ? gmpPrintBtn('id="btn-gmp-pest-print"', 'Print month') : ''}<button type="button" class="btn btn-primary" id="btn-gmp-pestpoint-new">+ Add point</button></div>
   </div>
   <div class="hint" style="margin:0 0 10px;">Click a day cell to record how many of each pest were seen at that point — empty/zero shows green, any count shows red.</div>
   ${points.length===0 ? `<div class="empty-state">No pest points added yet.</div>` : `
@@ -22453,6 +22454,7 @@ function renderGmpHygieneRoster(){
     </div>
     <div class="gh-right">
       <span class="hy-sum${people.length && full===people.length ? ' ok' : ''}"><b>${full}</b> of ${people.length} fully checked</span>
+      ${people.length ? gmpPrintBtn('id="btn-gmp-hygiene-print"', 'Print day') : ''}
       ${people.length ? `<button type="button" class="btn btn-primary btn-sm" data-gmp-hygiene-allday>Mark everyone satisfied</button>` : ''}
     </div>
   </div>
@@ -22509,6 +22511,7 @@ function gmpLogEntryModal(defId, entryId){
         ${def.fields.map(f=>gmpFieldHtml(f, entry?entry.data:null)).join('')}
         <div class="modal-actions">
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
+          ${gmpPrintBtn('id="btn-gmp-log-print-inline"', 'Print')}
           ${entry&&can('gmp_delete')?`<button type="button" class="btn btn-danger" id="btn-gmp-log-delete-inline" data-id="${entry.id}">Delete</button>`:''}
           <button type="submit" class="btn btn-primary">${entry?'Save changes':'Add entry'}</button>
         </div>
@@ -22915,6 +22918,164 @@ function printGmpChecklistReport(all){
   waitForPrintAreaImages(area).then(()=>window.print());
 }
 const GMP_WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+/* ===================== GMP documents: PRINT every document, like the cleaning report (owner, 2026-12-08: "All Documents should be printed inside documents, like we did in cleaning") =====================
+   Same permission (`gmp_print_reports`) and same pattern as printGmpChecklistReport: the sheet is written into #print-area, a temporary @page rule is added and window.print() is called.
+   Inspections / Maintenance / Customer feedback LOGS: "Print list" (register of every entry) + "Print" on a row and in the entry window (the full form; the window prints what is typed, so an EMPTY form prints blank to fill by hand).
+   Employee Health & Hygiene: "Print day". Preventive Maintenance: "Print year". Calibration Schedule: "Print list". Pest Control: "Print month". All A4, one page each where the data allows. */
+const GMP_PRINT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>';
+function gmpPrintBtn(attrs, label, primary){ return can('gmp_print_reports') ? `<button type="button" class="btn btn-sm${primary?' btn-primary':''}" ${attrs}>${GMP_PRINT_ICON}${esc(label)}</button>` : ''; }
+function gmpRepHead(kind, title, sub){
+  return `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10mm;border-bottom:.6mm solid #16213B;padding-bottom:2mm;margin-bottom:3mm;">
+    <div><div style="font-family:'Fraunces',Georgia,serif;font-size:15pt;font-weight:600;">Audrey Care (Pvt) Ltd.</div><div style="font-size:8pt;letter-spacing:.08em;text-transform:uppercase;color:#56627C;margin-top:.5mm;">${esc(kind)}</div></div>
+    <div style="text-align:right;"><div style="font-size:13pt;font-weight:800;">${esc(title)}</div>${sub ? `<div style="font-size:10pt;font-weight:600;color:#56627C;">${esc(sub)}</div>` : ''}</div>
+  </div>`;
+}
+function gmpRepFoot(){ return `<div style="margin-top:3mm;font-size:6.5pt;color:#8792AA;">Printed ${esc(fmtDateTime(new Date().toISOString()))}${state.session ? ' by '+esc(state.session.name) : ''}</div>`; }
+function gmpSignLines(items){ return `<div style="display:flex;gap:9mm;margin-top:6mm;font-size:8pt;">${items.map(it=>`<div style="flex:1;"><div style="min-height:8mm;border-bottom:.3mm solid #16213B;font-size:9pt;padding-top:3mm;">${esc(it[1]||'')}</div><div style="color:#6B7690;font-size:7pt;">${esc(it[0])}</div></div>`).join('')}</div>`; }
+function gmpPrintDoc(html, o){
+  if(!can('gmp_print_reports')) return;
+  o = o || {};
+  const area = document.getElementById('print-area'); if(!area) return;
+  area.innerHTML = `<section class="gmp-rep" style="font-family:'Inter',system-ui,sans-serif;color:#16213B;">${html}</section>`;
+  let st = document.getElementById('gmp-report-page'); if(st) st.remove();
+  st = document.createElement('style'); st.id = 'gmp-report-page';
+  st.textContent = '@page{size:A4 '+(o.landscape?'landscape':'portrait')+';margin:8mm}@media print{.gmp-rep{page-break-after:auto;break-after:auto}.gmp-rep tr{break-inside:avoid;page-break-inside:avoid}}';
+  document.head.appendChild(st);
+  const clean = ()=>{ const e = document.getElementById('gmp-report-page'); if(e) e.remove(); window.removeEventListener('afterprint', clean); };
+  window.addEventListener('afterprint', clean);
+  if(o.log) logActivity('Printed '+o.log);
+  waitForPrintAreaImages(area).then(()=>window.print());
+}
+const GMP_TD = 'border:.3pt solid #9AA3B5;padding:1.2mm 2mm;font-size:8.5pt;vertical-align:top;';
+const GMP_TH = 'border:.3pt solid #9AA3B5;padding:1.2mm 2mm;font-size:8pt;text-align:left;background:#E9EDF6;';
+function gmpFieldValueText(f, v){
+  if(f.type==='date') return v ? fmtDate(v) : '';
+  return v==null ? '' : String(v);
+}
+// ONE log entry as a printed form. `data` null = a BLANK form to fill in by hand.
+function gmpLogFormHtml(def, data, at){
+  const d = data || {}, blank = !data;
+  const box = (label, value, wide) => `<div style="${wide?'grid-column:1 / -1;':''}"><div style="font-size:7pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6B7690;">${esc(label)}</div><div style="border-bottom:.3mm solid #16213B;min-height:6.5mm;font-size:9.5pt;padding:1mm 0 .6mm;">${esc(value)}</div></div>`;
+  const simple = [], parts = [];
+  const flush = () => { if(simple.length){ parts.push(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:3mm 8mm;margin:3mm 0;">${simple.join('')}</div>`); simple.length = 0; } };
+  def.fields.forEach(f=>{
+    const v = d[f.key];
+    if(['text','date','select','yesno'].includes(f.type)){ simple.push(box(f.label, gmpFieldValueText(f, v))); return; }
+    flush();
+    if(f.type==='textarea'){ parts.push(`<div style="margin:3mm 0;"><div style="font-size:7pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6B7690;margin-bottom:1mm;">${esc(f.label)}</div><div style="border:.3pt solid #9AA3B5;min-height:${blank?20:11}mm;padding:1.5mm 2mm;font-size:9.5pt;line-height:1.45;">${esc(v||'')}</div></div>`); return; }
+    const title = `<div style="font-size:8pt;font-weight:800;margin:3.5mm 0 1.2mm;">${esc(f.label)}</div>`;
+    if(f.type==='yesnolist'){
+      parts.push(title+`<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${GMP_TH}">Item</th><th style="${GMP_TH}width:16mm;text-align:center;">Yes</th><th style="${GMP_TH}width:16mm;text-align:center;">No</th></tr></thead><tbody>${f.items.map((it,i)=>{ const x = v && v[i]; return `<tr><td style="${GMP_TD}">${i+1}. ${esc(it)}</td><td style="${GMP_TD}text-align:center;font-weight:800;color:#17653A;">${x==='Yes'?'✓':''}</td><td style="${GMP_TD}text-align:center;font-weight:800;color:#A32A24;">${x==='No'?'✓':''}</td></tr>`; }).join('')}</tbody></table>`); return;
+    }
+    if(f.type==='ratinglist'){
+      parts.push(title+`<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${GMP_TH}">Question</th><th style="${GMP_TH}width:44mm;">Rating</th></tr></thead><tbody>${f.items.map((it,i)=>{ const x = v && v[i]; return `<tr><td style="${GMP_TD}">${i+1}. ${esc(it)}</td><td style="${GMP_TD}font-weight:700;">${x ? esc(x+' - '+(GMP_RATING_LABELS[x]||'')) : ''}</td></tr>`; }).join('')}</tbody></table>`); return;
+    }
+    if(f.type==='checkboxgroup'){
+      parts.push(title+`<div style="display:flex;flex-wrap:wrap;gap:1.5mm 7mm;font-size:9pt;">${f.items.map((it,i)=>`<span><span style="display:inline-block;width:3.6mm;height:3.6mm;border:.3mm solid #16213B;vertical-align:-.6mm;margin-right:1.5mm;text-align:center;line-height:3.4mm;font-size:8pt;font-weight:800;">${v && v[i] ? '✓' : ''}</span>${esc(it)}</span>`).join('')}</div>`); return;
+    }
+    if(f.type==='conditionlist'){
+      parts.push(title+`<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${GMP_TH}">Area</th><th style="${GMP_TH}width:14mm;text-align:center;">Good</th><th style="${GMP_TH}width:14mm;text-align:center;">Bad</th><th style="${GMP_TH}width:60mm;">Corrective action</th></tr></thead><tbody>${f.items.map((it,i)=>{ const r = (v && v[i]) || {}; return `<tr><td style="${GMP_TD}">${i+1}. ${esc(it)}</td><td style="${GMP_TD}text-align:center;font-weight:800;color:#17653A;">${r.condition==='Good'?'✓':''}</td><td style="${GMP_TD}text-align:center;font-weight:800;color:#A32A24;">${r.condition==='Bad'?'✓':''}</td><td style="${GMP_TD}">${esc(r.action||'')}</td></tr>`; }).join('')}</tbody></table>`); return;
+    }
+  });
+  flush();
+  return gmpRepHead('GMP document', def.name, blank ? 'Blank form' : (at ? 'Recorded '+fmtDate(at) : '')) + parts.join('') + gmpRepFoot();
+}
+function gmpLogRegisterHtml(def){
+  const entries = gmpLogEntriesFor(def.id), cols = def.summaryCols;
+  return gmpRepHead('GMP register', def.name, entries.length+' entr'+(entries.length===1?'y':'ies'))
+    + `<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${GMP_TH}width:9mm;">#</th>${cols.map(c=>`<th style="${GMP_TH}">${esc(GMP_LOG_COLUMN_LABELS[c]||c)}</th>`).join('')}</tr></thead><tbody>${entries.length ? entries.map((e,i)=>`<tr><td style="${GMP_TD}color:#6B7690;">${i+1}</td>${cols.map(c=>`<td style="${GMP_TD}">${esc(gmpLogSummaryCell(c, e.data, e.at))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length+1}" style="${GMP_TD}color:#6B7690;">No entries yet.</td></tr>`}</tbody></table>`
+    + gmpRepFoot();
+}
+function printGmpLogList(defId){ const def = gmpLogDefById(defId); if(!def) return; gmpPrintDoc(gmpLogRegisterHtml(def), {landscape:true, log:'the register of '+def.name}); }
+function printGmpLogEntry(entryId){
+  const e = (state.gmpLogEntries||[]).find(x=>x.id===entryId); if(!e) return;
+  const def = gmpLogDefById(e.defId); if(!def) return;
+  gmpPrintDoc(gmpLogFormHtml(def, e.data||{}, e.at), {log:'a '+def.name+' entry'});
+}
+function printGmpLogFormFromWindow(){
+  const form = document.getElementById('form-gmp-log'); if(!form) return;
+  const def = gmpLogDefById(form.dataset.def); if(!def) return;
+  const data = readGmpFieldsFromForm(form, def);
+  const empty = Object.values(data).every(v=> v==='' || (v && typeof v==='object' && Object.values(v).every(x=> x==='' || x===false || (x && typeof x==='object' && !x.condition && !x.action))));
+  const entry = form.dataset.entryId ? (state.gmpLogEntries||[]).find(x=>x.id===form.dataset.entryId) : null;
+  gmpPrintDoc(gmpLogFormHtml(def, empty ? null : data, entry ? entry.at : null), {log: empty ? 'a blank '+def.name+' form' : 'a '+def.name+' form'});
+}
+function gmpHygieneDayHtml(date){
+  const roster = gmpHygieneRosterFor(date), people = gmpHygienePeople(date, roster), N = GMP_HYGIENE_CHECKS.length;
+  const o = new Date(date+'T00:00:00'), dateText = isNaN(o) ? date : `${GMP_WEEKDAYS[o.getDay()]} ${o.getDate()} ${MONTH_NAMES[o.getMonth()]} ${o.getFullYear()}`;
+  const doneOf = id => { const e = roster && roster.entries[id]; return e ? GMP_HYGIENE_CHECKS.filter((_,i)=>e.checks[i]).length : 0; };
+  const full = people.filter(p=>doneOf(p.id)===N).length;
+  const rowH = people.length > 22 ? 6 : 7.6;
+  return gmpRepHead('GMP inspection — daily roster', 'Employee Health & Hygiene', dateText)
+    + `<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:8mm;"><col style="width:46mm;">${GMP_HYGIENE_CHECKS.map(()=>'<col style="width:11mm;">').join('')}<col style="width:14mm;"><col></colgroup>
+      <thead><tr><th style="${GMP_TH}text-align:center;">#</th><th style="${GMP_TH}">Staff</th>${GMP_HYGIENE_CHECKS.map((c,i)=>`<th style="${GMP_TH}text-align:center;">${i+1}</th>`).join('')}<th style="${GMP_TH}text-align:center;">Done</th><th style="${GMP_TH}">Remarks</th></tr></thead>
+      <tbody>${people.length ? people.map((p,i)=>{ const e = (roster && roster.entries[p.id]) || {checks:{}, remarks:''}, n = doneOf(p.id); return `<tr style="height:${rowH}mm;"><td style="${GMP_TD}text-align:center;color:#6B7690;">${i+1}</td><td style="${GMP_TD}font-weight:700;">${esc(p.name)}${p.gone ? ' <span style="font-weight:400;color:#8792AA;font-size:6.5pt;">(no longer on the Staff list)</span>' : ''}</td>${GMP_HYGIENE_CHECKS.map((c,k)=>e.checks[k] ? `<td style="${GMP_TD}text-align:center;background:#CDEBD6;color:#17653A;font-weight:800;">✓</td>` : `<td style="${GMP_TD}"></td>`).join('')}<td style="${GMP_TD}text-align:center;font-weight:700;${n===N?'color:#17653A;':n?'color:#8A5A0A;':'color:#8792AA;'}">${n}/${N}</td><td style="${GMP_TD}font-size:7.5pt;">${esc(e.remarks||'')}</td></tr>`; }).join('') : `<tr><td colspan="${N+4}" style="${GMP_TD}color:#6B7690;">No staff on the Staff list.</td></tr>`}</tbody></table>
+    <div style="display:flex;gap:7mm;align-items:flex-start;margin-top:3mm;">
+      <div style="flex:1;"><div style="font-size:7pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6B7690;margin-bottom:1mm;">What is checked</div><ol style="columns:2;column-gap:8mm;margin:0;padding:0 0 0 4mm;font-size:8pt;line-height:1.5;">${GMP_HYGIENE_CHECKS.map(c=>`<li style="break-inside:avoid;">${esc(c)}</li>`).join('')}</ol></div>
+      <div style="flex:none;font-size:8.5pt;line-height:1.6;min-width:48mm;"><div><b>${full}</b> of ${people.length} fully checked</div></div>
+    </div>
+    ${gmpSignLines([['Checked by', roster ? roster.checkedBy : ''], ['Approved by', roster ? roster.approvedBy : '']])}
+    ${gmpRepFoot()}`;
+}
+function printGmpHygieneDay(){ const date = state.filters.gmpHygieneDate || todayStr(); gmpPrintDoc(gmpHygieneDayHtml(date), {landscape:true, log:'the Employee Health & Hygiene roster of '+date}); }
+function gmpMaintenanceYearHtml(year){
+  const machines = state.gmpMaintenanceMachines||[];
+  let doneAll = 0;
+  const rows = machines.map(m=>{
+    const e = gmpMaintenanceEntryFor(m.id, year), cells = e ? e.cells : {};
+    let n = 0; const tds = MONTH_NAMES.map((_,mi)=>[1,2,3,4].map(w=>{ const on = !!cells[(mi+1)+'_'+w]; if(on) n++; return on ? `<td style="border:.3pt solid #9AA3B5;background:#CDEBD6;color:#17653A;text-align:center;font-weight:800;font-size:7pt;">✓</td>` : `<td style="border:.3pt solid #9AA3B5;"></td>`; }).join('')).join('');
+    doneAll += n;
+    return `<tr style="height:8mm;"><td style="${GMP_TD}font-weight:700;">${esc(m.name)}${m.machineNo ? ` <span style="font-weight:400;color:#6B7690;">(${esc(m.machineNo)})</span>` : ''}</td>${tds}<td style="${GMP_TD}text-align:center;font-weight:700;">${n}</td></tr>`;
+  }).join('');
+  return gmpRepHead('GMP maintenance — preventive maintenance plan', 'Preventive Maintenance', String(year))
+    + (machines.length ? `<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:44mm;">${'<col>'.repeat(48)}<col style="width:11mm;"></colgroup>
+      <thead><tr><th rowspan="2" style="${GMP_TH}">Machine</th>${MONTH_NAMES.map(m=>`<th colspan="4" style="${GMP_TH}text-align:center;padding:.8mm 0;">${m.slice(0,3)}</th>`).join('')}<th rowspan="2" style="${GMP_TH}text-align:center;padding:.5mm;">Done</th></tr>
+      <tr>${MONTH_NAMES.map(()=>[1,2,3,4].map(w=>`<th style="border:.3pt solid #9AA3B5;background:#F3F5FA;font-size:5.5pt;text-align:center;padding:.4mm 0;">W${w}</th>`).join('')).join('')}</tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div style="margin-top:3mm;font-size:8.5pt;">Machines: <b>${machines.length}</b> &nbsp; Weekly checks marked done in ${year}: <b>${doneAll}</b> of ${machines.length*48} <span style="color:#6B7690;font-size:7.5pt;">&nbsp;✓ done</span></div>`
+      : `<div style="color:#6B7690;">No machines added yet.</div>`)
+    + gmpSignLines([['Prepared by',''], ['Reviewed by (name, signature)',''], ['Date','']]) + gmpRepFoot();
+}
+function printGmpMaintenanceYear(){ const year = state.filters.gmpMaintenanceYear || new Date().getFullYear(); gmpPrintDoc(gmpMaintenanceYearHtml(year), {landscape:true, log:'the preventive maintenance plan of '+year}); }
+function gmpCalibrationListHtml(){
+  const rows = state.gmpCalibrationInstruments||[];
+  const stat = r => { const s = calibrationDueStatus(r.nextCalibration); return s==='overdue' ? ['Overdue','#A32A24','#F5C9C5'] : s==='soon' ? ['Due within 30 days','#8A5A0A','#F7E0B0'] : s==='ok' ? ['OK','#17653A',''] : ['—','#8792AA','']; };
+  const over = rows.filter(r=>calibrationDueStatus(r.nextCalibration)==='overdue').length, soon = rows.filter(r=>calibrationDueStatus(r.nextCalibration)==='soon').length;
+  return gmpRepHead('GMP maintenance — calibration schedule', 'Calibration Schedule', rows.length+' instrument'+(rows.length===1?'':'s'))
+    + `<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="${GMP_TH}width:9mm;">#</th><th style="${GMP_TH}">Equipment</th><th style="${GMP_TH}">Location</th><th style="${GMP_TH}">Type</th><th style="${GMP_TH}">Frequency</th><th style="${GMP_TH}">Last calibrated</th><th style="${GMP_TH}">Next calibration</th><th style="${GMP_TH}">Status</th></tr></thead><tbody>${rows.length ? rows.map((r,i)=>{ const s = stat(r); return `<tr><td style="${GMP_TD}color:#6B7690;">${i+1}</td><td style="${GMP_TD}font-weight:700;">${esc(r.name)}</td><td style="${GMP_TD}">${esc(r.location)||'—'}</td><td style="${GMP_TD}">${esc(r.type)||'—'}</td><td style="${GMP_TD}">${esc(r.frequency)||'—'}</td><td style="${GMP_TD}">${r.lastCalibrated ? fmtDate(r.lastCalibrated) : '—'}</td><td style="${GMP_TD}">${r.nextCalibration ? fmtDate(r.nextCalibration) : '—'}</td><td style="${GMP_TD}font-weight:700;color:${s[1]};${s[2]?'background:'+s[2]+';':''}">${s[0]}</td></tr>`; }).join('') : `<tr><td colspan="8" style="${GMP_TD}color:#6B7690;">No instruments added yet.</td></tr>`}</tbody></table>
+    <div style="margin-top:3mm;font-size:8.5pt;"><b style="color:#A32A24;">${over}</b> overdue &nbsp; <b style="color:#8A5A0A;">${soon}</b> due within 30 days</div>
+    ${gmpSignLines([['Prepared by',''], ['Reviewed by (name, signature)',''], ['Date','']])}${gmpRepFoot()}`;
+}
+function printGmpCalibrationList(){ gmpPrintDoc(gmpCalibrationListHtml(), {landscape:true, log:'the calibration schedule'}); }
+function gmpPestMonthHtml(y, m){
+  const points = state.gmpPestPoints||[], entry = gmpPestEntryFor(y, m), cells = entry ? entry.cells : {};
+  const dim = new Date(y, m, 0).getDate(), days = Array.from({length:dim}, (_,i)=>i+1);
+  const wk = d => { const g = new Date(y, m-1, d).getDay(); return g===0 || g===6; };
+  const wd = d => ['S','M','T','W','T','F','S'][new Date(y, m-1, d).getDay()];
+  const byType = {}; GMP_PEST_TYPES.forEach(t=>byType[t.key]=0); let grand = 0;
+  const rows = points.map(p=>{
+    let tot = 0;
+    const tds = days.map(d=>{ const c = cells[p.id+'_'+d]; const n = c ? Object.values(c).reduce((s,x)=>s+(Number(x)||0),0) : 0; if(c) GMP_PEST_TYPES.forEach(t=>{ byType[t.key] += Number(c[t.key])||0; }); tot += n; return n>0 ? `<td style="border:.3pt solid #9AA3B5;background:#F5C9C5;color:#A32A24;text-align:center;font-weight:800;font-size:7.5pt;">${n}</td>` : `<td style="border:.3pt solid #9AA3B5;${wk(d)?'background:#F1F2F6;':''}"></td>`; }).join('');
+    grand += tot;
+    return `<tr style="height:8mm;"><td style="${GMP_TD}font-weight:700;">${esc(p.name)}</td>${tds}<td style="${GMP_TD}text-align:center;font-weight:700;">${tot||''}</td></tr>`;
+  }).join('');
+  const types = GMP_PEST_TYPES.filter(t=>byType[t.key]>0);
+  return gmpRepHead('GMP — pest control monitoring', 'Pest Control Monitoring', MONTH_NAMES[m-1]+' '+y)
+    + (points.length ? `<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><colgroup><col style="width:34mm;">${days.map(()=>'<col>').join('')}<col style="width:11mm;"></colgroup>
+      <thead><tr style="background:#E9EDF6;"><th style="${GMP_TH}">Point</th>${days.map(d=>`<th style="border:.3pt solid #9AA3B5;font-size:7.5pt;padding:.3mm 0;text-align:center;${wk(d)?'background:#DDE2EE;':''}">${d}<div style="font-size:5.5pt;font-weight:600;color:#6B7690;">${wd(d)}</div></th>`).join('')}<th style="${GMP_TH}text-align:center;padding:.5mm;">Total</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="display:flex;gap:8mm;align-items:flex-start;margin-top:3mm;font-size:8.5pt;">
+        <div style="flex:none;min-width:70mm;"><div style="font-size:7pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6B7690;margin-bottom:.8mm;">Summary</div><div>Total sightings: <b style="color:${grand?'#A32A24':'#17653A'};">${grand}</b>${grand ? '' : ' — none this month'}</div>${types.length ? `<div style="margin-top:.8mm;">${types.map(t=>`${esc(t.label)} <b>${byType[t.key]}</b>`).join(' &nbsp; ')}</div>` : ''}<div style="margin-top:1mm;color:#56627C;font-size:7.5pt;">Red cell = pests seen at that point on that day (the number). Blank = none.</div></div>
+        <div style="flex:1;"><div style="font-size:7pt;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#6B7690;margin-bottom:.8mm;">Remarks</div><div style="border:.3pt solid #9AA3B5;min-height:12mm;padding:1.5mm 2mm;font-size:8.5pt;">${esc(entry ? entry.remarks||'' : '')}</div></div>
+      </div>
+      ${gmpSignLines([['Observed by (Cleaning Staff)', entry ? entry.observedBy : ''], ['Checked by (Production Supervisor)', entry ? entry.checkedBy : '']])}`
+      : `<div style="color:#6B7690;">No pest points added yet.</div>`)
+    + gmpRepFoot();
+}
+function printGmpPestMonth(){
+  const now = new Date(), per = state.filters.gmpPestPeriod; let y = now.getFullYear(), m = now.getMonth()+1;
+  if(per && /^\d{4}-\d{1,2}$/.test(per)) [y, m] = per.split('-').map(Number);
+  gmpPrintDoc(gmpPestMonthHtml(y, m), {landscape:true, log:'the pest control monitoring of '+MONTH_NAMES[m-1]+' '+y});
+}
 // TODAY FOCUS (owner picked design 2 of 10 image samples, 2026-12-05: "need this"): the chosen day's tasks with an OK / Not OK / Re-Do switch each, the sign-off rows of that day, and a month strip to pick the day.
 function gmpDayViewHtml(checklistId, def, year, month, day, entry, ctx){
   const cells = entry ? entry.cells : {};
@@ -32707,6 +32868,14 @@ function attachShellHandlers(){
       message:"This permanently removes it from the log.", onConfirm: async ()=>{ await deleteGmpLogEntry(id); } });
   };
   if(byIdEl('form-gmp-log')) byIdEl('form-gmp-log').addEventListener('submit', saveGmpLogForm);
+  document.querySelectorAll('[data-gmp-log-print-list]').forEach(b=>b.addEventListener('click', ()=>printGmpLogList(b.dataset.gmpLogPrintList)));
+  document.querySelectorAll('[data-gmp-log-print]').forEach(b=>b.addEventListener('click', ()=>printGmpLogEntry(b.dataset.gmpLogPrint)));
+  document.querySelectorAll('[data-gmp-log-print-blank]').forEach(b=>b.addEventListener('click', ()=>{ const def = gmpLogDefById(b.dataset.gmpLogPrintBlank); if(def) gmpPrintDoc(gmpLogFormHtml(def, null, null), {log:'a blank '+def.name+' form'}); }));
+  if(byIdEl('btn-gmp-log-print-inline')) byIdEl('btn-gmp-log-print-inline').onclick = printGmpLogFormFromWindow;
+  if(byIdEl('btn-gmp-cal-print')) byIdEl('btn-gmp-cal-print').onclick = printGmpCalibrationList;
+  if(byIdEl('btn-gmp-maint-print')) byIdEl('btn-gmp-maint-print').onclick = printGmpMaintenanceYear;
+  if(byIdEl('btn-gmp-pest-print')) byIdEl('btn-gmp-pest-print').onclick = printGmpPestMonth;
+  if(byIdEl('btn-gmp-hygiene-print')) byIdEl('btn-gmp-hygiene-print').onclick = printGmpHygieneDay;
 
   // GMP: Calibration Schedule registry
   if(byIdEl('btn-gmp-cal-new')) byIdEl('btn-gmp-cal-new').onclick = ()=>openModal('gmpcal:new');

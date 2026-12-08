@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
-<meta name="app-build" content="20261208130324">
+<meta name="app-build" content="20261208132407">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -1074,6 +1074,23 @@ html{ visibility:hidden; }
   .gh-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
   .gh-ctl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 18px;padding:12px 18px;}
   @media (max-width:760px){ .gh-ban{padding:12px 12px 0;} .gh-title{font-size:19px;} .gh-ban-r{width:100%;padding-top:0;} .gh-ctl{padding:10px 12px;} .gh-ctl .gh-seg{flex:1;}.gh-ctl .gh-seg button{flex:1;} .gh-meta3{gap:6px 18px;} }
+  /* Documents entry windows = "Form 1" (owner picked it from 5 previews, 2026-12-08): light-blue title band, two-column fields, Yes | No / Good | Bad switches with a progress line, pinned Cancel / Add entry */
+  .modal.gf-modal{padding:0;}.gf-band{background:#BCD3F6;padding:16px 26px 14px;position:sticky;top:0;z-index:3;}
+  .gf-kick{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#2B4FB3;}.gf-band h2{margin:2px 0 0;font-size:21px;line-height:1.2;}
+  .gf-modal form{padding:18px 26px 0;}.gf-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;}.gf-grid .field{margin-bottom:12px;min-width:0;}.gf-grid .gf-full{grid-column:1/-1;}
+  .gf-grid .field>label{font-size:11.5px;font-weight:700;color:#4B5A7C;}
+  .gf-list-head{display:flex;justify-content:space-between;align-items:baseline;}.gf-list-head label{font-size:14px !important;font-weight:800 !important;color:var(--ink) !important;}.gf-prog-t{font-size:12px;color:var(--muted);}.gf-prog-t b{color:var(--ink);}
+  .gf-prog{height:4px;background:#E4EEFD;border-radius:4px;margin:6px 0 4px;}.gf-prog i{display:block;height:4px;background:var(--accent);border-radius:4px;width:0;transition:width .2s;}
+  .gf-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #EDF1F9;}.gf-prog + .gf-row{border-top:0;}.gf-row-l{font-size:13px;flex:1;min-width:0;}
+  .gf-row-cond{flex-wrap:wrap;}.gf-row-cond .gf-act{flex:1 1 100%;order:3;}
+  .gf-segwrap select.gf-sel{display:none;}.gf-seg{display:inline-flex;background:#EEF2FA;border-radius:10px;padding:3px;gap:2px;flex:none;}
+  .gf-b{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:#6B7896;padding:6px 15px;border-radius:8px;cursor:pointer;min-width:52px;}
+  .gf-b:hover{background:#fff;color:var(--ink);}.gf-b.y.on{background:#2F9E63;color:#fff;}.gf-b.n.on{background:#D2483F;color:#fff;}.gf-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+  .gf-field-half .gf-seg,.gf-half .gf-seg{margin-top:2px;}
+  .gf-rate{width:170px !important;flex:none;}
+  .gf-chips{display:flex;flex-wrap:wrap;gap:8px;}.gf-chip{display:inline-flex;align-items:center;gap:7px;background:#F4F8FE;border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;margin:0;}.gf-chip:has(input:checked){background:#E4EEFD;border-color:var(--accent);color:var(--dp,#1F46B8);font-weight:700;}
+  .gf-foot{position:sticky;bottom:0;background:#FBFCFF;border-top:1px solid var(--border);margin:6px -26px 0;padding:14px 26px;z-index:2;}
+  @media (max-width:560px){ .gf-band{padding:14px 18px 12px;}.gf-modal form{padding:14px 18px 0;}.gf-grid{grid-template-columns:1fr;}.gf-foot{margin:6px -18px 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));}.gf-rate{width:140px !important;} }
   .hy-date{border:1.5px solid var(--border);background:#F6F8FD;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;font-weight:600;}
   .hy-sum{font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:999px;background:#F1F4FB;}.hy-sum b{color:var(--ink);font-size:14px;}.hy-sum.ok{background:#E3F5EA;color:#1F7A44;}.hy-sum.ok b{color:#1F7A44;}
   .hy-search{margin:0 0 10px;}.hy-search input{width:100%;max-width:300px;padding:8px 12px;border:1.5px solid var(--border);border-radius:11px;background:#fff;font:inherit;font-size:13px;}
@@ -7803,64 +7820,66 @@ function gmpLogSummaryCell(col, data, at){
   if(/date$/i.test(col) && raw) return fmtDate(raw);
   return raw || '—';
 }
+// Yes | No (or Good | Bad) switch used in the Documents entry windows (owner picked "Form 1", 2026-12-08): the real <select> stays in the form (hidden, so saving / printing / restoring
+// a redraw read it exactly as before) and the buttons only set it. gfSegSync() paints the buttons from the selects, gfSegClick() sets them.
+function gfSegHtml(selectHtml, opts){
+  return `<span class="gf-segwrap">${selectHtml}<span class="gf-seg" role="group">${opts.map(o=>`<button type="button" class="gf-b ${o[2]}" data-gf-v="${escAttr(o[0])}">${esc(o[1])}</button>`).join('')}</span></span>`;
+}
+function gfSegSync(root){
+  (root||document).querySelectorAll('.gf-segwrap').forEach(w=>{
+    const sel = w.querySelector('select'); if(!sel) return;
+    w.querySelectorAll('.gf-b').forEach(b=>b.classList.toggle('on', b.dataset.gfV===sel.value));
+  });
+  (root||document).querySelectorAll('.gf-list').forEach(l=>{
+    const sels = [...l.querySelectorAll('select')], n = sels.length, d = sels.filter(x=>x.value).length;
+    const t = l.querySelector('.gf-prog-t'), bar = l.querySelector('.gf-prog i');
+    if(t) t.innerHTML = '<b>'+d+'</b> of '+n+' answered';
+    if(bar) bar.style.width = (n ? Math.round(d/n*100) : 0)+'%';
+  });
+}
+function gfSegClick(e){
+  const b = e.target.closest && e.target.closest('.gf-b'); if(!b) return;
+  const w = b.closest('.gf-segwrap'), sel = w && w.querySelector('select'); if(!sel) return;
+  sel.value = (sel.value===b.dataset.gfV) ? '' : b.dataset.gfV;       // pressing the chosen answer again clears it
+  sel.dispatchEvent(new Event('change', {bubbles:true}));
+  gfSegSync(b.closest('form') || document);
+}
 function gmpFieldHtml(field, data){
   const v = data ? data[field.key] : undefined;
   const todayIso = todayStr();
-  if(field.type==='text') return `<div class="field"><label>${esc(field.label)}</label><input data-gf="${field.key}" value="${escAttr(v||'')}"></div>`;
-  if(field.type==='textarea') return `<div class="field"><label>${esc(field.label)}</label><textarea data-gf="${field.key}" rows="3">${escBody(v||'')}</textarea></div>`;
-  if(field.type==='date') return `<div class="field"><label>${esc(field.label)}</label><input type="date" data-gf="${field.key}" value="${escAttr(v||todayIso)}"></div>`;
-  if(field.type==='select') return `<div class="field"><label>${esc(field.label)}</label><select data-gf="${field.key}"><option value="">—</option>${(field.options||[]).map(o=>`<option value="${escAttr(o)}" ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
-  if(field.type==='yesno') return `<div class="field"><label>${esc(field.label)}</label><select data-gf="${field.key}"><option value="">—</option><option value="Yes" ${v==='Yes'?'selected':''}>Yes</option><option value="No" ${v==='No'?'selected':''}>No</option></select></div>`;
+  if(field.type==='text') return `<div class="field gf-half"><label>${esc(field.label)}</label><input id="gf-${field.key}" data-gf="${field.key}" value="${escAttr(v||'')}"></div>`;
+  if(field.type==='textarea') return `<div class="field gf-full"><label>${esc(field.label)}</label><textarea id="gf-${field.key}" data-gf="${field.key}" rows="3">${escBody(v||'')}</textarea></div>`;
+  if(field.type==='date') return `<div class="field gf-half"><label>${esc(field.label)}</label><input type="date" id="gf-${field.key}" data-gf="${field.key}" value="${escAttr(v||todayIso)}"></div>`;
+  if(field.type==='select') return `<div class="field gf-half"><label>${esc(field.label)}</label><select id="gf-${field.key}" data-gf="${field.key}"><option value="">—</option>${(field.options||[]).map(o=>`<option value="${escAttr(o)}" ${v===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+  if(field.type==='yesno') return `<div class="field gf-half"><label>${esc(field.label)}</label>${gfSegHtml(`<select id="gf-${field.key}" data-gf="${field.key}" class="gf-sel"><option value="">—</option><option value="Yes" ${v==='Yes'?'selected':''}>Yes</option><option value="No" ${v==='No'?'selected':''}>No</option></select>`, [['Yes','Yes','y'],['No','No','n']])}</div>`;
   if(field.type==='yesnolist') return `
-    <div class="field"><label>${esc(field.label)}</label>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${field.items.map((label,i)=>`
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:6px;padding:7px 10px;">
-          <span style="font-size:12.5px;">${esc(label)}</span>
-          <select data-gf="${field.key}" data-gf-idx="${i}" style="width:90px;flex-shrink:0;">
-            <option value="">—</option>
-            <option value="Yes" ${v&&v[i]==='Yes'?'selected':''}>Yes</option>
-            <option value="No" ${v&&v[i]==='No'?'selected':''}>No</option>
-          </select>
-        </div>`).join('')}
-      </div>
+    <div class="field gf-full gf-list" data-gf-list="${field.key}"><div class="gf-list-head"><label>${esc(field.label)}</label><span class="gf-prog-t"></span></div><div class="gf-prog"><i></i></div>
+      ${field.items.map((label,i)=>`
+      <div class="gf-row"><span class="gf-row-l">${esc(label)}</span>${gfSegHtml(`<select id="gf-${field.key}-${i}" data-gf="${field.key}" data-gf-idx="${i}" class="gf-sel"><option value="">—</option><option value="Yes" ${v&&v[i]==='Yes'?'selected':''}>Yes</option><option value="No" ${v&&v[i]==='No'?'selected':''}>No</option></select>`, [['Yes','Yes','y'],['No','No','n']])}</div>`).join('')}
     </div>`;
   if(field.type==='ratinglist') return `
-    <div class="field"><label>${esc(field.label)}</label>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${field.items.map((label,i)=>`
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:6px;padding:7px 10px;">
-          <span style="font-size:12.5px;flex:1;">${esc(label)}</span>
-          <select data-gf="${field.key}" data-gf-idx="${i}" style="width:160px;flex-shrink:0;">
-            <option value="">—</option>
-            ${[5,4,3,2,1].map(n=>`<option value="${n}" ${v&&v[i]===String(n)?'selected':''}>${n} - ${GMP_RATING_LABELS[n]}</option>`).join('')}
-          </select>
-        </div>`).join('')}
-      </div>
+    <div class="field gf-full gf-list" data-gf-list="${field.key}"><div class="gf-list-head"><label>${esc(field.label)}</label><span class="gf-prog-t"></span></div><div class="gf-prog"><i></i></div>
+      ${field.items.map((label,i)=>`
+      <div class="gf-row"><span class="gf-row-l">${esc(label)}</span>
+        <select id="gf-${field.key}-${i}" data-gf="${field.key}" data-gf-idx="${i}" class="gf-rate">
+          <option value="">—</option>
+          ${[5,4,3,2,1].map(n=>`<option value="${n}" ${v&&v[i]===String(n)?'selected':''}>${n} - ${GMP_RATING_LABELS[n]}</option>`).join('')}
+        </select>
+      </div>`).join('')}
     </div>`;
   if(field.type==='checkboxgroup') return `
-    <div class="field"><label>${esc(field.label)}</label>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <div class="field gf-full"><label>${esc(field.label)}</label>
+      <div class="gf-chips">
         ${field.items.map((label,i)=>`
-        <label style="display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:12.5px;">
-          <input type="checkbox" data-gf="${field.key}" data-gf-idx="${i}" ${v&&v[i]?'checked':''}> ${esc(label)}
-        </label>`).join('')}
+        <label class="gf-chip"><input type="checkbox" id="gf-${field.key}-${i}" data-keepchk="gf-${field.key}-${i}" data-gf="${field.key}" data-gf-idx="${i}" ${v&&v[i]?'checked':''}><span>${esc(label)}</span></label>`).join('')}
       </div>
     </div>`;
   if(field.type==='conditionlist') return `
-    <div class="field"><label>${esc(field.label)}</label>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${field.items.map((label,i)=>{ const row=(v&&v[i])||{}; return `
-        <div style="display:grid;grid-template-columns:1fr 92px 1fr;gap:8px;align-items:center;border:1px solid var(--border);border-radius:6px;padding:7px 10px;">
-          <span style="font-size:12.5px;">${esc(label)}</span>
-          <select data-gf="${field.key}" data-gf-idx="${i}" data-gf-sub="condition">
-            <option value="">—</option>
-            <option value="Good" ${row.condition==='Good'?'selected':''}>Good</option>
-            <option value="Bad" ${row.condition==='Bad'?'selected':''}>Bad</option>
-          </select>
-          <input data-gf="${field.key}" data-gf-idx="${i}" data-gf-sub="action" placeholder="Corrective action" value="${escAttr(row.action||'')}">
-        </div>`;}).join('')}
-      </div>
+    <div class="field gf-full gf-list" data-gf-list="${field.key}"><div class="gf-list-head"><label>${esc(field.label)}</label><span class="gf-prog-t"></span></div><div class="gf-prog"><i></i></div>
+      ${field.items.map((label,i)=>{ const row=(v&&v[i])||{}; return `
+      <div class="gf-row gf-row-cond"><span class="gf-row-l">${esc(label)}</span>${gfSegHtml(`<select id="gf-${field.key}-${i}-c" data-gf="${field.key}" data-gf-idx="${i}" data-gf-sub="condition" class="gf-sel"><option value="">—</option><option value="Good" ${row.condition==='Good'?'selected':''}>Good</option><option value="Bad" ${row.condition==='Bad'?'selected':''}>Bad</option></select>`, [['Good','Good','y'],['Bad','Bad','n']])}
+        <input class="gf-act" id="gf-${field.key}-${i}-a" data-gf="${field.key}" data-gf-idx="${i}" data-gf-sub="action" placeholder="Corrective action" value="${escAttr(row.action||'')}">
+      </div>`;}).join('')}
     </div>`;
   return '';
 }
@@ -14443,6 +14462,7 @@ function restoreOpenFormFields(snapshots){
   });
   // Box Count: the typed quantities are back, so bring each card's "Total N boxes" and tile highlights in step with them.
   document.querySelectorAll('.bc-modal .box-count-row').forEach(boxCountRefreshRow);
+  gfSegSync(document);   // Documents entry windows: repaint the Yes | No buttons and progress lines from the restored values
 }
 // Tracks which page last had its entrance animation played, so cards/stat boxes only
 // fade+slide in on an actual navigation — not on every re-render a keystroke or realtime
@@ -22490,16 +22510,17 @@ function hyApplySearch(){
   document.querySelectorAll('.hy-grid tbody tr[data-hy-name]').forEach(tr=>{ const ok = !q || tr.dataset.hyName.includes(q); tr.hidden = !ok; if(ok) shown++; });
   const none = document.querySelector('.hy-none'); if(none) none.hidden = !(q && !shown);
 }
+const GMP_LOG_KICKER = {inspections:'Inspections', maintenance:'Maintenance & Calibration', feedback:'Customer feedback'};
 function gmpLogEntryModal(defId, entryId){
   const def = gmpLogDefById(defId);
   const entry = entryId ? (state.gmpLogEntries||[]).find(e=>e.id===entryId) : null;
   return `
   <div class="overlay" id="overlay">
-    <div class="modal" style="max-width:560px;max-height:88vh;overflow-y:auto;">
-      <h2>${esc(def.name)}</h2>
+    <div class="modal gf-modal" style="max-width:620px;max-height:90vh;overflow-y:auto;">
+      <div class="gf-band"><div class="gf-kick">${esc(GMP_LOG_KICKER[def.card]||'Documents')}${entry?' · editing':' · new entry'}</div><h2>${esc(def.name)}</h2></div>
       <form id="form-gmp-log" data-def="${defId}" data-entry-id="${entryId||''}">
-        ${def.fields.map(f=>gmpFieldHtml(f, entry?entry.data:null)).join('')}
-        <div class="modal-actions">
+        <div class="gf-grid">${def.fields.map(f=>gmpFieldHtml(f, entry?entry.data:null)).join('')}</div>
+        <div class="modal-actions gf-foot">
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
           ${gmpPrintBtn('id="btn-gmp-log-print-inline"', 'Print')}
           ${entry&&can('gmp_delete')?`<button type="button" class="btn btn-danger" id="btn-gmp-log-delete-inline" data-id="${entry.id}">Delete</button>`:''}
@@ -32863,7 +32884,7 @@ function attachShellHandlers(){
     openConfirmModal({ title:'Delete this entry?', danger:true, confirmLabel:'Delete',
       message:"This permanently removes it from the log.", onConfirm: async ()=>{ await deleteGmpLogEntry(id); } });
   };
-  if(byIdEl('form-gmp-log')) byIdEl('form-gmp-log').addEventListener('submit', saveGmpLogForm);
+  if(byIdEl('form-gmp-log')){ const fl = byIdEl('form-gmp-log'); fl.addEventListener('submit', saveGmpLogForm); fl.addEventListener('click', gfSegClick); fl.addEventListener('change', ()=>gfSegSync(fl)); gfSegSync(fl); }
   document.querySelectorAll('[data-gmp-log-print-list]').forEach(b=>b.addEventListener('click', ()=>printGmpLogList(b.dataset.gmpLogPrintList)));
   document.querySelectorAll('[data-gmp-log-print]').forEach(b=>b.addEventListener('click', ()=>printGmpLogEntry(b.dataset.gmpLogPrint)));
   document.querySelectorAll('[data-gmp-log-print-blank]').forEach(b=>b.addEventListener('click', ()=>{ const def = gmpLogDefById(b.dataset.gmpLogPrintBlank); if(def) gmpPrintDoc(gmpLogFormHtml(def, null, null), {log:'a blank '+def.name+' form'}); }));
@@ -33590,7 +33611,7 @@ function attachShellHandlers(){
   const overlay = byIdEl('overlay');
   if(overlay) overlay.addEventListener('mousedown', e=>{
     if(e.target!==overlay) return;
-    if(state.modal && (state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
+    if(state.modal && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
     if(state.modal==='confirmaction' && state._confirmAction && state._confirmAction.sticky) return;   // a Yes / No question that needs an answer: only its own two buttons close it
     closeModal();
   });

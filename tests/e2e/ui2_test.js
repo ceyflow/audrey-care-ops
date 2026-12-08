@@ -49,24 +49,26 @@ const ADMIN_PAGES = ['dashboard', 'orders', 'customercare', 'orderinquiry', 'ble
     }, ADMIN_PAGES);
     await page.waitForTimeout(600);
     // ---- Team Members
-    const t = await page.evaluate(() => ({ cards: document.querySelectorAll('.tm-card').length, stats: [...document.querySelectorAll('.tm-stat b')].map(b => b.textContent), secs: [...document.querySelectorAll('.tm-sec-h h3')].map(h => h.textContent), edit: document.querySelectorAll('[data-edit-staff]').length, rm: document.querySelectorAll('[data-remove-staff]').length, photos: document.querySelectorAll('.staff-photo-input').length, rmPhoto: document.querySelectorAll('[data-remove-staff-photo]').length, hscroll: document.documentElement.scrollWidth > innerWidth + 1 }));
-    check('Team Members: a card per person, the numbers on top, every action present', t.cards === 4 && t.stats[0] === '4' && t.edit === 4 && t.rm === 4 && t.photos === 4 && t.rmPhoto === 1 && !t.hscroll, t);
+    const t = await page.evaluate(() => ({ rows: document.querySelectorAll('#tm-body .tm-row').length, head: document.querySelectorAll('.tm-th div').length, edit: document.querySelectorAll('#tm-body [data-edit-staff]').length, rm: document.querySelectorAll('#tm-body [data-remove-staff]').length, photos: document.querySelectorAll('#tm-body .staff-photo-input').length, hscroll: document.documentElement.scrollWidth > innerWidth + 1 }));
+    check('Team Members: a table row per person with ONE Edit button (Photo / Remove moved into the Edit window)', t.rows === 4 && t.head === 5 && t.edit === 4 && t.rm === 0 && t.photos === 0 && !t.hscroll, t);
     await page.screenshot({ path: `${OUT}/team-${vp.n}.png` });
     await page.fill('#tm-search', 'blend');
-    const f1 = await page.evaluate(() => ({ visible: [...document.querySelectorAll('.tm-card')].filter(c => c.style.display !== 'none').map(c => c.querySelector('.tm-name').textContent), secsShown: [...document.querySelectorAll('[data-tm-sec]')].filter(c => c.style.display !== 'none').length }));
-    check('search "blend" shows only Ruwan and hides the empty categories', f1.visible.join() === 'Ruwan Fernando' && f1.secsShown === 1, f1);
+    const f1 = await page.evaluate(() => ({ visible: [...document.querySelectorAll('#tm-body .tm-row')].filter(c => c.style.display !== 'none').map(c => c.querySelector('.tm-name').textContent) }));
+    check('search "blend" shows only Ruwan', f1.visible.join() === 'Ruwan Fernando', f1);
     await page.fill('#tm-search', 'zzzz');
     check('no match shows a message', await page.evaluate(() => document.getElementById('tm-nomatch').style.display !== 'none'));
     await page.fill('#tm-search', 'kamala');
-    check('search by name', await page.evaluate(() => [...document.querySelectorAll('.tm-card')].filter(c => c.style.display !== 'none').length === 1));
+    check('search by name', await page.evaluate(() => [...document.querySelectorAll('#tm-body .tm-row')].filter(c => c.style.display !== 'none').length === 1));
     await page.evaluate(() => { render(); }); await page.waitForTimeout(300);
-    check('a redraw keeps the typed search and its filter', await page.evaluate(() => document.getElementById('tm-search').value === 'kamala' && [...document.querySelectorAll('.tm-card')].filter(c => c.style.display !== 'none').length === 1));
+    check('a redraw keeps the typed search and its filter', await page.evaluate(() => document.getElementById('tm-search').value === 'kamala' && [...document.querySelectorAll('#tm-body .tm-row')].filter(c => c.style.display !== 'none').length === 1));
     await page.fill('#tm-search', '');
     await page.click('[data-edit-staff="S3"]'); await page.waitForTimeout(400);
     check('Edit opens the staff window', await page.evaluate(() => state.modal === 'staff:S3'));
     await page.evaluate(() => closeModal());
-    await page.click('[data-remove-staff-photo="S1"]'); await page.waitForTimeout(300);
-    check('the little × on a photo removes the photo', await page.evaluate(() => !state.staff[0].photo && window.__saved.includes('staff')));
+    await page.evaluate(() => openModal('staff:S1')); await page.waitForSelector('#form-add-staff [data-remove-staff-photo="S1"]');
+    await page.click('#form-add-staff [data-remove-staff-photo="S1"]'); await page.waitForTimeout(300);
+    check('"Remove photo" inside the Edit window removes the photo', await page.evaluate(() => !state.staff[0].photo && window.__saved.includes('staff')));
+    await page.evaluate(() => closeModal());
 
     // ---- Sidebar order
     await page.evaluate(() => { state.page = 'settings'; state.filters.staffTab = null; state._settingsOpenPanel = 'settings-sidebar-order'; render(); });

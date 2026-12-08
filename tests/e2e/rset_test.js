@@ -1,0 +1,36 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+for(const [w,h,name] of [[1280,900,'desktop'],[390,844,'phone']]){
+const ctx=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500,isMobile:w<500});const pg=await ctx.newPage();const errs=[];
+pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR|favicon/i.test(m.text()))errs.push(m.text())});
+await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+ state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','rnd'],permissions:{}}];state.session={name:'Vihanga',role:'Admin',staffName:'Vihanga'};state.loaded=true;state._navReplace=true;
+ const now=new Date().toISOString();const mk=(i,n,st,o)=>({id:'P'+i,name:n,stage:st,outcome:o||'',createdAt:now,history:[],log:[]});
+ state.rndProjects=[mk(1,'Aloe Gel',1),mk(2,'Hand Wash Lime',2),mk(3,'Shampoo Mint',3),mk(4,'Conditioner Rose',3),mk(5,'Body Wash Oud',3,'success'),mk(6,'Sanitizer X',3,'quarantined')];
+ state.rndChemists=[];state.filters.rndView='board';state.page='rnd';render();});
+ await pg.waitForTimeout(300);
+ const q=s=>pg.evaluate(s);
+ await q(()=>{state.filters.rndView='outcome';state.filters.rndOutcomeKind='unset';render()});await pg.waitForTimeout(200);
+ const r0=await q(()=>({cards:document.querySelectorAll('.card[data-rnd]').length,sets:[...document.querySelectorAll('[data-rnd-set]')].map(b=>b.innerText.trim())}));
+ check('Not set view: every card has Set Success + Set Quarantined buttons',r0.cards>=2&&r0.sets.filter(x=>/Set Success/.test(x)).length===r0.cards&&r0.sets.filter(x=>/Set Quarantined/.test(x)).length===r0.cards,r0);
+ const id=await q(()=>document.querySelector('[data-rnd-set="success"]').dataset.rndId);
+ await q(()=>document.querySelector('[data-rnd-set="success"]').click());await pg.waitForTimeout(250);
+ const r1=await pg.evaluate(i=>({outcome:state.rndProjects.find(p=>p.id===i).outcome,left:document.querySelectorAll('.card[data-rnd]').length,modal:state.modal}),id);
+ check('Set Success marks the product Success at once (card leaves the Not set list), no window opened',r1.outcome==='success'&&r1.left===r0.cards-1&&!r1.modal,r1);
+ await q(()=>document.querySelector('[data-rnd-set="quarantined"]').click());await pg.waitForTimeout(250);
+ check('Set Quarantined asks for a reason',await q(()=>state.modal==='promptaction'||!!document.querySelector('.modal input, .modal textarea')),await q(()=>state.modal));
+ await q(()=>{const i=document.querySelector('.modal input, .modal textarea');i.value='Smell off';const f=i.closest('form');f?f.requestSubmit():document.querySelector('.modal .btn-primary').click()});await pg.waitForTimeout(300);
+ check('after the reason: Quarantined with that reason',await q(()=>state.rndProjects.some(p=>p.outcome==='quarantined'&&p.quarantineReason==='Smell off')));
+ await q(()=>{state.filters.rndOutcomeKind='success';render()});await pg.waitForTimeout(150);
+ check('a Success card offers Quarantine (not Success again)',await q(()=>{const b=[...document.querySelectorAll('[data-rnd-set]')].map(x=>x.dataset.rndSet);return b.length>0&&b.every(x=>x==='quarantined')}));
+ await q(()=>{state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','rnd'],permissions:{rnd_edit_projects:false}}];render()});await pg.waitForTimeout(150);
+ check('a role without edit rights sees no Set buttons',await q(()=>document.querySelectorAll('[data-rnd-set]').length===0));
+ check('no page errors',errs.length===0,errs);
+ await ctx.close();}
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();server.close();process.exit(fail?1:0);})();

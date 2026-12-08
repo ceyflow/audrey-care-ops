@@ -1,0 +1,36 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFklEQVR4nGNkYPj/n4EIwESMolGFpAAA2eQEAk8Xr1gAAAAASUVORK5CYII=';
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+for(const vp of [{n:'desk',w:1100,h:800},{n:'phone',w:390,h:800}]){
+ console.log('\n=== '+vp.n);
+ const pg=await (await b.newContext({viewport:{width:vp.w,height:vp.h}})).newPage();const errs=[];
+ pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR|favicon/i.test(m.text()))errs.push(m.text())});
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ await pg.evaluate((PNG)=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','chat'],permissions:{}}];state.session={name:'Vihanga',role:'Admin',staffName:'Vihanga'};state.loaded=true;state._navReplace=true;
+  state.staff=[{id:'S1',name:'Packing',photo:PNG},{id:'S2',name:'Vihanga',photo:PNG},{id:'S3',name:'Sahansi'}];
+  const s=c2();s.booted=true;s.meId='me';s.threads=[{id:'T',kind:'team',name:'Team chat'}];s.cur='T';s.view='conv';
+  const t=Date.now(),mk=(i,sender,name,body,ago)=>({id:'M'+i,sender,sender_name:name,body,created_at:new Date(t-ago*60000).toISOString()});
+  s.msgs=[mk(1,'me','Vihanga','Start',30),mk(2,'p1','packing','ok',29),mk(3,'p1','packing','black',28),mk(4,'me','Vihanga','Start Raawana 30ml Order',20),mk(5,'p2','Sahansi','done',10),mk(6,'p3','nobody','hello',5)];
+  state.page='chat';render();},PNG);
+ await pg.waitForSelector('.wa-msg');await pg.waitForTimeout(400);
+ const r=await pg.evaluate(()=>{const rows=[...document.querySelectorAll('.wa-msg')].map(m=>({mine:m.classList.contains('wa-mine'),hasav:m.classList.contains('wa-hasav'),av:!!m.querySelector('.wa-msg-av'),img:(m.querySelector('.wa-msg-av img')||{}).src||'',init:(m.querySelector('.wa-msg-av span')||{}).textContent||'',name:(m.querySelector('.wa-sender')||{}).textContent||''}));
+   const av=document.querySelector('.wa-msg-av'),bub=document.querySelector('.wa-theirs .wa-bub');const ab=av&&av.getBoundingClientRect(),bb=bub&&bub.getBoundingClientRect();
+   return{rows,gap:ab&&bb?bb.left-ab.right:null,hs:document.documentElement.scrollWidth>innerWidth+1,htmlLen:document.querySelector('.wa-scroll').innerHTML.length}});
+ check('my messages have no picture',r.rows.filter(x=>x.mine).every(x=>!x.av&&!x.hasav),r.rows.filter(x=>x.mine).length);
+ check('first message of "packing" shows the Packing staff photo (matched ignoring capitals), as a short blob: link',r.rows[1].av&&r.rows[1].img.startsWith('blob:'),r.rows[1]);
+ check('the next message from the same person has no second picture but lines up under it',!r.rows[2].av&&r.rows[2].hasav,r.rows[2]);
+ check('a person without a photo gets a letter circle',r.rows[4].av&&r.rows[4].init.trim().length>0&&!r.rows[4].img,r.rows[4]);
+ check('a name not in the Staff list still gets a circle (no crash)',r.rows[5].av,r.rows[5]);
+ check('picture sits left of the bubble with a small gap',r.gap!==null&&r.gap>=0&&r.gap<=12,r.gap);
+ check('page HTML stays small (no photo text repeated in messages)',!/data:image/.test(await pg.evaluate(()=>document.querySelector('.wa-scroll').innerHTML)));
+ check('no horizontal scroll',!r.hs);
+ await pg.locator('.wa-scroll').screenshot({path:`chatav-${vp.n}.png`});
+ check('no page errors',errs.length===0,errs);
+}
+await b.close();server.close();console.log(`\n${pass} passed, ${fail} failed`);})();

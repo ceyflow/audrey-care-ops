@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
-<meta name="app-build" content="20261208135433">
+<meta name="app-build" content="20261208140831">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -2190,6 +2190,20 @@ html{ visibility:hidden; }
   .tm-list .tm-phone{flex:0 1 210px;}
   .tm-list .tm-acts{grid-template-columns:repeat(3,auto);flex:none;}
   @media (max-width:760px){ .tm-list .tm-card{flex-wrap:wrap;} .tm-list .tm-acts{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));} .tm-viewseg{display:none;} }
+  /* Team Members directory table ("Team 3", 2026-12-08) */
+  .tm-heading{display:flex;flex-direction:column;gap:1px;}.tm-heading h2{margin:0;font-size:20px;font-weight:800;color:var(--ink);}.tm-heading span{font-size:12.5px;color:var(--muted);}
+  .tm-table{background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+  .tm-th,.tm-row{display:grid;grid-template-columns:minmax(170px,2.2fr) minmax(130px,2.2fr) minmax(110px,1.2fr) minmax(150px,1.6fr) 64px;align-items:center;gap:12px;padding:0 18px;}
+  .tm-th{background:var(--bg,#F4F8FE);padding-top:10px;padding-bottom:10px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);}
+  .tm-row{padding-top:9px;padding-bottom:9px;border-top:1px solid #EDF1F9;font-size:13px;}.tm-row:nth-of-type(even){background:#FBFCFF;}.tm-row:hover{background:#F4F8FE;}
+  .tm-c-name{display:flex;align-items:center;gap:11px;min-width:0;}.tm-rav img,.tm-rav>span{width:34px !important;height:34px !important;font-size:13px !important;}.tm-nm{display:flex;flex-direction:column;min-width:0;}.tm-name{font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tm-sub{display:none;font-size:11.5px;color:var(--muted);font-weight:500;}
+  .tm-c i{color:#B5BFD6;font-style:normal;}.tm-c-title{color:var(--ink);}
+  .tm-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--accent-soft,#E4EEFD);color:var(--accent-dark,#1F46B8);white-space:nowrap;}
+  .tm-c-mob{display:flex;align-items:center;gap:8px;color:var(--muted);}.tm-c-mob a{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1px solid var(--border);color:var(--accent-dark);}.tm-c-mob a:hover{border-color:var(--accent);background:var(--accent-soft);}
+  .tm-c-act{text-align:right;}.tm-edit{border:0;background:transparent;font:inherit;font-weight:700;font-size:13px;color:var(--accent);cursor:pointer;padding:6px 8px;border-radius:8px;}.tm-edit:hover{background:var(--accent-soft);}
+  .tm-photo-edit{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}.tm-photo-av img,.tm-photo-av>span{width:56px !important;height:56px !important;}
+  @media (max-width:760px){ .tm-th{display:none;} .tm-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px;padding:10px 14px;} .tm-c-title,.tm-c-cat{display:none;} .tm-sub{display:block;} .tm-c-mob{grid-column:1;padding-left:45px;font-size:12px;} .tm-c-mob i{display:none;} .tm-c-act{grid-row:1;grid-column:2;} }
   .tm-sec{margin-bottom:22px;}
   .tm-sec-h{display:flex;align-items:center;gap:9px;padding-bottom:9px;margin-bottom:12px;border-bottom:1px solid var(--border);}
   .tm-sec-h h3{margin:0;font-size:15px;font-weight:800;color:var(--ink);}
@@ -23532,25 +23546,22 @@ function tmPhoneLinks(phone){
   if(n.length===9) return {tel:'+94'+n, wa:'94'+n};
   const d = raw.replace(/\D/g,''); return d.length>=8 ? {tel:(raw.startsWith('+')?'+':'')+d, wa:d} : null;
 }
-function tmMemberCard(s){
-  const canEdit = can('staff_edit'), canDel = can('staff_delete');
-  const key = (String(s.name||'')+' '+String(s.title||'')+' '+String(s.phone||'')).toLowerCase();
+// Team Members = a DIRECTORY TABLE (owner picked "Team 3: directory table" of 4 previews, 2026-12-08: "Complicated, need minimal and structured ui design"): one row per person
+// (picture + name, title, category, mobile with Call / WhatsApp), ONE action per row (Edit). Photo and Remove live inside the Edit window (staffFormModal). Same ids / data- attributes as
+// the old cards (`data-edit-staff`, `.staff-photo-input`, `data-remove-staff`, `data-remove-staff-photo`, `#tm-search`, `data-tm-cat-chip`, `#btn-new-staff`, `#btn-manage-staff-categories`).
+function tmRow(s, catLabel){
+  const canEdit = can('staff_edit');
+  const key = (String(s.name||'')+' '+String(s.title||'')+' '+String(s.phone||'')+' '+String(catLabel||'')).toLowerCase();
   const pl = s.phone ? tmPhoneLinks(s.phone) : null;
+  const mob = s.phone ? `<span>${esc(s.phone)}</span>${pl ? `<a href="tel:${escAttr(pl.tel)}" title="Call ${escAttr(s.name)}" aria-label="Call ${escAttr(s.name)}">${TM_ICON_PHONE}</a><a href="https://wa.me/${escAttr(pl.wa)}" target="_blank" rel="noopener" title="WhatsApp ${escAttr(s.name)}" aria-label="WhatsApp ${escAttr(s.name)}">${TM_ICON_WA}</a>` : ''}` : '<i>—</i>';
   return `
-  <article class="tm-card" data-tm-key="${escAttr(key)}" data-tm-cat="${escAttr(s.category||'')}">
-    <div class="tm-who">
-      <div class="tm-av">${staffAvatarHtml(s.name, 56)}${(canEdit && s.photo) ? `<button type="button" class="tm-av-x" data-remove-staff-photo="${s.id}" title="Remove the photo" aria-label="Remove the photo">${TM_ICON_X}</button>` : ''}</div>
-      <div class="tm-txt"><div class="tm-name">${esc(s.name)}</div><div class="tm-title">${s.title ? esc(s.title) : '<i>No title</i>'}</div></div>
-    </div>
-    ${s.phone ? `<div class="tm-phone"><span>${esc(s.phone)}</span>${pl ? `<a href="tel:${escAttr(pl.tel)}" title="Call ${escAttr(s.name)}" aria-label="Call ${escAttr(s.name)}">${TM_ICON_PHONE}</a><a href="https://wa.me/${escAttr(pl.wa)}" target="_blank" rel="noopener" title="WhatsApp ${escAttr(s.name)}" aria-label="WhatsApp ${escAttr(s.name)}">${TM_ICON_WA}</a>` : ''}</div>` : ''}
-    ${(canEdit || canDel) ? `<div class="tm-acts">
-      ${canEdit ? `<button type="button" class="tm-btn" data-edit-staff="${s.id}">${TM_ICON_EDIT}<span>Edit</span></button>
-      <label class="tm-btn" title="${s.photo?'Change the photo':'Add a photo'}">${TM_ICON_CAM}<span>Photo</span>
-        <input type="file" class="staff-photo-input" data-staff="${s.id}" accept="image/*" style="display:none;">
-      </label>` : ''}
-      ${canDel ? `<button type="button" class="tm-btn tm-danger" data-remove-staff="${s.id}" title="Remove this person">${TRASH_ICON_SVG}<span>Remove</span></button>` : ''}
-    </div>` : ''}
-  </article>`;
+  <div class="tm-row" role="row" data-tm-key="${escAttr(key)}" data-tm-cat="${escAttr(s.category||'')}">
+    <div class="tm-c tm-c-name"><span class="tm-rav">${staffAvatarHtml(s.name, 34)}</span><span class="tm-nm"><b class="tm-name">${esc(s.name)}</b><small class="tm-sub">${s.title ? esc(s.title) : 'No title'}${catLabel ? ' · ' + esc(catLabel) : ''}</small></span></div>
+    <div class="tm-c tm-c-title">${s.title ? esc(s.title) : '<i>No title</i>'}</div>
+    <div class="tm-c tm-c-cat">${catLabel ? `<span class="tm-pill">${esc(catLabel)}</span>` : '<i>—</i>'}</div>
+    <div class="tm-c tm-c-mob">${mob}</div>
+    <div class="tm-c tm-c-act">${canEdit ? `<button type="button" class="tm-edit" data-edit-staff="${s.id}">Edit</button>` : ''}</div>
+  </div>`;
 }
 function renderStaffTeamPage(){
   const cats = (state.staffCategories && state.staffCategories.length) ? state.staffCategories : DEFAULT_STAFF_CATEGORIES;
@@ -23558,32 +23569,24 @@ function renderStaffTeamPage(){
   const byName = (a,b)=>String(a.name||'').localeCompare(String(b.name||''), undefined, {sensitivity:'base'});
   const groups = [...cats.map(c=>({key:c.key, label:c.label, members:state.staff.filter(s=>s.category===c.key).sort(byName)})),
     ...(uncategorized.length ? [{key:'', label:'Uncategorized', members:uncategorized.slice().sort(byName)}] : [])];
-  const view = tmView(), curCat = state._tmCat || '';
-  const withPhoto = state.staff.filter(s=>s.photo).length;
+  const curCat = state._tmCat || '';
+  const used = groups.filter(g=>g.members.length);
   const chip = (k,l,n)=>`<button type="button" class="tm-chip${curCat===k?' on':''}" data-tm-cat-chip="${escAttr(k)}">${esc(l)}<b>${n}</b></button>`;
   return `
   <div class="tm-top">
-    <div class="tm-stats">
-      <div class="tm-stat"><b>${state.staff.length}</b><span>Team member${state.staff.length===1?'':'s'}</span></div>
-      <div class="tm-stat"><b>${groups.filter(g=>g.members.length).length}</b><span>Categor${groups.filter(g=>g.members.length).length===1?'y':'ies'}</span></div>
-      <div class="tm-stat"><b>${withPhoto}</b><span>With a photo</span></div>
-    </div>
+    <div class="tm-heading"><h2>Team members</h2><span>${state.staff.length} ${state.staff.length===1?'person':'people'} in ${used.length} categor${used.length===1?'y':'ies'}</span></div>
     <div class="tm-tools">
       <label class="tm-search">${TM_ICON_SEARCH}<input type="search" id="tm-search" placeholder="Search by name or title" value="${escAttr(state._tmQuery||'')}" autocomplete="off" aria-label="Search the team"></label>
-      <div class="tm-viewseg" role="group" aria-label="Layout"><button type="button" data-tm-view="cards" class="${view==='cards'?'on':''}" title="Cards" aria-label="Cards"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button><button type="button" data-tm-view="list" class="${view==='list'?'on':''}" title="List" aria-label="List"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button></div>
-      ${can('staff_categories') ? `<button type="button" class="btn" id="btn-manage-staff-categories">⚙ Manage categories</button>` : ''}
+      ${can('staff_categories') ? `<button type="button" class="btn" id="btn-manage-staff-categories">Categories</button>` : ''}
       ${can('staff_add') ? `<button class="btn btn-primary" id="btn-new-staff">+ Add staff</button>` : ''}
     </div>
   </div>
-  ${groups.filter(g=>g.members.length).length>1 ? `<div class="tm-chips" role="group" aria-label="Filter by category">${chip('', 'Everyone', state.staff.length)}${groups.filter(g=>g.members.length).map(g=>chip(g.key||'__none', g.label, g.members.length)).join('')}</div>` : ''}
+  ${used.length>1 ? `<div class="tm-chips" role="group" aria-label="Filter by category">${chip('', 'Everyone', state.staff.length)}${used.map(g=>chip(g.key||'__none', g.label, g.members.length)).join('')}</div>` : ''}
   ${state.staff.length===0 ? `<div class="panel"><div class="empty-state">No staff added yet.</div></div>` : `
-  <div id="tm-body" class="${view==='list'?'tm-list':''}">
-  ${groups.map(g=>`
-    <section class="tm-sec" data-tm-sec>
-      <div class="tm-sec-h"><h3>${esc(g.label)}</h3><span class="tm-count">${g.members.length}</span></div>
-      ${g.members.length===0 ? `<div class="tm-none">No one in this category yet.</div>` : `<div class="tm-grid">${g.members.map(tmMemberCard).join('')}</div>`}
-    </section>`).join('')}
-  <div class="tm-nomatch" id="tm-nomatch" style="display:none;">No one matches that search.</div>
+  <div id="tm-body" class="tm-table" role="table" aria-label="Team members">
+    <div class="tm-th" role="row"><div>Name</div><div>Title</div><div>Category</div><div>Mobile</div><div></div></div>
+    ${groups.map(g=>g.members.map(m=>tmRow(m, g.label)).join('')).join('')}
+    <div class="tm-nomatch" id="tm-nomatch" style="display:none;">No one matches that search.</div>
   </div>`}
   `;
 }
@@ -23595,16 +23598,9 @@ function tmApplySearch(){
   const q = inp.value.trim().toLowerCase(); state._tmQuery = inp.value;
   const cat = state._tmCat || '';   // '' = everyone, '__none' = people without a category
   let shown = 0;
-  document.querySelectorAll('#tm-body [data-tm-sec]').forEach(sec=>{
-    const cards = [...sec.querySelectorAll('.tm-card')];
-    let any = 0;
-    cards.forEach(c=>{
-      const inCat = !cat || (cat==='__none' ? !c.dataset.tmCat : c.dataset.tmCat===cat);
-      const ok = inCat && (!q || c.dataset.tmKey.includes(q)); c.style.display = ok ? '' : 'none'; if(ok) any++;
-    });
-    shown += any;
-    const filtering = !!q || !!cat;
-    sec.style.display = (filtering && !any) ? 'none' : '';
+  document.querySelectorAll('#tm-body .tm-row').forEach(r=>{
+    const inCat = !cat || (cat==='__none' ? !r.dataset.tmCat : r.dataset.tmCat===cat);
+    const ok = inCat && (!q || r.dataset.tmKey.includes(q)); r.style.display = ok ? '' : 'none'; if(ok) shown++;
   });
   const nm = document.getElementById('tm-nomatch'); if(nm) nm.style.display = ((q || cat) && !shown) ? '' : 'none';
 }
@@ -31189,7 +31185,13 @@ function staffFormModal(id){
         <div class="field"><label>Category</label>
           <select name="staffCategory">${cats.map(c=>`<option value="${escAttr(c.key)}" ${s&&s.category===c.key?'selected':''}>${esc(c.label)}</option>`).join('')}</select>
         </div>
+        ${s ? `<div class="field"><label>Photo</label>
+          <div class="tm-photo-edit"><span class="tm-photo-av">${staffAvatarHtml(s.name, 56)}</span>
+            <label class="btn btn-sm">${s.photo?'Change photo':'Add photo'}<input type="file" class="staff-photo-input" data-staff="${s.id}" accept="image/*" style="display:none;"></label>
+            ${s.photo ? `<button type="button" class="btn btn-sm" data-remove-staff-photo="${s.id}">Remove photo</button>` : ''}
+          </div></div>` : ''}
         <div class="modal-actions">
+          ${(s && can('staff_delete')) ? `<button type="button" class="btn btn-danger" data-remove-staff="${s.id}" style="margin-right:auto;">Remove person</button>` : ''}
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
           <button type="submit" class="btn btn-primary">${s?'Save changes':'Add staff member'}</button>
         </div>

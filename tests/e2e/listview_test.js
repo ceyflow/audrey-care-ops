@@ -1,0 +1,71 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+const pg=await (await b.newContext({viewport:{width:1280,height:900}})).newPage();const errs=[];
+pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR|favicon/i.test(m.text()))errs.push(m.text())});
+await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+ state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders'],permissions:{}}];state.session={name:'Vihanga',role:'Admin',staffName:'Vihanga'};state.loaded=true;state._navReplace=true;
+ state.deliveryLines=[{key:'CityPak',label:'Citypak deliveries'},{key:'AC',label:'AC deliveries'}];
+ const d=3600e3,now=Date.now(),mk=(i,c,line,stage,pri,due,notes,color,assignee,prod)=>({id:'O'+i,orderNumber:'SO261'+i,customer:c,product:prod||'Shampoo 30ml',stage,priority:pri,courierService:line,notes:notes||'',color:color||null,assignee:assignee||null,dueDate:due,createdAt:new Date(now-5*d).toISOString(),completedAt:stage===3?new Date(now-d).toISOString():null,history:[]});
+ state.orders=[mk(1,'Pitch Capital Properties','CityPak',1,'Medium','2026-09-22','Hand print only','#8450d8','Packing'),mk(2,'Star Gate','CityPak',1,'Medium','2026-09-22'),mk(3,'Inax Pvt Ltd - 2 Orders','CityPak',3,'High','2026-09-22'),mk(4,'Bappas Place','CityPak',0,'High','2026-09-21'),mk(5,'Intage Private Cabana','CityPak',0,'High','2026-12-30','Ceydora 30ml Stickers','#0d9a73'),
+  mk(6,'Raawana E-Marketing (PVT) Ltd','AC',3,'High','2026-09-14'),mk(7,'Raawana E-Marketing (PVT) Ltd','AC',0,'High','2026-09-21')];
+ try{localStorage.removeItem('audrey_orders_layout')}catch(e){} state._ordersLayout=null;state.page='orders';render();});
+await pg.waitForSelector('#btn-orders-settings');
+const q=()=>pg.evaluate(()=>({mode:ordersLayout().mode,rows:document.querySelectorAll('.ol-row').length,boards:document.querySelectorAll('.board-section .board').length,pop:!!document.querySelector('.os-pop'),secs:[...document.querySelectorAll('.ol-head h3')].map(h=>h.textContent),hs:document.documentElement.scrollWidth>innerWidth+1}));
+let s=await q();
+check('default is the Kanban board, gear icon at the top right',s.mode==='kanban'&&s.boards===2&&s.rows===0&&!s.pop,s);
+const gx=await pg.evaluate(()=>{const g=document.getElementById('btn-orders-settings').getBoundingClientRect();const n=document.getElementById('btn-new-order').getBoundingClientRect();return{gearRightOfNew:g.left>n.left,top:g.top}});
+check('the gear sits to the right of + New order',gx.gearRightOfNew,gx);
+await pg.click('#btn-orders-settings');await pg.waitForTimeout(150);s=await q();
+check('the gear opens Settings with Display / Actions',s.pop&&await pg.evaluate(()=>/Display/.test(document.querySelector('.os-pop').innerText)&&/Actions/.test(document.querySelector('.os-pop').innerText)&&/Display fields/.test(document.querySelector('.os-pop').innerText)),s);
+await pg.click('[data-os-mode="list"]');await pg.waitForTimeout(200);s=await q();
+check('choosing List shows one list per delivery line, the popover stays open',s.mode==='list'&&s.rows===7&&s.boards===0&&s.pop&&s.secs.join()==='Citypak deliveries,AC deliveries',s);
+const rows=await pg.evaluate(()=>[...document.querySelectorAll('.ol-sec-wrap')].map(sec=>[...sec.querySelectorAll('.ol-row')].map(r=>({n:r.querySelector('.ol-name').textContent,done:r.classList.contains('ol-done'),txt:r.innerText.replace(/\s+/g,' ')}))));
+check('completed orders are listed last and dimmed with "Completed <date>"',rows[0][rows[0].length-1].done&&/Completed/.test(rows[0][rows[0].length-1].txt)&&!rows[0][0].done,rows[0].map(r=>r.n));
+check('High priority comes before Medium among open orders',rows[0][0].n.includes('Bappas')||rows[0][0].n.includes('Intage'),rows[0].map(r=>r.n));
+check('overdue date is red, a future date is grey',await pg.evaluate(()=>{const r=[...document.querySelectorAll('.ol-row')].find(x=>x.innerText.includes('Intage'));const l=[...document.querySelectorAll('.ol-row')].find(x=>x.innerText.includes('Bappas'));return !r.querySelector('.olt-due').classList.contains('late')&&l.querySelector('.olt-due').classList.contains('late')}));
+check('progress bar shows the percent picked up per line',await pg.evaluate(()=>[...document.querySelectorAll('.ol-prog b')].map(b=>b.textContent).join()==='20%,50%'),await pg.evaluate(()=>[...document.querySelectorAll('.ol-prog b')].map(b=>b.textContent)));
+// fields
+await pg.click('[data-os-fields]');await pg.waitForTimeout(150);
+await pg.uncheck('[data-os-field="priority"]',{force:true});await pg.waitForTimeout(150);
+s=await pg.evaluate(()=>({pri:document.querySelectorAll('.ol-row .pill').length,fieldsOpen:!!document.querySelector('.os-fields')}));
+check('switching a display field off removes it from every row (Display fields stays open)',s.pri===0&&s.fieldsOpen,s);
+await pg.check('[data-os-field="product"]',{force:true});await pg.waitForTimeout(150);
+check('a field that is off by default (Product) can be switched on',await pg.evaluate(()=>document.querySelectorAll('.olt-prod').length===7));
+// collapse
+await pg.click('[data-os-fold="collapse"]');await pg.waitForTimeout(150);
+check('Collapse hides every list but keeps the headings',await pg.evaluate(()=>document.querySelectorAll('.ol-row').length===0&&document.querySelectorAll('.ol-head').length===2));
+await pg.click('.ol-fold[data-ol-fold="AC"]');await pg.waitForTimeout(150);
+check('one list can be opened on its own with its arrow',await pg.evaluate(()=>document.querySelectorAll('.ol-row').length===2));
+await pg.click('#btn-orders-settings');await pg.waitForTimeout(100);await pg.click('[data-os-fold="expand"]');await pg.waitForTimeout(150);
+check('Expand opens them all again',await pg.evaluate(()=>document.querySelectorAll('.ol-row').length===7));
+// outside click closes popover without eating the click: click a row
+await pg.locator('.ol-row').last().click({position:{x:40,y:12}});await pg.waitForTimeout(250);
+check('an outside click closes Settings AND still opens the order',await pg.evaluate(()=>!document.querySelector('.os-pop')&&/^order:/.test(state.modal||'')),await pg.evaluate(()=>state.modal));
+await pg.evaluate(()=>closeModal());await pg.waitForTimeout(150);
+// remembered
+const saved=await pg.evaluate(()=>localStorage.getItem('audrey_orders_layout'));
+check('choices are remembered on this device',/"mode":"list"/.test(saved)&&/"priority":false/.test(saved)&&/"product":true/.test(saved),saved);
+await pg.evaluate(()=>{state._ordersLayout=null;render();});await pg.waitForTimeout(200);
+check('after a reload of the view state the List view comes back',(await q()).mode==='list');
+// actions + kanban
+await pg.click('#btn-orders-settings');await pg.click('[data-os-act="boxcount"]');await pg.waitForTimeout(250);
+check('Settings > Box Count opens Box Count and closes Settings',await pg.evaluate(()=>state.modal==='boxcount'&&!document.querySelector('.os-pop')),await pg.evaluate(()=>state.modal));
+await pg.evaluate(()=>closeModal());
+await pg.click('#btn-orders-settings');await pg.click('[data-os-act="manage"]');await pg.waitForTimeout(250);
+check('Settings > Manage lists opens Manage Lists',await pg.evaluate(()=>/manage/i.test(state.modal||'')||!!document.querySelector('.modal')),await pg.evaluate(()=>state.modal));
+await pg.evaluate(()=>closeModal());
+await pg.click('#btn-orders-settings');await pg.click('[data-os-mode="kanban"]');await pg.waitForTimeout(200);s=await q();
+check('Kanban is still there and unchanged (4 columns per line)',s.mode==='kanban'&&s.boards===2&&await pg.evaluate(()=>document.querySelectorAll('.board .column').length===8||document.querySelectorAll('.board > *').length===8),s);
+await pg.click('#btn-orders-settings');await pg.click('[data-orders-view="archive"]');await pg.waitForTimeout(200);
+check('View > Archived opens the Archive',await pg.evaluate(()=>state.ordersView==='archive'));
+await pg.evaluate(()=>{state.ordersView='kanban';state._ordersSettingsOpen=false;ordersLayout().mode='list';ordersLayout().fields.priority=true;ordersLayout().fields.product=false;ordersLayout().collapsed={};render();});await pg.waitForTimeout(250);
+await pg.screenshot({path:'listview.png'});
+check('no horizontal scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)));
+check('no page errors',errs.length===0,errs);
+await b.close();server.close();console.log(`\n${pass} passed, ${fail} failed`);})();

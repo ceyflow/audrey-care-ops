@@ -1,0 +1,33 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'}[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f));});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+for(const vp of [{n:'desk',w:1280,h:900},{n:'phone',w:390,h:844}]){
+ console.log('\n=== '+vp.n);
+ const ctx=await b.newContext({viewport:{width:vp.w,height:vp.h},serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ const setup=(role,page,fn)=>pg.evaluate(([role,page])=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','gmp','customercare','customerfeedback'],permissions:{}},{name:'CC',status:'Active',pages:['dashboard','customercare','complaints','customerfeedback'],permissions:{}},{name:'CC2',status:'Active',pages:['dashboard','customercare','complaints'],permissions:{}}];
+  state.session={name:'V',role:role,staffName:'V'};state.loaded=true;state._navReplace=true;state.gmpLogEntries=state.gmpLogEntries||[];
+  state.page=page;state.filters.docsTab=null;state.filters.gmpSection=null;render();},[role,page]);
+ await setup('CC','customercare');await pg.waitForTimeout(1300);
+ const cards=await pg.evaluate(()=>[...document.querySelectorAll('.landing-card')].map(c=>c.innerText.replace(/\s+/g,' ').trim()));
+ check(vp.n+': Customer Care hub has a Customer feedback card',cards.some(t=>/Customer feedback/.test(t)),cards);
+ await pg.click('[data-nav="customerfeedback"]');await pg.waitForTimeout(500);
+ const pgx=await pg.evaluate(()=>({page:state.page,tabs:[...document.querySelectorAll('[data-gmp-feedback-select]')].map(x=>x.innerText),add:!!document.querySelector('[data-gmp-log-new]'),title:(document.querySelector('.topbar')||document.body).innerText.slice(0,120).replace(/\s+/g,' ')}));
+ check(vp.n+': page opens with the two feedback tabs and + Add entry',pgx.page==='customerfeedback'&&pgx.tabs.length===2&&pgx.add,pgx);
+ await pg.click('[data-gmp-log-new]');await pg.waitForSelector('#form-gmp-log');
+ await pg.evaluate(()=>{const f=document.getElementById('form-gmp-log');const i=f.querySelector('input[type=text],input:not([type]),input[type=date]');});
+ check(vp.n+': the entry form opens',await pg.evaluate(()=>!!document.getElementById('form-gmp-log')));
+ await pg.evaluate(()=>closeModal());
+ await pg.click('[data-gmp-feedback-select="complaintRecord"]');await pg.waitForTimeout(250);
+ check(vp.n+': second tab works',await pg.evaluate(()=>state.filters.gmpFeedbackSub==='complaintRecord'&&/Complaint/.test(document.querySelector('[data-gmp-feedback-select].on').innerText)));
+ await setup('CC2','customercare');await pg.waitForTimeout(300);
+ check(vp.n+': a Customer Care role WITHOUT the page has no card',await pg.evaluate(()=>![...document.querySelectorAll('.landing-card')].some(c=>/Customer feedback/.test(c.innerText))));
+ await setup('Admin','gmp');await pg.waitForTimeout(500);await pg.evaluate(()=>{state.filters.docsTab='gmp';state.filters.gmpSection=null;render();});await pg.waitForTimeout(400);
+ const gh=await pg.evaluate(()=>[...document.querySelectorAll('.landing-card')].map(c=>c.innerText.replace(/\s+/g,' ').trim()));
+ check(vp.n+': the GMP hub no longer has Customer Feedback (4 cards left)',gh.length===4&&!gh.some(t=>/Feedback/i.test(t)),gh);
+ check(vp.n+': no errors',errs.length===0,errs);await ctx.close();}
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();server.close();})();

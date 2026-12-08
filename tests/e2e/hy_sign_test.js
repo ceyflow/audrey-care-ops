@@ -1,0 +1,32 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'}[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f));});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+for(const vp of [{n:'desk',w:1280,h:760},{n:'phone',w:390,h:844}]){
+ console.log('\n=== '+vp.n);
+ const ctx=await b.newContext({viewport:{width:vp.w,height:vp.h},serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','gmp','staff'],permissions:{}}];state.session={name:'V',role:'Admin',staffName:'V'};state.loaded=true;state._navReplace=true;
+  state.staff=[...Array(30)].map((_,i)=>({id:'S'+i,name:'Person '+String(i).padStart(2,'0'),title:'',category:'operation'}));state.gmpHygieneRoster=[];state.gmpChecklistEntries=[];state.gmpCalibrationInstruments=[];state.gmpLogEntries=[];
+  state.page='gmp';state.filters.docsTab='gmp';state.filters.gmpSection='inspections';state.filters.gmpInspectionId='employeeHygiene';state.filters.gmpHygieneDate=null;render();});
+ await pg.waitForSelector('.hy-grid');await pg.waitForTimeout(1500);
+ const vis=()=>pg.evaluate(()=>{const e=document.querySelector('.hy-signbar').getBoundingClientRect(),k=document.querySelector('.hy-key').getBoundingClientRect(),tb=document.querySelector('.mobile-tabbar'),clk=document.querySelector('.live-clock-bar');const tt=tb&&getComputedStyle(tb).display!=='none'?tb.getBoundingClientRect().top:(clk&&getComputedStyle(clk).display!=='none'?clk.getBoundingClientRect().top:innerHeight);return {sbTop:Math.round(e.top),sbBottom:Math.round(e.bottom),footTop:Math.round(tt),vh:innerHeight,keyTop:Math.round(k.top),keyBottom:Math.round(k.bottom)}});
+ await pg.evaluate(()=>window.scrollTo(0,0));await pg.waitForTimeout(200);
+ let v=await vis();
+ check(vp.n+': at the top of the page the sign-off bar is already on screen, above the footer',v.sbTop>0&&v.sbBottom<=v.footTop+1,v);
+ check(vp.n+': the key (what each number means) is on screen at the top',v.keyTop>=0&&v.keyBottom<=v.vh,v);
+ await pg.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await pg.waitForTimeout(300);
+ v=await vis();
+ check(vp.n+': scrolled to the bottom it is still on screen and not covered',v.sbTop>0&&v.sbBottom<=v.footTop+1,v);
+ const inner=await pg.evaluate(()=>{const s=document.querySelector('.hy-scroll');return {sh:s.scrollHeight,ch:s.clientHeight}});
+ check(vp.n+': the names list scrolls inside its own box (30 people)',inner.sh>inner.ch,inner);
+ await pg.fill('.hy-signbar [data-gmp-hygiene-field="checkedBy"]','Nimal');await pg.dispatchEvent('.hy-signbar [data-gmp-hygiene-field="checkedBy"]','change');await pg.waitForTimeout(300);
+ check(vp.n+': typing the sign-off saves it',await pg.evaluate(()=>{const r=gmpHygieneRosterFor(todayStr());return r&&r.checkedBy==='Nimal'}));
+ const sw=await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+ check(vp.n+': no sideways page scroll',sw);
+ await pg.screenshot({path:`hy_${vp.n}.png`});
+ check(vp.n+': no errors',errs.length===0,errs);await ctx.close();}
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();server.close();})();

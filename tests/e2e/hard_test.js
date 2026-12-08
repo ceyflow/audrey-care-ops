@@ -1,0 +1,10 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':p.endsWith('.html')?'text/html':p.endsWith('.js')?'text/javascript':'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+(async()=>{await new Promise(r=>server.listen(0,r));const b=await chromium.launch();const pg=await b.newPage();
+await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+await pg.goto(`http://localhost:${server.address().port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(500);
+const r=await pg.evaluate(()=>({a:fmtDate(undefined),b:fmtDate('garbage'),c:fmtDate('2026-11-20T10:00:00Z'),d:fmtDateTime(null),e:fmtDateTime('2026-11-20T10:00:00Z'),q:(()=>{const s=window.qrcode;window.qrcode=undefined;try{return qrSvgHtml('x').includes('<svg');}finally{window.qrcode=s;}})()}));
+console.log(JSON.stringify(r));
+const ok=r.a==='—'&&r.b==='—'&&/2026/.test(r.c)&&r.d==='—'&&/Nov/.test(r.e)&&r.q; console.log(ok?'PASS':'FAIL');
+await b.close();server.close();})();

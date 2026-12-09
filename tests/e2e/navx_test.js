@@ -48,7 +48,8 @@ for(const vp of [{n:'desk',w:1280,h:900},{n:'phone',w:390,h:844}]){
  await pg.evaluate(()=>{state.navOrder={};state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders','customercare','blendingdept','customers','staff','gmp','chat','settings'],permissions:{}}];render();});await pg.waitForTimeout(250);
  const nav3=await pg.evaluate(()=>[...document.querySelectorAll('.sidebar .nav-item[data-nav]')].map(b=>b.dataset.nav));
  check('default order returns after a reset (Customer Care before Blending Dept)',nav3.indexOf('customercare')<nav3.indexOf('blendingdept'),nav3.join());
- check('no horizontal scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)));
+ await pg.waitForTimeout(1600);   // the page-enter push animation (staggered per child) must have finished before the width is measured
+ check('no horizontal scroll',!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)), await pg.evaluate(()=>{const o=[];document.querySelectorAll('body *').forEach(e=>{const r=e.getBoundingClientRect();if(r.right>innerWidth+1&&r.width>0)o.push(e.tagName+'.'+String(e.className).slice(0,40)+' '+Math.round(r.right))});return [innerWidth,document.documentElement.scrollWidth,o.slice(0,6),state.page]}));
  check('no page errors',errs.length===0,errs);
  if(vp.n==='desk'){await pg.evaluate(()=>{state.navOrder={};state.page='settings';state._settingsOpenPanel='settings-sidebar-order';render();});await pg.waitForTimeout(300);await pg.screenshot({path:'navx.png',fullPage:false});}
 }

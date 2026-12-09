@@ -48,14 +48,18 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
         buttons: qa('.gf-foot .btn').map(x => x.innerText.replace(/\s+/g, ' ').trim()), overflowX: q('.gf-modal').scrollWidth > q('.gf-modal').clientWidth + 1,
       };
     });
-    check('window title shows Sinhala and English', /සමීක්ෂණය/.test(sv.title) && /Customer Satisfaction Survey/.test(sv.title), sv.title);
-    check('kicker shows both languages', /customer feedback/i.test(sv.kick) && /පාරිභෝගික ප්‍රතිපෝෂණ/.test(sv.kick), sv.kick);
-    check('section headings are drawn (Customer details, Your comments), Sinhala + English', sv.sections.length === 2 && /Customer details/.test(sv.sections[0]) && /පාරිභෝගික විස්තර/.test(sv.sections[0]) && /Your comments/.test(sv.sections[1]), sv.sections);
-    check('10 product chips, each Sinhala + English', sv.chips === 10 && /ෂැම්පු/.test(sv.chipText) && /Shampoo/.test(sv.chipText), sv.chipText);
-    check('"Other products" typing box exists with a bilingual placeholder', sv.other && /Type here/.test(sv.otherPh) && /මෙහි ටයිප්/.test(sv.otherPh), sv.otherPh);
+    check('window title stays English only (only the questions carry Sinhala)', !/[\u0D80-\u0DFF]/.test(sv.title) && /Customer Satisfaction Survey/.test(sv.title), sv.title);
+    check('kicker is English only', /customer feedback/i.test(sv.kick) && !/[\u0D80-\u0DFF]/.test(sv.kick), sv.kick);
+    check('section headings are drawn (Customer details, Your comments), English only', sv.sections.length === 2 && sv.sections[0] === 'Customer details' && sv.sections[1] === 'Your comments', sv.sections);
+    check('10 product chips, English only', sv.chips === 10 && sv.chipText === 'Shampoo', sv.chipText);
+    check('"Other products" typing box exists, English placeholder', sv.other && sv.otherPh === 'Type here', sv.otherPh);
     check('10 rating rows with 5 number buttons each, scale legend of 5', sv.rows === 10 && sv.btns === 50 && sv.selects === 10 && sv.scale === 5, sv);
-    check('progress line in both languages', /0 of 10 answered/.test(sv.prog) && /පිළිතුරු/.test(sv.prog), sv.prog);
-    check('footer buttons are bilingual', sv.buttons.some(b => /Cancel/.test(b) && /අවලංගු/.test(b)) && sv.buttons.some(b => /Add entry/.test(b) && /සටහන/.test(b)), sv.buttons);
+    check('progress line English only', /^0 of 10 answered$/.test(sv.prog.trim()), sv.prog);
+    check('footer buttons English only', sv.buttons.every(b => !/[\u0D80-\u0DFF]/.test(b)) && sv.buttons.some(b => b === 'Cancel') && sv.buttons.some(b => b === 'Add entry'), sv.buttons);
+    const qs = await page.evaluate(() => [...document.querySelectorAll('.gf-row-rate .gf-row-l')].map(x => x.innerText.replace(/\s+/g, ' ')));
+    check('all 10 survey questions show Sinhala over English', qs.length === 10 && qs.every(q => /[\u0D80-\u0DFF]/.test(q) && /How |Did the |Overall/.test(q)), qs.slice(0, 2));
+    const legend = await page.evaluate(() => document.querySelector('.gf-scale').innerText.replace(/\s+/g, ' '));
+    check('rating legend English only', !/[\u0D80-\u0DFF]/.test(legend) && /Excellent/.test(legend), legend);
     check('no sideways scroll', !sv.overflowX);
     await page.screenshot({ path: `${OUT}/survey-top-${vp.n}.png` });
 
@@ -83,7 +87,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
 
     // print: bilingual form text
     const html = await page.evaluate(() => gmpLogFormHtml(gmpLogDefById('customerSurvey'), state.gmpLogEntries[0].data, state.gmpLogEntries[0].at));
-    check('printed survey carries Sinhala beside English (title, question, rating word, other products)', /Customer Satisfaction Survey/.test(html) && /How satisfied are you with the overall quality[^<]*\/ නිෂ්පාදනයේ/.test(html) && /5 - Excellent \/ විශිෂ්ටයි/.test(html) && /Hair mask, Lip balm/.test(html) && /Customer details \/ පාරිභෝගික/.test(html), html.slice(0, 200));
+    check('printed survey: questions carry Sinhala, rating word / title / section stay English, other products printed', /Customer Satisfaction Survey/.test(html) && /How satisfied are you with the overall quality[^<]*\/ නිෂ්පාදනයේ/.test(html) && /5 - Excellent/.test(html) && !/5 - Excellent \//.test(html) && /Hair mask, Lip balm/.test(html) && /Customer details</.test(html), html.slice(0, 200));
 
     // ---- complaint
     await open('complaintRecord');
@@ -91,11 +95,11 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
       const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
       return { title: q('.gf-band h2').innerText, sections: qa('.gf-sec').map(x => x.innerText.replace(/\s+/g, ' ').trim()), labels: qa('.gf-grid .field > label').map(x => x.innerText.replace(/\s+/g, ' ').trim()), yes: qa('.gf-b.y').map(x => x.innerText.trim()), opts: qa('#gf-validity option').map(o => o.textContent.trim()), optVals: qa('#gf-validity option').map(o => o.value), overflowX: q('.gf-modal').scrollWidth > q('.gf-modal').clientWidth + 1 };
     });
-    check('complaint window title in both languages', /පැමිණිලි වාර්තාව/.test(cp.title) && /Customer Complaint Record/.test(cp.title), cp.title);
-    check('complaint has 3 section headings: Complaint details, Investigation, Actions', cp.sections.length === 3 && /Complaint details/.test(cp.sections[0]) && /Investigation/.test(cp.sections[1]) && /Actions/.test(cp.sections[2]), cp.sections);
+    check('complaint window title English only', !/[\u0D80-\u0DFF]/.test(cp.title) && /Customer Complaint Record/.test(cp.title), cp.title);
+    check('complaint has 3 English section headings: Complaint details, Investigation, Actions', cp.sections.join('|') === 'Complaint details|Investigation|Actions', cp.sections);
     check('every complaint label has Sinhala', cp.labels.length === 14 - 0 && cp.labels.every(l => /[඀-෿]/.test(l)), cp.labels.filter(l => !/[඀-෿]/.test(l)));
-    check('Yes / No button is bilingual', cp.yes.length === 1 && /Yes/.test(cp.yes[0]) && /ඔව්/.test(cp.yes[0]), cp.yes);
-    check('Validity options read "English / Sinhala" but keep English values', cp.opts.some(o => /Critical/.test(o) && /බරපතල/.test(o)) && cp.optVals.join() === ',Critical,Non-critical,Alert', { o: cp.opts, v: cp.optVals });
+    check('Yes / No button English only', cp.yes.length === 1 && cp.yes[0] === 'Yes', cp.yes);
+    check('Validity options stay English', cp.opts.join() === '—,Critical,Non-critical,Alert' && cp.optVals.join() === ',Critical,Non-critical,Alert', { o: cp.opts, v: cp.optVals });
     check('no sideways scroll in the complaint window', !cp.overflowX);
     await page.screenshot({ path: `${OUT}/complaint-top-${vp.n}.png` });
     await page.fill('#gf-complaint', 'සුවඳ අඩුයි'); await page.selectOption('#gf-validity', 'Critical');

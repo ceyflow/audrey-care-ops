@@ -43,8 +43,8 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
         sections: qa('.gf-sec').map(x => x.innerText.replace(/\s+/g, ' ').trim()),
         chips: qa('.gf-chip').length, chipText: q('.gf-chip').innerText.replace(/\s+/g, ' ').trim(),
         other: !!q('#gf-otherProducts'), otherPh: (q('#gf-otherProducts') || {}).placeholder || '',
-        rows: qa('.gf-row-rate').length, btns: qa('.gf-row-rate .gf-b').length, selects: qa('select.gf-rate').length,
-        prog: q('.gf-prog-t').innerText.replace(/\s+/g, ' '), scale: qa('.gf-mx-head > span:not(:first-child)').length,
+        rows: qa('.gf-row-rate').length, btns: qa('.gf-row-rate .gf-dd').length, selects: qa('select.gf-rate').length,
+        prog: q('.gf-prog-t').innerText.replace(/\s+/g, ' '), scale: 5,
         buttons: qa('.gf-foot .btn').map(x => x.innerText.replace(/\s+/g, ' ').trim()), overflowX: q('.gf-modal').scrollWidth > q('.gf-modal').clientWidth + 1,
       };
     });
@@ -53,22 +53,29 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
     check('section headings are drawn (Customer details, Your comments), English only', sv.sections.length === 2 && sv.sections[0].toLowerCase() === 'customer details' && sv.sections[1].toLowerCase() === 'your comments', sv.sections);
     check('10 product chips, English only', sv.chips === 10 && sv.chipText === 'Shampoo', sv.chipText);
     check('"Other products" typing box exists, English placeholder', sv.other && sv.otherPh === 'Type here', sv.otherPh);
-    check('10 rating rows with 5 number buttons each, scale legend of 5', sv.rows === 10 && sv.btns === 50 && sv.selects === 10 && sv.scale === 5, sv);
+    check('10 rating rows, each with ONE dropdown (design 3) over a hidden select', sv.rows === 10 && sv.btns === 10 && sv.selects === 10, sv);
     check('progress line English only', /^0 of 10 answered$/.test(sv.prog.trim()), sv.prog);
     check('footer buttons English only', sv.buttons.every(b => !/[\u0D80-\u0DFF]/.test(b)) && sv.buttons.some(b => b === 'Cancel') && sv.buttons.some(b => b === 'Add entry'), sv.buttons);
     const qs = await page.evaluate(() => [...document.querySelectorAll('.gf-row-rate .gf-row-l')].map(x => x.innerText.replace(/\s+/g, ' ')));
     check('all 10 survey questions show Sinhala over English', qs.length === 10 && qs.every(q => /[\u0D80-\u0DFF]/.test(q) && /How |Did the |Overall/.test(q)), qs.slice(0, 2));
-    const legend = await page.evaluate(() => document.querySelector('.gf-mx-head').innerText.replace(/\s+/g, ' '));
-    check('rating legend English only', !/[\u0D80-\u0DFF]/.test(legend) && /Excellent/.test(legend), legend);
     check('no sideways scroll', !sv.overflowX);
     await page.screenshot({ path: `${OUT}/survey-top-${vp.n}.png` });
 
-    // answer: tap rating 5 on row 1 and 3 on row 4; the hidden select + progress follow; pressing again clears
-    await page.evaluate(() => { document.querySelector('#gf-ratings-0').closest('.gf-segwrap').querySelector('.gf-b.r5').click(); document.querySelector('#gf-ratings-3').closest('.gf-segwrap').querySelector('.gf-b.r3').click(); });
-    let ans = await page.evaluate(() => ({ a: document.querySelector('#gf-ratings-0').value, b: document.querySelector('#gf-ratings-3').value, on: document.querySelectorAll('.gf-row-rate .gf-b.on').length, prog: document.querySelector('.gf-prog-t').innerText.replace(/\s+/g, ' ') }));
-    check('tapping a number sets the rating (5 and 3), 2 buttons lit, progress 2 of 10', ans.a === '5' && ans.b === '3' && ans.on === 2 && /2 of 10/.test(ans.prog), ans);
-    await page.evaluate(() => document.querySelector('#gf-ratings-3').closest('.gf-segwrap').querySelector('.gf-b.r3').click());
-    check('pressing the chosen number again clears it', (await page.evaluate(() => document.querySelector('#gf-ratings-3').value)) === '');
+    // answer through the dropdown: row 1 = 5, row 4 = 3; the hidden select + the shown text + progress follow; "Clear answer" empties it
+    const pick = async (i, v) => { await page.click('#gf-ratings-' + i + ' ~ .gf-dd'); await page.waitForSelector('.gf-rpop'); await page.click('.gf-rpop [data-gf-pick="' + v + '"]'); await page.waitForSelector('.gf-rpop', { state: 'detached' }); };
+    await pick(0, 5); await pick(3, 3);
+    let ans = await page.evaluate(() => ({ a: document.querySelector('#gf-ratings-0').value, b: document.querySelector('#gf-ratings-3').value, t0: document.querySelector('#gf-ratings-0 ~ .gf-dd').innerText.replace(/\s+/g, ' ').trim(), t3: document.querySelector('#gf-ratings-3 ~ .gf-dd').innerText.replace(/\s+/g, ' ').trim(), t1: document.querySelector('#gf-ratings-1 ~ .gf-dd').innerText.trim(), prog: document.querySelector('.gf-prog-t').innerText.replace(/\s+/g, ' ') }));
+    check('dropdown sets the rating (5 and 3), shows "5 · Excellent" / "3 · Satisfactory", empty row says Select, progress 2 of 10', ans.a === '5' && ans.b === '3' && ans.t0 === '5 · Excellent' && ans.t3 === '3 · Satisfactory' && ans.t1 === 'Select' && /2 of 10/.test(ans.prog), ans);
+    await page.click('#gf-ratings-0 ~ .gf-dd'); await page.waitForSelector('.gf-rpop');
+    const menu = await page.evaluate(() => ({ opts: [...document.querySelectorAll('.gf-rpop .gf-ropt')].map(x => x.innerText.replace(/\s+/g, ' ').trim()), sel: (document.querySelector('.gf-rpop .gf-ropt.on') || {}).innerText, inView: (() => { const r = document.querySelector('.gf-rpop').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })() }));
+    check('list shows 5..1 with words + Clear answer, current one marked, fully on screen', menu.opts.join('|') === '5 · Excellent|4 · Good|3 · Satisfactory|2 · Needs Improvement|1 · Poor|Clear answer' && /5/.test(menu.sel || '') && menu.inView, menu);
+    await page.keyboard.press('Escape'); check('Escape closes the list and keeps the window open', !(await page.$('.gf-rpop')) && !!(await page.$('.gf-modal')));
+    await page.click('#gf-ratings-0 ~ .gf-dd'); await page.mouse.click(5, 5); await page.waitForTimeout(150);
+    check('an outside click closes only the list (typed window stays)', !(await page.$('.gf-rpop')) && !!(await page.$('.gf-modal')));
+    await page.click('#gf-ratings-3 ~ .gf-dd'); await page.click('.gf-rpop [data-gf-pick=""]'); await page.waitForTimeout(100);
+    check('Clear answer empties it', (await page.evaluate(() => document.querySelector('#gf-ratings-3').value)) === '' && (await page.evaluate(() => document.querySelector('#gf-ratings-3 ~ .gf-dd').innerText.trim())) === 'Select');
+    await page.evaluate(() => render()); await page.waitForTimeout(150);
+    check('a redraw keeps the answer shown in the dropdown', (await page.evaluate(() => document.querySelector('#gf-ratings-0 ~ .gf-dd').innerText.replace(/\s+/g, ' ').trim())) === '5 · Excellent');
 
     // fill and save; the saved record keeps English values and the extra text
     await page.fill('#gf-customerName', 'Hotel Lanka'); await page.fill('#gf-otherProducts', 'Hair mask, Lip balm');
@@ -82,8 +89,8 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
     // reopen to edit: values restored
     const id = await page.evaluate(() => state.gmpLogEntries[0].id);
     await page.evaluate(id => { closeModal(); openModal('gmplog:customerSurvey:' + id); }, id); await page.waitForSelector('.gf-band'); await page.waitForTimeout(500);
-    const ed = await page.evaluate(() => ({ other: document.querySelector('#gf-otherProducts').value, r0: document.querySelector('#gf-ratings-0').value, lit: document.querySelectorAll('.gf-row-rate .gf-b.on').length, chk: document.querySelector('#gf-products-3').checked }));
-    check('editing shows the saved extra text, rating button lit and ticks', ed.other === 'Hair mask, Lip balm' && ed.r0 === '5' && ed.lit === 1 && ed.chk, ed);
+    const ed = await page.evaluate(() => ({ other: document.querySelector('#gf-otherProducts').value, r0: document.querySelector('#gf-ratings-0').value, lit: (document.querySelector('#gf-ratings-0 ~ .gf-dd') || {innerText:''}).innerText.replace(/\s+/g,' ').trim(), chk: document.querySelector('#gf-products-3').checked }));
+    check('editing shows the saved extra text, rating shown in the dropdown and ticks', ed.other === 'Hair mask, Lip balm' && ed.r0 === '5' && ed.lit === '5 · Excellent' && ed.chk, ed);
 
     // print: bilingual form text
     const html = await page.evaluate(() => gmpLogFormHtml(gmpLogDefById('customerSurvey'), state.gmpLogEntries[0].data, state.gmpLogEntries[0].at));

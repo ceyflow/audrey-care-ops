@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261209203636">
+<meta name="app-build" content="20261209204459">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -2896,8 +2896,15 @@ html{ visibility:hidden; }
        button down below the keyboard and forcing a scroll to reach them. dvh tracks the actual
        visible (visual) viewport, so the keyboard opening shrinks this box and the flex-end-docked
        card rides up with it, same fix as team chat's mobile layout. */
-    .login-screen{flex-direction:column;position:relative;min-height:100dvh;}
-    .login-illustration{position:absolute;inset:0;flex:none;height:auto;min-width:0;padding:28px 24px 0;justify-content:flex-start;}
+    /* Owner, 2026-12-09, iPhone Home Screen screenshot: "why my mobile footer get white and upper gets white shade". The sign-in screen was sized with
+       min-height:100dvh, and on an iPhone Home Screen app (viewport-fit=cover + translucent status bar) that height can come out SHORTER than the real screen
+       (the missing strip is about the height of the status area), so the page's light body background showed as a white band under the dark card. It is now PINNED
+       to all four screen edges (position:fixed, which always reaches the real edges) and scrolls inside itself, and the page behind it is dark while it is up.
+       The photo also gets a dark scrim at the top: the white logo and the status bar sat on a bright part of the photo and looked washed out. */
+    .login-screen{flex-direction:column;position:fixed;inset:0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#1d1a16;}
+    body:has(.login-screen){background:#1d1a16 !important;}
+    .login-illustration::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(190px + env(safe-area-inset-top));background:linear-gradient(180deg,rgba(14,12,9,.62) 0%,rgba(14,12,9,.34) 45%,rgba(14,12,9,0) 100%);pointer-events:none;z-index:0;}
+    .login-illustration{position:absolute;inset:0;flex:none;height:auto;min-width:0;padding:calc(28px + env(safe-area-inset-top)) 24px 0;justify-content:flex-start;}
     /* Used to be "contain" here, to stop cover's crop cutting the subject out entirely on this
        tall narrow pane — but that diagnosis was made while background-position was ALSO broken
        (the invalid "center, inherit, inherit, inherit" value, fixed above), silently pinning the
@@ -2938,7 +2945,7 @@ html{ visibility:hidden; }
        background-position bug fixed above — the stored photo was never low-resolution. The real
        glass effect on mobile already lives on .login-panel-inner (backdrop-filter:blur(22px),
        scoped to just the visible card at the bottom), so the outer .login-panel needs none. */
-    .login-panel{position:relative;z-index:2;width:100%;min-height:100dvh;align-items:flex-end;justify-content:stretch;padding:0;background:transparent;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none;}
+    .login-panel{position:relative;z-index:2;width:100%;min-height:100%;align-items:flex-end;justify-content:stretch;padding:0;background:transparent;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none;}
     .login-panel .login-blob{display:none;}
     /* Same dark "smoked glass" tint as the desktop .login-panel (rgba(18,15,10,.52),
        blur(40px)), not the lighter rgba(255,255,255,.14) this used before — the desktop panel's
@@ -4813,6 +4820,7 @@ html{ visibility:hidden; }
 
   @media screen and (max-width:760px){
     /* ---------- surfaces, type, numbers ---------- */
+    html.ios-ui body:has(.login-screen){background:#1d1a16 !important;}
     html.ios-ui body{background:var(--ios-bg) !important;color:var(--ios-label);font-family:var(--ios-font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;}
     html.ios-ui .shell,html.ios-ui .main,html.ios-ui button,html.ios-ui input,html.ios-ui select,html.ios-ui textarea,html.ios-ui .overlay,html.ios-ui .modal,html.ios-ui .drawer{font-family:var(--ios-font);}
     html.ios-ui .shell{font-variant-numeric:tabular-nums;}

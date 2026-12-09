@@ -8600,11 +8600,15 @@ const _batchRequestedVar = ((location.hash||'').replace('#','').split('/')[2]) ?
 // render()'s innerHTML rebuild of #app instead of disappearing on the very next re-render.
 function showDataLoadWarning(){
   if(document.getElementById('data-load-warning')) return;
+  // Only for someone who is signed in: on the sign-in page there is nothing to "load", and the bar (it lives on <body>, outside #app)
+  // used to stay on top of the login screen after an expired sign-in (owner, 2026-12-09, phone screenshot: a red oval over the sign-in page).
+  if(!state.session) return;
   const bar = document.createElement('div');
   bar.id = 'data-load-warning';
-  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));z-index:99999;background:#7f1d1d;color:#fff;padding:10px 12px 10px 18px;border-radius:999px;display:flex;gap:12px;align-items:center;font:14px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;';
-  bar.innerHTML = '<span>Couldn\'t load your data just now — this does <strong>not</strong> mean it was deleted. Try again.</span>'
-    + '<button type="button" id="data-load-retry" style="background:#fff;color:#7f1d1d;border:none;border-radius:999px;padding:7px 16px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;">Retry</button>';
+  // A rounded CARD, not a pill: with border-radius:999px a long text wrapped over many lines on a phone became an oval blob.
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));z-index:99999;background:#7f1d1d;color:#fff;padding:12px 12px 12px 16px;border-radius:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;font:14px/1.35 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);width:calc(100vw - 24px);max-width:460px;';
+  bar.innerHTML = '<span style="flex:1;min-width:0;">Couldn\'t load your data just now — this does <strong>not</strong> mean it was deleted. Try again.</span>'
+    + '<button type="button" id="data-load-retry" style="flex-shrink:0;background:#fff;color:#7f1d1d;border:none;border-radius:999px;padding:8px 16px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;">Retry</button>';
   document.body.appendChild(bar);
   document.getElementById('data-load-retry').addEventListener('click', ()=> location.reload());
 }
@@ -14851,6 +14855,8 @@ let _mzFresh = false;
 let _lastAdminBroadcastId = null;
 let _headerMenuOutsideClickBound = false;
 function render(){
+  // A "couldn't load your data" bar belongs to a signed-in screen only: drop it the moment the sign-in page is what is drawn (owner, 2026-12-09).
+  if(!state.session && document.getElementById('data-load-warning')){ try{ hideDataLoadWarning(); }catch(e){} }
   // The Process template PAGE is not a modal, so the modal field-snapshot below does not cover it: pull everything typed into the draft first.
   if(state._costingProcessPage && state._templateDraft){ try{ syncTemplateDraftStepFieldsFromDOM(); }catch(e){} }
   if(state._qcCfgDraft){ try{ qcccSyncFromDOM(); }catch(e){} }   // Settings -> QC checklists is a page, not a modal: what is typed is copied into its draft before any redraw

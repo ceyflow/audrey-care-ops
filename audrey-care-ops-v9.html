@@ -2359,6 +2359,39 @@ html{ visibility:hidden; }
   .bw-qc-by{margin:-2px 0 0;}
   .bw-card .timeline{max-height:190px;overflow:auto;padding-right:4px;}
   .bw-hint{font-size:12px;color:var(--muted);line-height:1.45;margin:-4px 0 10px;}
+  /* Numbered sections (batch window, design 5): a step = a card with a header button (number, title, status pill, arrow) and a body that folds away. */
+  .bw-step{padding:0;}
+  .bw-step .bw-step-body{padding:2px 16px 14px;}
+  .bw-step.is-collapsed .bw-step-body{display:none;}
+  .bw-step .bv-main.bw-step-body{padding:2px 16px 14px;}
+  .bw-sh{display:flex;align-items:center;gap:11px;width:100%;margin:0;padding:12px 16px;background:none;border:0;border-radius:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;}
+  .bw-sh:hover{background:rgba(var(--accent-rgb),.06);}
+  .bw-sh:focus-visible{outline:2px solid var(--accent-dark);outline-offset:-2px;}
+  .bw-sh-static{cursor:default;} .bw-sh-static:hover{background:none;}
+  .bw-sh-t{flex:1;min-width:0;font-size:14.5px;font-weight:800;}
+  .bw-num{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;font-size:12.5px;font-weight:800;background:#EEF1EF;color:var(--muted);border:1.5px solid #D5DDD8;}
+  .bw-num svg{width:14px;height:14px;}
+  .bw-num-now{background:var(--ui-solid,var(--accent-dark));border-color:transparent;color:#fff;}
+  .bw-num-done{background:#1f9d5c;border-color:transparent;color:#fff;}
+  .bw-st{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;white-space:nowrap;}
+  .bw-st-done{background:#E5F4EA;color:#1f7a45;} .bw-st-now,.bw-st-next{background:var(--accent-soft);color:var(--accent-dark);} .bw-st-warn{background:#FFF1D6;color:#9a5b00;} .bw-st-mute{background:#EEF1EF;color:var(--muted);}
+  .bw-chev{flex:none;color:var(--muted);transition:transform .18s;}
+  .bw-step:not(.is-collapsed) > .bw-sh .bw-chev{transform:rotate(180deg);}
+  .bw-step.is-current{border-color:rgba(var(--accent-rgb),.55);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.10),0 1px 3px rgba(20,30,25,.07);}
+  .bw-approve{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:4px 0 6px;padding:13px 16px;border-radius:12px;font-size:15px;font-weight:800;}
+  button.bw-approve{background:#1f9d5c;border:1px solid #1f9d5c;color:#fff;cursor:pointer;} button.bw-approve:hover{background:#188a4f;}
+  .bw-approve.is-locked{background:#F3F5F4;border:1.5px dashed #C5CFC9;color:var(--muted);}
+  .bw-appr.ok{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 6px;padding:10px 12px;border-radius:12px;background:#E5F4EA;border:1px solid #BFE3CB;color:#1f7a45;font-size:13px;}
+  .bw-appr-t{display:inline-flex;align-items:center;gap:8px;}
+  .bw-linkbtn{background:none;border:0;padding:2px 4px;font:inherit;font-size:12px;font-weight:700;color:var(--muted);text-decoration:underline;cursor:pointer;}
+  .bw-lockhint{margin:0 0 6px;}
+  .bw-need{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px;}
+  .bw-need li{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--muted);}
+  .bw-need li.ok{color:#1f7a45;}
+  .bw-need-ic{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #C5CFC9;background:#fff;color:#fff;}
+  .bw-need li.ok .bw-need-ic{background:#1f9d5c;border-color:#1f9d5c;} .bw-need-ic svg{width:12px;height:12px;}
+  .bw-move{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 16px;border-radius:12px;font-size:15px;font-weight:800;}
+  .bw-move.is-locked{background:#F3F5F4;border:1.5px dashed #C5CFC9;color:var(--muted);cursor:not-allowed;box-shadow:none;}
   .bv-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bg);border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--muted);}
   .bw-footer{position:sticky;bottom:-28px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px -34px -28px;padding:14px 34px calc(14px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid var(--border);box-shadow:0 -10px 24px -14px rgba(20,30,25,.25);}
   .bw-foot-l,.bw-foot-r{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
@@ -6500,6 +6533,7 @@ const PERMISSION_REGISTRY = [
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_edit_variations', label:'Add, edit and remove a batch\'s variations (product, fragrance, quantity, unit)'},
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_edit_qc', label:'Type the QC readings (pH, viscosity, notes) on the 1st / 2nd / 3rd QC cards'},
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_qc_checks', label:'Tick the QC checks (Color, Fragrance, Viscosity) on the 2nd / 3rd QC cards'},
+  {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_approve_qc', label:'Approve a QC stage (a batch cannot move on from a QC stage until it is approved)'},
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_delete_batch', label:'Delete a batch (asks for the password again)'},
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_view_archive', label:'Open the Archive (batches leave the board 2 hours after the last stage and are kept here forever)'},
   {dept:'blendingboard', deptLabel:'Blending Department (board)', id:'blending_archive_now', label:'Move a finished batch to the Archive straight away (Archive now in its window)'},
@@ -6621,13 +6655,14 @@ const PERMISSION_DEFAULTS = {};
   const inh = (from, ids)=>ids.forEach(id=>{ PERMISSION_DEFAULTS[id] = {inherit:from}; });
   const roles = (list, ids)=>ids.forEach(id=>{ PERMISSION_DEFAULTS[id] = {roles:list}; });
   const AS = ['Admin','Sub Admin'];
-  inh('blending_manage', ['blending_create_batch','blending_move_stage','blending_edit_details','blending_edit_variations','guide_run_steps','guide_prep_checks','guide_timer','guide_stop_batch','batchsheets_start_batch']);
+  inh('blending_manage', ['blending_create_batch','blending_edit_details','blending_edit_variations','guide_run_steps','guide_prep_checks','guide_timer','guide_stop_batch','batchsheets_start_batch']);
   inh('blending_manage', ['blending_edit_qc']);   // the QC readings could always be typed by whoever could manage the board
   inh('blending_edit_qc', ['blending_qc_checks']);
   inh('colorsheets_view', ['colorsheets_print']);
   inh('colorsheets_edit', ['colorsheets_add','colorsheets_delete']);
   roles(['Admin'], ['blending_delete_batch','guide_delete_batch','costing_delete_products','costing_delete_versions','costing_delete_rows','gmp_delete','settings_login_activity_delete']);
   roles(AS, ['gmp_sheets_manage','orders_announce','orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
+  roles(AS, ['blending_move_stage','blending_approve_qc']);   // owner, 2026-12-09: only Admin + Sub Admin approve a QC stage and move a batch to another stage (switchable per role in User role permission)
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
   inh('notes_access', ['notes_assign','notes_attach']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
@@ -7495,6 +7530,17 @@ function canAdvanceBlend(stageIdx){ return canMoveBlendStage() && stageIdx < ble
 function canPrintBlendSticker(){ return !!state.session && roleCan(state.session.role, 'blending_print_sticker'); }
 function canPrintBlendSheet(){ return !!state.session && roleCan(state.session.role, 'blending_print_sheet'); }
 function canEditBlendQc(){ return !!state.session && roleCan(state.session.role, 'blending_edit_qc'); }
+function canApproveBlendQc(){ return !!state.session && roleCan(state.session.role, 'blending_approve_qc'); }
+// A batch standing in a QC stage can only move FORWARD once that QC stage is approved (owner, 2026-12-09). Moving back is never blocked. Returns the QC key that still needs approval, or ''.
+function blendQcNeedsApproval(b, targetIdx){
+  const list = blendStageList(), cur = blendStageIdx(b, list);
+  if(!(targetIdx > cur)) return '';
+  const key = list[cur] && list[cur].key;
+  if(!key || !BLEND_QC_KEYS.includes(key)) return '';
+  return blendQcOf(b, key).approvedBy ? '' : key;
+}
+// Button wording for the next stage in the batch window: always "Move to <stage>" now that approving is its own step.
+function blendMoveLabel(b){ const list = blendStageList(), i = blendStageIdx(b, list), next = list[i+1]; return next ? 'Move to '+next.label : ''; }
 function canViewBatchPage(){ return !!state.session && roleCan(state.session.role, 'blending_view_batch_page'); }
 function canManageBlendStages(){ return !!state.session && roleCan(state.session.role, 'blending_manage_stages'); }
 // "Approve — start mixing" style wording is kept only while both stages still have their starting names and neighbours; anything edited reads "Move to <stage>".
@@ -10231,7 +10277,7 @@ function performGoTo(page){
 }
 function toggleSidebar(){ state.sidebarOpen = !state.sidebarOpen; state._sidebarFresh = state.sidebarOpen; render(); }
 function openModal(m){ state.modal = m; render(); }
-function closeModal(){ state.modal = null; state._bcRows = null; state._bcQuery = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; render(); }
+function closeModal(){ state.modal = null; state._bcRows = null; state._bcQuery = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; state._bwOpen = null; render(); }
 
 /* ===================== Orders logic ===================== */
 async function createOrder(e){
@@ -10706,18 +10752,20 @@ function renderBlendVarTotals(){
   el.innerHTML = html ? `<span class="bv-tot-l">Total</span>${html}` : '';
   el.style.display = html ? '' : 'none';
 }
-function blendVariationsSectionHtml(d, ro, savedBatch){
+function blendVariationsSectionHtml(d, ro, savedBatch, step){
   const e = d.entry || blendNewEntry();
   const stkOn = !!(savedBatch && canPrintBlendSticker());   // the sticker icon needs a saved batch (the QR holds the batch's address); it works for an item added a moment ago, before Save
   const rowsHtml = d.rows.map((r,i)=>blendVariationRowHtml(r, ro, i, stkOn)).join('');
   const totals = blendVarTotalsHtml(d.rows);
   const unit = blendNormUnit(e.unit) || '5L cans';
-  return `
-  <section class="bv-wrap bw-card">
-    <div class="bw-card-head">
+  const head = step ? bwStepHead(step.n, 'Variations', d.rows.length ? 'done' : 'todo', d.rows.length ? bwPill('done', d.rows.length+(d.rows.length===1?' item':' items')) : bwPill('mute','Optional'), 'variations', step.open)
+    : `<div class="bw-card-head">
       <div class="bw-card-title"><span class="bw-ico">${BW_ICONS.layers}</span>Variations${d.rows.length ? `<span class="bv-count">${d.rows.length}</span>` : ''}</div>
-    </div>
-    <div class="bv-main">
+    </div>`;
+  return `
+  <section class="bv-wrap bw-card${step ? ' bw-step'+(step.open?'':' is-collapsed') : ''}">
+    ${head}
+    <div class="bv-main${step ? ' bw-step-body' : ''}">
       ${ro ? '' : `
       <div class="bv-new" id="bv-entry" data-frag-id="${escAttr(e.fragranceId||'')}">
         <div class="bv-new-h"><span class="bv-n-new" aria-hidden="true">+</span>New item</div>
@@ -10875,12 +10923,48 @@ async function advanceBlendBatch(id){
   const next = list[i+1];
   const openForm = document.getElementById('form-blend-edit');
   if(openForm && openForm.dataset.batchId===id && canSaveBlendWindow()) applyBlendEditForm(openForm, b);   // whatever is typed in the open window is kept, then the batch moves on
+  if(blendQcNeedsApproval(b, i+1)){ showToast('Approve '+blendStageName(b)+' first, then move the batch on', 4000); render(); return; }   // typing may have changed the readings and cleared the approval
   if(blendMoveTooSoon(id)) return;
   const snap = blendStageSnap(b);
   blendPlaceInStage(b, next, i+1); render();
   if(!(await save('blendBatches'))){ blendStageRestore(b, snap); render(); return; }
   logActivity(`Moved blend batch ${b.batchNo} to ${next.label}`);
   showToast(i+1===list.length-1 && next.key==='dispatched' ? 'Batch dispatched to stock' : 'Moved to '+next.label);
+}
+// Approve a QC stage (owner, 2026-12-09: "only admin and subadmin can approve qc part"). Needs `blending_approve_qc`, checked here as well as on the button. What is typed in the open window is kept first
+// (readings / ticks), then the approval (who + when) is written onto that QC section. Instant with rollback. Changing the readings or the ticks later clears the approval (see applyBlendEditForm).
+let _qcApproveBusy = false;
+async function approveBlendQc(id, key){
+  if(!canApproveBlendQc()){ showToast('You do not have permission to approve a QC stage'); return; }
+  const b = byId(state.blendBatches, id); if(!b || _qcApproveBusy) return;
+  const list = blendStageList(); if(blendStageKeyOf(b, list)!==key || !BLEND_QC_KEYS.includes(key)) return;
+  _qcApproveBusy = true;
+  const snap = recordSnap(b);
+  try{
+    const openForm = document.getElementById('form-blend-edit');
+    if(openForm && openForm.dataset.batchId===id && canSaveBlendWindow()) applyBlendEditForm(openForm, b);
+    const qc = Object.assign({}, b.qc || {});
+    const cur = blendQcOf(b, key);
+    qc[key] = Object.assign({}, qc[key] || {ph:cur.ph, viscosity:cur.viscosity, notes:cur.notes, checks:cur.checks, by:cur.by, at:cur.at}, {approvedBy:(state.session && state.session.name) || '', approvedAt:new Date().toISOString()});
+    b.qc = qc;
+    render();
+    if(!(await save('blendBatches'))){ recordRestore(b, snap); render(); showToast('Could not save the approval: the connection failed. Try again.', 5000); return; }
+    logActivity(`Approved ${blendStageName(b)} of blend batch ${b.batchNo}`);
+    showToast('QC approved');
+  } finally { _qcApproveBusy = false; }
+}
+async function withdrawBlendQcApproval(id, key){
+  if(!canApproveBlendQc()) return;
+  const b = byId(state.blendBatches, id); if(!b || _qcApproveBusy || !(b.qc && b.qc[key] && b.qc[key].approvedBy)) return;
+  _qcApproveBusy = true;
+  const snap = recordSnap(b);
+  try{
+    b.qc = Object.assign({}, b.qc, {[key]: Object.assign({}, b.qc[key], {approvedBy:'', approvedAt:''})});
+    render();
+    if(!(await save('blendBatches'))){ recordRestore(b, snap); render(); showToast('Could not withdraw the approval: the connection failed.', 5000); return; }
+    logActivity(`Withdrew the QC approval of blend batch ${b.batchNo}`);
+    showToast('Approval withdrawn');
+  } finally { _qcApproveBusy = false; }
 }
 async function submitBlendEdit(e){
   e.preventDefault();
@@ -10897,6 +10981,7 @@ async function moveBlendToStage(id, stageKey){
   const b = byId(state.blendBatches, id); if(!b || !canMoveBlendStage()) return;
   const list = blendStageList(), idx = list.findIndex(x=>x.key===stageKey);
   if(idx<0 || blendStageKeyOf(b, list)===stageKey) return;
+  if(blendQcNeedsApproval(b, idx)){ showToast('This batch is in '+blendStageName(b)+'. Open it and approve the QC before moving it on.', 4500); return; }
   if(blendMoveTooSoon(id)) return;
   const snap = blendStageSnap(b);
   blendPlaceInStage(b, list[idx], idx); render();
@@ -14586,6 +14671,7 @@ function restoreOpenFormFields(snapshots){
   // Box Count: the typed quantities are back, so bring each card's "Total N boxes" and tile highlights in step with them.
   document.querySelectorAll('.bc-modal .box-count-row').forEach(boxCountRefreshRow);
   gfSegSync(document);   // Documents entry windows: repaint the Yes | No buttons and progress lines from the restored values
+  if(typeof bwMoveOnLive==='function') bwMoveOnLive();   // batch window: the Move on list follows the restored readings / ticks
 }
 // Tracks which page last had its entrance animation played, so cards/stat boxes only
 // fade+slide in on an actual navigation — not on every re-render a keystroke or realtime
@@ -30534,7 +30620,8 @@ function blendQcOf(b, key){
     viscosity: String(q ? (q.viscosity||'') : legacy ? (b.qcViscosity||'') : ''),
     notes: String(q ? (q.notes||'') : legacy ? (b.qcNotes||'') : ''),
     checks: Object.fromEntries([...ids].map(id=>[id, !!c[id]])),
-    by: q ? (q.by||'') : '', at: q ? (q.at||'') : ''
+    by: q ? (q.by||'') : '', at: q ? (q.at||'') : '',
+    approvedBy: q ? (q.approvedBy||'') : '', approvedAt: q ? (q.approvedAt||'') : ''   // who approved this QC stage and when (owner, 2026-12-09)
   };
 }
 function blendQcHasData(q, key){ return !!((blendQcHasReadings(key) && (q.ph.trim() || q.viscosity.trim())) || q.notes.trim() || blendQcChecksFor(key).some(c=>q.checks[c.id])); }
@@ -30548,25 +30635,107 @@ function blendQcSections(b){
     return {key, label: list[si].label, stageIdx: si, state: cur===si ? 'current' : (cur>si ? 'done' : 'earlier'), q};
   }).filter(Boolean).sort((a,c)=>a.stageIdx-c.stageIdx);
 }
-function blendQcCardHtml(s, b, canEdit, canTick){
+/* ----- Batch window = "Numbered sections" (owner picked design 5 of 6 image previews, 2026-12-09: "build design 5") -----
+   Every part of the window is a numbered step with a status pill: 1 Batch details, 2 Variations, then one step per QC stage the batch reached, then "Move on" (a checklist of what is still missing and the
+   Move button, locked until the QC stage is approved) and History. A step opens and closes by its header (state._bwOpen, never a redraw, so typing is kept); the step of the stage the batch is in starts open.
+   QC approval = b.qc.<stageKey>.approvedBy / approvedAt, needs `blending_approve_qc`; a batch cannot move FORWARD out of a QC stage until it is approved (blendQcNeedsApproval). The move needs `blending_move_stage`. */
+const BW_CHECK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+const BW_CHEV_SVG = '<svg class="bw-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const BW_LOCK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const BW_SHIELD_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8 7.5 9.5 4.4-1.5 7.5-5.1 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>';
+function bwOpenState(b){ if(!state._bwOpen || state._bwOpen.forId!==b.id) state._bwOpen = {forId:b.id, v:{}}; return state._bwOpen.v; }
+function bwIsOpen(b, key, def){ const v = bwOpenState(b); return (key in v) ? !!v[key] : !!def; }
+// The header of one step: number (a green tick when it is done), title, status pill and an arrow. `st` = 'done' | 'now' | 'todo'.
+function bwStepHead(n, title, st, pill, key, open, extraHtml){
+  return `<button type="button" class="bw-sh" data-bw-step="${key}" aria-expanded="${open?'true':'false'}">
+    <span class="bw-num bw-num-${st}">${st==='done' ? BW_CHECK_SVG : (n || '')}</span>
+    <span class="bw-sh-t">${title}${extraHtml||''}</span>
+    ${pill}${BW_CHEV_SVG}
+  </button>`;
+}
+function bwPill(kind, text){ return `<span class="bw-st bw-st-${kind}">${text}</span>`; }
+function blendQcCardHtml(s, b, canEdit, canTick, o){
+  o = o || {};
   const at = canEdit ? '' : 'readonly', dis = canTick ? '' : 'disabled';
   const draft = (state._blendQcChecks && state._blendQcChecks.forId===b.id) ? state._blendQcChecks.vals : {};
-  const pill = s.state==='current' ? '<span class="bw-pill bw-pill-cur">Current stage</span>' : s.state==='done' ? '<span class="bw-pill bw-pill-done">Done</span>' : '<span class="bw-pill">Saved earlier</span>';
   const n = 'qc_'+s.key+'_';
   const tickList = blendQcChecksFor(s.key), ticks = tickList.length>0, rd = blendQcHasReadings(s.key);
+  const approved = !!s.q.approvedBy;
+  const st = approved || s.state==='done' ? 'done' : 'now';
+  const pill = approved ? bwPill('done','Approved') : s.state==='current' ? bwPill('now','Now') : s.state==='done' ? bwPill('done','Done') : bwPill('mute','Saved earlier');
+  const open = bwIsOpen(b, 'qc:'+s.key, s.state==='current');
+  let approveHtml = '';
+  if(approved){
+    approveHtml = `<div class="bw-appr ok"><span class="bw-appr-t">${BW_CHECK_SVG}<span>Approved by <b>${esc(s.q.approvedBy)}</b>${s.q.approvedAt ? ' · '+fmtDateTime(s.q.approvedAt) : ''}</span></span>${(!o.arch && s.state==='current' && canApproveBlendQc()) ? `<button type="button" class="bw-linkbtn" data-bw-withdraw="${s.key}">Withdraw approval</button>` : ''}</div>`;
+  } else if(s.state==='current' && !o.arch){
+    approveHtml = canApproveBlendQc()
+      ? `<button type="button" class="btn bw-approve" data-bw-approve="${s.key}">${BW_SHIELD_SVG}<span>Approve ${esc(s.label)}</span></button>`
+      : `<div class="bw-approve is-locked">${BW_LOCK_SVG}<span>Approve ${esc(s.label)}</span></div><div class="bw-hint bw-lockhint">You do not have permission to approve. Ask an Admin or Sub Admin.</div>`;
+  }
   return `
-  <section class="bw-card bw-qc ${s.state==='current'?'is-current':''}" data-qc-key="${s.key}">
-    <div class="bw-card-head"><div class="bw-card-title"><span class="bw-ico">${BW_ICONS.qc}</span>${esc(s.label)}${pill}</div></div>
+  <section class="bw-card bw-step bw-qc ${s.state==='current'?'is-current':''}${open?'':' is-collapsed'}" data-qc-key="${s.key}">
+    ${bwStepHead(o.n, esc(s.label)+' check', st, pill, 'qc:'+s.key, open)}
+    <div class="bw-step-body">
     <div class="bw-qc-grid${rd?'':' no-rd'}">
       ${rd ? `<div class="field"><label>pH</label><input name="${n}ph" value="${escAttr(s.q.ph)}" placeholder="e.g. 5.8" autocomplete="off" ${at}></div>
       <div class="field"><label>Viscosity</label><input name="${n}viscosity" value="${escAttr(s.q.viscosity)}" placeholder="e.g. 4500 cP" autocomplete="off" ${at}></div>` : ''}
-      ${ticks ? `<div class="field bw-qc-ck"><label>Checked</label>
+      ${ticks ? `<div class="field bw-qc-ck"><label>Tick when checked</label>
         <div class="bw-qc-checks">${tickList.map(c=>{ const k = s.key+'.'+c.id; const on = (k in draft) ? !!draft[k] : s.q.checks[c.id]; return `<label class="qc-chk${canTick?'':' dis'}"><input type="checkbox" class="bw-qc-chk" name="${n}chk_${c.id}" data-qc-k="${k}" ${on?'checked':''} ${dis}><span>${esc(c.label)}</span></label>`; }).join('')}</div>
       </div>` : ''}
       <div class="field bw-qc-notes"><label>Notes</label><textarea name="${n}notes" rows="2" ${at} placeholder="Shown on the page the sticker's QR code opens">${escBody(s.q.notes)}</textarea></div>
     </div>
+    ${approveHtml}
     ${s.q.by ? `<div class="bw-hint bw-qc-by">Last saved by ${esc(s.q.by)}${s.q.at ? ' · '+fmtDateTime(s.q.at) : ''}</div>` : ''}
+    </div>
   </section>`;
+}
+// The "Move on" step: what is still needed before this batch can go to the next stage, and the Move button (locked until it may be pressed).
+function bwMoveOnChecks(b, key){
+  const q = blendQcOf(b, key);
+  const draft = (state._blendQcChecks && state._blendQcChecks.forId===b.id) ? state._blendQcChecks.vals : {};
+  const items = [];
+  if(blendQcHasReadings(key)) items.push({k:'readings', label:'Readings typed (pH and viscosity)', ok: !!(q.ph.trim() && q.viscosity.trim())});
+  const ticks = blendQcChecksFor(key);
+  if(ticks.length) items.push({k:'checks', label:'All checks ticked', ok: ticks.every(c=>{ const kk = key+'.'+c.id; return (kk in draft) ? !!draft[kk] : !!q.checks[c.id]; })});
+  items.push({k:'approved', label: q.approvedBy ? `Approved by <b>${esc(q.approvedBy)}</b>${q.approvedAt ? ' · '+fmtDateTime(q.approvedAt) : ''}` : 'Approved by an Admin or Sub Admin', ok: !!q.approvedBy});
+  return items;
+}
+function bwMoveOnHtml(b, n){
+  const list = blendStageList(), idx = blendStageIdx(b, list), cur = list[idx], next = list[idx+1];
+  if(!next) return '';
+  const isQc = BLEND_QC_KEYS.includes(cur.key);
+  const items = isQc ? bwMoveOnChecks(b, cur.key) : [];
+  const approved = !isQc || !!blendQcOf(b, cur.key).approvedBy;
+  const may = canMoveBlendStage();
+  const label = blendMoveLabel(b);
+  const btn = (may && approved)
+    ? `<button type="button" class="btn btn-primary bw-move" id="btn-advance-blend">${esc(label)}</button>`
+    : `<button type="button" class="btn bw-move is-locked" disabled aria-disabled="true">${BW_LOCK_SVG}<span>${esc(label)}</span></button>`;
+  const hint = !may ? 'You do not have permission to move a batch to the next stage. Ask an Admin or Sub Admin.' : (!approved ? 'Approve the QC first.' : '');
+  return `
+  <section class="bw-card bw-step bw-moveon is-current" data-bw-moveon="${isQc ? cur.key : ''}">
+    <div class="bw-sh bw-sh-static">
+      <span class="bw-num bw-num-now">${n}</span>
+      <span class="bw-sh-t">Move on</span>
+      ${bwPill('next','Next')}
+    </div>
+    <div class="bw-step-body">
+      ${items.length ? `<ul class="bw-need">${items.map(it=>`<li class="${it.ok?'ok':''}" data-need="${it.k}"><span class="bw-need-ic">${it.ok ? BW_CHECK_SVG : ''}</span><span>${it.label}</span></li>`).join('')}</ul>` : `<div class="bw-hint" style="margin:0 0 10px;">Nothing else is needed at this stage.</div>`}
+      ${btn}
+      ${hint ? `<div class="bw-hint bw-lockhint">${hint}</div>` : ''}
+    </div>
+  </section>`;
+}
+// While the person types / ticks, the first two lines of the Move on list follow the form (nothing is saved by this).
+function bwMoveOnLive(){
+  const f = document.getElementById('form-blend-edit'); const card = document.querySelector('[data-bw-moveon]');
+  if(!f || !card || !card.dataset.bwMoveon) return;
+  const key = card.dataset.bwMoveon;
+  const set = (k, ok)=>{ const li = card.querySelector('[data-need="'+k+'"]'); if(!li) return; li.classList.toggle('ok', ok); li.querySelector('.bw-need-ic').innerHTML = ok ? BW_CHECK_SVG : ''; };
+  const ph = f.elements['qc_'+key+'_ph'], vi = f.elements['qc_'+key+'_viscosity'];
+  if(ph && vi) set('readings', !!(ph.value.trim() && vi.value.trim()));
+  const boxes = [...f.querySelectorAll('[name^="qc_'+key+'_chk_"]')];
+  if(boxes.length) set('checks', boxes.every(x=>x.checked));
 }
 // Copy what is typed in the open batch window onto the batch (Save, and "Next stage", which must not lose what was typed). A person who may only type QC readings changes nothing else.
 function applyBlendEditForm(f, b){
@@ -30603,6 +30772,9 @@ function applyBlendEditForm(f, b){
     const same = next.ph===prev.ph.trim() && next.viscosity===prev.viscosity.trim() && next.notes===prev.notes.trim() && [...ids].every(id=>!!next.checks[id]===!!prev.checks[id]);
     if(same && !(b.qc && b.qc[key])) return;   // nothing typed, nothing saved before
     next.by = same ? prev.by : (state.session && state.session.name) || ''; next.at = same ? prev.at : new Date().toISOString();
+    // The approval belongs to the readings and ticks that were approved: changing one of them takes it back (a changed note does not).
+    const readingsSame = next.ph===prev.ph.trim() && next.viscosity===prev.viscosity.trim() && [...ids].every(id=>!!next.checks[id]===!!prev.checks[id]);
+    next.approvedBy = readingsSame ? prev.approvedBy : ''; next.approvedAt = readingsSame ? prev.approvedAt : '';
     qc[key] = next;
   });
   b.qc = qc;
@@ -30617,13 +30789,11 @@ function renderBlendDrawer(id){
   const arch = blendIsArchived(id);   // an archived batch can be looked at and printed, never edited (Restore puts it back on the board)
   const stages = blendStageList(), idx = blendStageIdx(b, stages);
   const style = blendStageStyle(stages[idx], idx);
-  const canAdv = !arch && canAdvanceBlend(idx);
   const ro = arch || !canEditBlendDetails(), roVar = arch || !canEditBlendVariations();   // details and variations are separate permissions
   const roAttr = ro ? 'readonly' : '';
   const qcCan = !arch && canEditBlendQc(), qcTick = !arch && canTickBlendQc(), canSave = !arch && canSaveBlendWindow();
   const priority = PRIORITIES.includes(b.priority) ? b.priority : 'Medium';
   const d = blendVarDraft(id, b);
-  const nextLabel = blendNextActionLabel(b);
   const code = batchFormulationCode(b);
   const hist = (Array.isArray(b.history)?b.history:[]).filter(Boolean);
   const printSheet = canPrintBlendSheet(), printSticker = canPrintBlendSticker();
@@ -30653,8 +30823,19 @@ function renderBlendDrawer(id){
     </div>` : ''}
     ${arch ? `<div class="bw-hint" style="margin:0 0 12px;">📦 Archived ${fmtDateTime(b.archivedAt)}${b.archivedBy?' by '+esc(b.archivedBy):''}. View only.</div>` : (!canSave ? `<div class="bw-hint" style="margin:0 0 12px;">View only.</div>` : '')}
     <form id="form-blend-edit" data-batch-id="${b.id}">
-      <section class="bw-card">
-        <div class="bw-card-head"><div class="bw-card-title"><span class="bw-ico">${BW_ICONS.details}</span>Batch details</div></div>
+      ${(()=>{
+        const secs = blendQcSections(b);
+        const hasCurQc = secs.some(x=>x.state==='current');
+        const detOpen = bwIsOpen(b, 'details', !hasCurQc);
+        const detDone = !!(String(b.batchNo||'').trim() && String(b.qty||'').trim());
+        let n = 1;
+        const nDet = n++, nVar = n++;
+        const qcHtml = secs.map(sec=>blendQcCardHtml(sec, b, qcCan, qcTick, {n:n++, arch})).join('');
+        const nMove = n++;
+        return `
+      <section class="bw-card bw-step${detOpen?'':' is-collapsed'}">
+        ${bwStepHead(nDet, 'Batch details', detDone ? 'done' : 'now', detDone ? bwPill('done','Done') : bwPill('warn','Fill in'), 'details', detOpen)}
+        <div class="bw-step-body">
         <div class="bw-fgrid">
           <div class="field s2"><label>Batch Number</label><input name="batchNo" value="${escAttr(b.batchNo)}" ${roAttr}></div>
           <div class="field s2"><label>Quantity</label><input name="qty" value="${escAttr(b.qty)}" ${roAttr}></div>
@@ -30667,16 +30848,23 @@ function renderBlendDrawer(id){
           <div class="field s4"><label>Formulation code</label><input name="formulationCode" value="${escAttr(b.formulationCode||'')}" placeholder="${escAttr(code||'e.g. SG-V1')}" ${roAttr}></div>
           ${(b.machine && b.recipeId) || (!b.formulationCode && code) ? `<div class="hint sfull">${b.machine && b.recipeId ? 'Machine is set from the batch sheet. ' : ''}${!b.formulationCode && code ? `Formulation code shows <b>${esc(code)}</b> (made from the batch sheet's name); type your own to replace it.` : ''}</div>` : ''}
         </div>
+        </div>
       </section>
 
-      ${blendVariationsSectionHtml(d, roVar, b)}
+      ${blendVariationsSectionHtml(d, roVar, b, {n:nVar, open:bwIsOpen(b, 'variations', false)})}
 
-      ${blendQcSections(b).map(sec=>blendQcCardHtml(sec, b, qcCan, qcTick)).join('')}
+      ${qcHtml}
 
-      <section class="bw-card">
-        <div class="bw-card-head"><div class="bw-card-title"><span class="bw-ico">${BW_ICONS.history}</span>History${hist.length ? `<span class="bv-count">${hist.length}</span>` : ''}</div></div>
+      ${(arch || blendIsFinal(b)) ? '' : bwMoveOnHtml(b, nMove)}
+
+      ${(()=>{ const hOpen = bwIsOpen(b, 'history', false); return `
+      <section class="bw-card bw-step${hOpen?'':' is-collapsed'}">
+        ${bwStepHead(BW_ICONS.history, 'History', 'todo', hist.length ? `<span class="bv-count">${hist.length}</span>` : '', 'history', hOpen, '')}
+        <div class="bw-step-body">
         <div class="timeline">${hist.map(h=>`<div class="item">${esc(blendHistoryLabel(h))} <div class="t">${fmtDateTime(h.at)} · ${esc(h.by)}</div></div>`).join('') || '<div class="bw-hint" style="margin:0;">No history yet.</div>'}</div>
-      </section>
+        </div>
+      </section>`; })()}`;
+      })()}
 
       <div class="bw-footer">
         <div class="bw-foot-l">
@@ -30687,7 +30875,6 @@ function renderBlendDrawer(id){
         </div>
         <div class="bw-foot-r">
           ${(arch && canRestoreBlend()) ? `<button type="button" class="btn" id="btn-restore-blend">Restore to the board</button>` : ''}
-          ${canAdv && nextLabel ? `<button type="button" class="btn" id="btn-advance-blend">${esc(nextLabel)}</button>` : ''}
           ${canSave ? `<button type="submit" class="btn btn-primary">Save</button>` : `<button type="button" class="btn" id="btn-cancel-modal-2">Close</button>`}
         </div>
       </div>
@@ -32550,6 +32737,21 @@ function attachShellHandlers(){
   if(byIdEl('form-new-blend')) byIdEl('form-new-blend').addEventListener('submit', createBlendBatch);
   if(byIdEl('form-blend-edit')) byIdEl('form-blend-edit').addEventListener('submit', submitBlendEdit);
   if(byIdEl('btn-advance-blend')) byIdEl('btn-advance-blend').onclick = ()=>{ const id=state.modal.split(':')[1]; advanceBlendBatch(id); };
+  // Numbered sections: a step opens / closes by its header without a redraw (typed text stays); Approve / Withdraw; the Move on list follows what is typed.
+  document.querySelectorAll('#form-blend-edit [data-bw-step]').forEach(h=>h.addEventListener('click', ()=>{
+    const bid = (state.modal||'').split(':')[1]; const bb = blendFind(bid); if(!bb) return;
+    const sec = h.closest('.bw-step'); if(!sec) return;
+    const open = sec.classList.contains('is-collapsed');
+    bwOpenState(bb)[h.dataset.bwStep] = open;
+    sec.classList.toggle('is-collapsed', !open); h.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }));
+  document.querySelectorAll('[data-bw-approve]').forEach(btn=>btn.addEventListener('click', ()=>{ const bid = (state.modal||'').split(':')[1]; if(bid) approveBlendQc(bid, btn.dataset.bwApprove); }));
+  document.querySelectorAll('[data-bw-withdraw]').forEach(btn=>btn.addEventListener('click', ()=>{ const bid = (state.modal||'').split(':')[1]; if(bid) withdrawBlendQcApproval(bid, btn.dataset.bwWithdraw); }));
+  if(byIdEl('form-blend-edit')){
+    const bwLive = e=>{ if(/^qc_/.test((e.target && e.target.name) || '')) bwMoveOnLive(); };
+    byIdEl('form-blend-edit').addEventListener('input', bwLive); byIdEl('form-blend-edit').addEventListener('change', bwLive);
+    bwMoveOnLive();
+  }
   if(byIdEl('btn-delete-blend')) byIdEl('btn-delete-blend').onclick = ()=>{ const id=state.modal.split(':')[1]; deleteBlendBatch(id); };
   if(byIdEl('btn-print-blend-sheet')) byIdEl('btn-print-blend-sheet').onclick = ()=>{ const id=state.modal.split(':')[1]; printDocumentedBatchSheet(id); };
   attachManageBlendStagesHandlers();

@@ -40,7 +40,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
       snapshotBaseline('blendBatches');
       state.page = 'blending'; openModal('blend:B1');
     });
-    await page.waitForSelector('#form-blend-edit');
+    await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click()));
     await page.waitForTimeout(1200);
 
     // ---- A. QC cards
@@ -65,7 +65,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
 
     // ---- footer balance
     await page.evaluate(() => { closeModal(); openModal('blend:B1'); });
-    await page.waitForSelector('#form-blend-edit');
+    await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click()));
     await page.waitForTimeout(900);
     const ft = await page.evaluate(() => {
       const f = document.querySelector('.bw-footer'); const bs = [...f.querySelectorAll('.btn')].map(b => { const r = b.getBoundingClientRect(); return { t: b.innerText.trim().replace(/\s+/g, ' '), top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width) }; });
@@ -110,7 +110,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
 
     // ---- the batch window now uses the saved lists (rename keeps old ticks via the id)
     await page.evaluate(() => { state._qcCfgDraft = null; state.page = 'blending'; state._settingsOpenPanel = null; openModal('blend:B1'); });
-    await page.waitForSelector('#form-blend-edit');
+    await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click()));
     await page.waitForTimeout(800);
     const win = await page.evaluate(() => ({ q1: !!document.querySelector('[data-qc-key="qc1"] [name$="_ph"]'), q2: [...document.querySelectorAll('[data-qc-key="qc2"] .qc-chk')].map(l => l.innerText.trim() + (l.querySelector('input').checked ? '✓' : '')) }));
     check('batch window: 1st QC readings are off now; 2nd QC shows the new list, the old Weight tick follows the rename', !win.q1 && win.q2.join() === 'Weight (kg)✓,Hand Print Code,Seal check,Insert and Lid', win);

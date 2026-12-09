@@ -43,7 +43,7 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
     await page.screenshot({path:`${OUT}/timer-card-${vp.n}.png`});
     await page.evaluate(()=>{ state.activeBatch=null; state.page='blending'; render(); });
     // ---- batch window: QC cards + variations
-    await page.evaluate(()=>{ openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.waitForTimeout(900);
+    await page.evaluate(()=>{ openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click())); await page.waitForTimeout(900);
     const qc=await page.evaluate(()=>{ const out={}; document.querySelectorAll('.bw-qc').forEach(c=>{ out[c.dataset.qcKey]=[...c.querySelectorAll('.qc-chk span')].map(s=>s.textContent.trim()); }); return out; });
     check('2nd QC shows Weight, Hand Print Code, Insert and Lid, QC Sticker', JSON.stringify(qc.qc2)===JSON.stringify(['Weight','Hand Print Code','Insert and Lid','QC Sticker']), qc.qc2);
     check('1st QC shows Viscosity, Color, Fragrance', JSON.stringify(qc.qc1)===JSON.stringify(['Viscosity','Color','Fragrance']), qc.qc1);
@@ -76,7 +76,7 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
     check('Save keeps all added items AND the item still typed in the entry row (3 items)', sv.vars.length===3 && sv.vars.includes('Cucumber:10 kg'), sv.vars);
     check('Save stores the 2nd QC ticks (Weight, QC Sticker) and the 1st QC tick (Color)', sv.qc2 && sv.qc2.weight===true && sv.qc2.qcSticker===true && !sv.qc2.handPrintCode && sv.qc1 && sv.qc1.color===true && sv.saved, sv);
     // reopen: items listed, ticks shown
-    await page.evaluate(()=>{ closeModal(); openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.waitForTimeout(500);
+    await page.evaluate(()=>{ closeModal(); openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click())); await page.waitForTimeout(500);
     const ro=await page.evaluate(()=>({lines:document.querySelectorAll('.bv-line').length, w:document.querySelector('[name="qc_qc2_chk_weight"]').checked, hp:document.querySelector('[name="qc_qc2_chk_handPrintCode"]').checked, c:document.querySelector('[name="qc_qc1_chk_color"]').checked}));
     check('reopened window lists the 3 items and keeps the ticks', ro.lines===3 && ro.w===true && ro.hp===false && ro.c===true, ro);
     await page.evaluate(()=>{ document.querySelector('.bw-drawer').scrollTo(0,0); });

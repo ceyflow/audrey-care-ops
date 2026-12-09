@@ -25,7 +25,7 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
         history:[{stageKey:'qc2',at:new Date().toISOString(),by:'V'}]}];
       snapshotBaseline('blendBatches'); openModal('blend:B1');
     });
-    await page.waitForSelector('#form-blend-edit'); await page.waitForTimeout(1500);
+    await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click())); await page.waitForTimeout(1500);
     const st0=await page.evaluate(()=>({panel:!!document.querySelector('#bv-stk, .bv-stk, #bv-stk-card'), icons:document.querySelectorAll('.bv-line [data-bv-stk]').length, lines:document.querySelectorAll('.bv-line').length}));
     check('no sticker preview panel; a sticker icon on every item', !st0.panel && st0.icons===2 && st0.lines===2, st0);
     // make the window scrollable: add items, then scroll to the bottom and add another
@@ -57,7 +57,7 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
     check('icon on the unsaved item prints ITS sticker (StayStill, 45 L, QR)', pr.n===1 && /StayStill/.test(pr.t) && /45 L/.test(pr.t) && pr.qr, pr);
     await page.evaluate(()=>{ window.__printed=0; document.querySelector('[data-bv-row="V1"] [data-bv-stk]').click(); }); await page.waitForTimeout(700);
     check('icon on a saved item prints its sticker (Alovera, 50 L)', await page.evaluate(()=>window.__printed===1 && /Alovera/.test(document.getElementById('print-area').innerText) && /50 L/.test(document.getElementById('print-area').innerText)));
-    await page.evaluate(()=>{ closeModal(); state.blendBatches[0].variations=[]; state.blendBatches[0].variation=''; state._blendVarDraft=null; openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.waitForTimeout(600);
+    await page.evaluate(()=>{ closeModal(); state.blendBatches[0].variations=[]; state.blendBatches[0].variation=''; state._blendVarDraft=null; openModal('blend:B1'); }); await page.waitForSelector('#form-blend-edit'); await page.evaluate(() => document.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(h => h.click())); await page.waitForTimeout(600);
     check('no items: plain empty hint, no panel', await page.evaluate(()=>/No items added yet/.test(document.querySelector('.bv-noitems').innerText) && !document.querySelector('.bv-stk')));
     await page.evaluate(()=>document.getElementById('bv-entry').scrollIntoView({block:'center'}));
     await page.screenshot({path:`${OUT}/empty-${vp.n}.png`});

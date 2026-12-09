@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Audrey Care — Operations</title>
+<script>/* iOS native layer: on for phones unless this device opted out (localStorage audrey_ios_ui = "0" or ?ios=0); glass bars only where the screen is touch and blur is supported */
+try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=localStorage.getItem('audrey_ios_ui')==='0';if(!_q&&!_o){_r.classList.add('ios-ui');}
+if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
+</script>
+
 <meta name="app-build" content="20261209124107">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
@@ -4749,6 +4754,181 @@ html{ visibility:hidden; }
      dialog happens to use -- a looser browser default was pushing the one-page attendance sheet
      (printAttendanceSheet) onto a second page for one or two trailing rows. */
   @page{ size: A4; margin: 12mm; }
+
+  /* =====================================================================================================
+     iOS NATIVE LAYER (phone only) — owner, 2026-12-09: "redesign the mobile UI/UX so it looks, feels and behaves like a native iPhone app".
+     SCOPE: everything below only applies to phones (max-width:760px = the width at which this app already switches to its phone layout)
+     AND only while <html> carries class "ios-ui" (added at boot; turn it OFF on one device with localStorage audrey_ios_ui = "0" or ?ios=0).
+     It is a RESTYLE layer: it sits at the very end of the stylesheet, changes no markup logic and no data. Desktop is untouched.
+     TOKENS are plain CSS custom properties (--ios-*); statuses use the four iOS semantic colours (amber / blue / indigo / green / red).
+     The primary accent follows the workspace palette (--accent, blue in the live theme) so Settings -> Appearance still works.
+     DARK MODE: the dark token set exists (html.ios-dark) but is NOT switched on: many screens still carry literal white backgrounds in their own CSS.
+     ===================================================================================================== */
+  :root{
+    --ios-font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;
+    --ios-bg:#F2F2F7; --ios-card:#FFFFFF; --ios-field:#F2F2F7;
+    --ios-sep:rgba(60,60,67,.12); --ios-sep-strong:rgba(60,60,67,.29);
+    --ios-label:#000000; --ios-label2:#6E6E73; --ios-label3:#8E8E93;
+    --ios-tint:var(--accent,#007AFF);
+    --ios-amber:#FF9500; --ios-blue:#007AFF; --ios-indigo:#5856D6; --ios-green:#34C759; --ios-red:#FF3B30;
+    --ios-amber-bg:rgba(255,149,0,.12); --ios-blue-bg:rgba(0,122,255,.12); --ios-indigo-bg:rgba(88,86,214,.12); --ios-green-bg:rgba(52,199,89,.12); --ios-red-bg:rgba(255,59,48,.12);
+    --ios-glass:rgba(255,255,255,.82); --ios-glass-blur:blur(20px) saturate(180%);
+    --ios-spring:cubic-bezier(.32,.72,0,1);
+    --ios-nav-h:44px; --ios-tab-h:49px;
+  }
+  html.ios-dark{ /* prepared, not enabled (see the note above) */
+    --ios-bg:#000000; --ios-card:#1C1C1E; --ios-field:#2C2C2E; --ios-sep:rgba(84,84,88,.45); --ios-sep-strong:rgba(84,84,88,.65);
+    --ios-label:#FFFFFF; --ios-label2:#AEAEB2; --ios-label3:#8E8E93; --ios-glass:rgba(28,28,30,.82);
+    --ios-amber-bg:rgba(255,149,0,.2); --ios-blue-bg:rgba(10,132,255,.2); --ios-indigo-bg:rgba(94,92,230,.22); --ios-green-bg:rgba(48,209,88,.2); --ios-red-bg:rgba(255,69,58,.2);
+  }
+  .ios-lt{display:none;}
+  .ios-sk{position:relative;overflow:hidden;border-radius:12px;background:rgba(118,118,128,.12);}
+  .ios-sk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.6) 50%,transparent 70%);transform:translateX(-100%);animation:ios-shimmer 1.4s ease-in-out infinite;}
+  @keyframes ios-shimmer{to{transform:translateX(100%);}}
+  @media (prefers-reduced-motion:reduce){.ios-sk::after{animation:none;}}
+
+  @media screen and (max-width:760px){
+    /* ---------- surfaces, type, numbers ---------- */
+    html.ios-ui body{background:var(--ios-bg) !important;color:var(--ios-label);font-family:var(--ios-font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;}
+    html.ios-ui .shell,html.ios-ui .main,html.ios-ui button,html.ios-ui input,html.ios-ui select,html.ios-ui textarea,html.ios-ui .overlay,html.ios-ui .modal,html.ios-ui .drawer{font-family:var(--ios-font);}
+    html.ios-ui .shell{font-variant-numeric:tabular-nums;}
+    html.ios-ui .modal h2,html.ios-ui .drawer h2{font-family:var(--ios-font);font-weight:700;font-size:22px;letter-spacing:-.3px;}
+    html.ios-ui .modal .sub,html.ios-ui .drawer .sub{font-size:13px;color:var(--ios-label2);}
+    html.ios-ui main.page{padding:0 16px calc(var(--ios-tab-h) + env(safe-area-inset-bottom) + 24px) !important;}
+
+    /* ---------- collapsible large title + compact glass bar ---------- */
+    html.ios-ui .topbar{position:sticky;top:0;z-index:30;display:flex !important;align-items:center;justify-content:space-between;gap:8px;
+      height:calc(var(--ios-nav-h) + env(safe-area-inset-top));min-height:0;padding:env(safe-area-inset-top) 10px 0 16px !important;margin:0;
+      background:transparent !important;border:none;border-bottom:.5px solid transparent;box-shadow:none !important;border-radius:0;
+      transition:background-color .25s var(--ios-spring),border-color .25s var(--ios-spring);}
+    html.ios-ui .topbar > .topbar-img-layer,html.ios-ui .topbar-brand-mark,html.ios-ui .topbar .page-sub,html.ios-ui .topbar .sections-home-btn{display:none !important;}
+    html.ios-ui .topbar .session-chip,html.ios-ui .topbar #btn-open-aibot{display:none !important;}
+    html.ios-ui .topbar-brand-row{display:flex !important;margin:0;flex:none;order:2;margin-left:auto;}
+    html.ios-ui .topbar-title-row{position:absolute !important;left:60px;right:96px;top:env(safe-area-inset-top);height:var(--ios-nav-h);display:flex !important;align-items:center;justify-content:center;pointer-events:none;}
+    html.ios-ui .topbar .page-title{font-size:17px !important;font-weight:600 !important;letter-spacing:-.2px;color:var(--ios-label) !important;text-align:center;opacity:0;transform:translateY(4px);transition:opacity .22s var(--ios-spring),transform .3s var(--ios-spring);}
+    html.ios-ui.ios-scrolled .topbar{border-bottom-color:var(--ios-sep);}
+    html.ios-ui.ios-collapsed .topbar .page-title{opacity:1;transform:none;}
+    html.ios-ui .header-right,html.ios-ui .header-right-top{display:contents;}
+    html.ios-ui .topbar-brand-actions{gap:2px;}
+    html.ios-ui .topbar-bell-btn,html.ios-ui .topbar-icon-btn{width:44px;height:44px;background:transparent !important;box-shadow:none !important;border-radius:50%;color:var(--ios-tint);}
+    html.ios-ui .topbar-bell-btn svg,html.ios-ui .topbar-icon-btn svg{width:22px;height:22px;stroke-width:1.9;}
+    html.ios-ui .topbar-bell-badge{top:9px;right:9px;background:var(--ios-red);box-shadow:0 0 0 2px var(--ios-bg);}
+    html.ios-ui .header-menu-toggle{width:32px;height:32px;margin-left:4px;font-size:13px;font-weight:600;box-shadow:none;}
+    html.ios-ui.ios-glass.ios-scrolled .topbar{background:var(--ios-glass) !important;-webkit-backdrop-filter:var(--ios-glass-blur);backdrop-filter:var(--ios-glass-blur);}
+    html.ios-ui .ios-lt{display:block;padding:2px 4px 14px;}
+    html.ios-ui .ios-lt h1{margin:0;font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.4px;color:var(--ios-label);overflow-wrap:anywhere;}
+    html.ios-ui .ios-lt p{margin:3px 0 0;font-size:13px;line-height:1.35;color:var(--ios-label2);}
+    html.ios-ui .shell.page-chat .ios-lt,html.ios-ui .shell.page-dashboard .ios-lt p{display:none;}
+
+    /* ---------- bottom tab bar (49px + safe area, glass) ---------- */
+    html.ios-ui .mobile-tabbar{left:0 !important;right:0 !important;bottom:0 !important;height:calc(var(--ios-tab-h) + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom) !important;
+      border-radius:0 !important;border:none;border-top:.5px solid var(--ios-sep);background:rgba(249,249,249,.94) !important;box-shadow:none !important;gap:0;align-items:flex-start;}
+    html.ios-ui.ios-glass .mobile-tabbar{background:var(--ios-glass) !important;-webkit-backdrop-filter:var(--ios-glass-blur);backdrop-filter:var(--ios-glass-blur);}
+    html.ios-ui .mobile-tab{flex:1;max-width:none;height:var(--ios-tab-h);min-height:44px;padding:6px 2px 2px !important;gap:2px;border-radius:0 !important;background:none !important;box-shadow:none !important;color:var(--ios-label3) !important;position:relative;}
+    html.ios-ui .mobile-tab.active{color:var(--ios-tint) !important;}
+    html.ios-ui .mobile-tab svg{width:24px;height:24px;stroke-width:1.75;}
+    html.ios-ui .mobile-tab.active svg{stroke-width:2;}
+    html.ios-ui .mobile-tab.active svg [fill]:not([fill="none"]){fill:currentColor;fill-opacity:.9;}
+    html.ios-ui .mobile-tab-label{font-size:10px;font-weight:500;letter-spacing:.1px;}
+    html.ios-ui .mobile-tab-unread-dot{top:3px;right:calc(50% - 15px);background:var(--ios-red);box-shadow:0 0 0 2px #fff;}
+    html.ios-ui .more-fab-sheet{bottom:calc(var(--ios-tab-h) + env(safe-area-inset-bottom));}
+    html.ios-ui .oq-fabwrap{bottom:calc(var(--ios-tab-h) + env(safe-area-inset-bottom) + 16px);}
+
+    /* ---------- grouped cards ---------- */
+    html.ios-ui .panel,html.ios-ui .stat-card,html.ios-ui .card,html.ios-ui .landing-card,html.ios-ui .oq-card,html.ios-ui .oq-empty,html.ios-ui .sections-tile,html.ios-ui .tm-table,html.ios-ui .dash-stat-card{
+      background:var(--ios-card) !important;border:.5px solid var(--ios-sep) !important;border-radius:18px !important;box-shadow:none !important;}
+    html.ios-ui .panel{margin-bottom:16px;}
+    html.ios-ui .panel-head{border-bottom:.5px solid var(--ios-sep);background:transparent;padding:14px 16px;}
+    html.ios-ui .panel-head h3{font-size:17px;font-weight:600;letter-spacing:-.2px;}
+    html.ios-ui .panel-body{padding:14px 16px;}
+    html.ios-ui .stat-card{padding:14px 16px;}
+    html.ios-ui .stat-card .label{font-size:13px;color:var(--ios-label2);}
+    html.ios-ui .stat-card .value{font-size:28px;font-weight:700;letter-spacing:-.4px;}
+    html.ios-ui .landing-card{min-height:64px;}
+    html.ios-ui .oq-name,html.ios-ui .card-title{font-size:17px;font-weight:600;letter-spacing:-.2px;color:var(--ios-label);}
+    html.ios-ui .oq-top,html.ios-ui .oq-num{font-size:13px;font-weight:600;color:var(--ios-label2);}
+    html.ios-ui .oq-prod li,html.ios-ui .oq-prod{font-size:15px;line-height:1.4;}
+    html.ios-ui .oq-act{border-radius:12px;min-height:44px;font-size:16px;font-weight:600;}
+    html.ios-ui .landing-section-title,html.ios-ui .section-label,html.ios-ui .ls-title{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--ios-label3);}
+    html.ios-ui table.data-table{border-collapse:collapse;}
+    html.ios-ui table.data-table th{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--ios-label3);}
+    html.ios-ui table.data-table td{font-size:15px;border-bottom:.5px solid var(--ios-sep);}
+
+    /* ---------- status pills (soft tint + bold text) ---------- */
+    html.ios-ui .pill,html.ios-ui .oq-pill,html.ios-ui .oq-tag,html.ios-ui .oq-wait,html.ios-ui .oq-due,html.ios-ui .oq-who{border-radius:999px;font-size:12px;font-weight:600;line-height:16px;padding-top:2px;padding-bottom:2px;}
+    html.ios-ui .pill-open,html.ios-ui .pill-high,html.ios-ui .oq-pill-high,html.ios-ui .oq-due.late,html.ios-ui .oq-due.over,html.ios-ui .oq-wait.red{background:var(--ios-red-bg) !important;color:var(--ios-red) !important;}
+    html.ios-ui .pill-medium,html.ios-ui .pill-hold,html.ios-ui .oq-due.today,html.ios-ui .oq-wait.amber,html.ios-ui .oq-wait.warn{background:var(--ios-amber-bg) !important;color:#C93400 !important;}
+    html.ios-ui .pill-progress,html.ios-ui .pill-assigned{background:var(--ios-blue-bg) !important;color:var(--ios-blue) !important;}
+    html.ios-ui .pill-dispatch,html.ios-ui .pill-ready{background:var(--ios-indigo-bg) !important;color:var(--ios-indigo) !important;}
+    html.ios-ui .pill-resolved,html.ios-ui .pill-active,html.ios-ui .pill-low,html.ios-ui .pill-delivered{background:var(--ios-green-bg) !important;color:#1F8F3A !important;}
+    html.ios-ui .pill-closed,html.ios-ui .pill-inactive{background:rgba(118,118,128,.12) !important;color:var(--ios-label2) !important;}
+    html.ios-ui .oq-tag,html.ios-ui .oq-who,html.ios-ui .oq-wait,html.ios-ui .oq-due{background:rgba(118,118,128,.12);color:var(--ios-label2);}
+    html.ios-ui .oq-note{border-radius:12px;background:var(--ios-amber-bg);color:#8A4B00;}
+    html.ios-ui .oq-sub{font-size:13px;color:var(--ios-label2);}
+
+    /* ---------- segmented controls (sliding pill) ---------- */
+    html.ios-ui .ios-seg{position:relative;display:flex !important;align-items:stretch;gap:0 !important;padding:2px;background:rgba(118,118,128,.12);border-radius:10px;overflow:visible !important;margin-bottom:10px;}
+    html.ios-ui .ios-seg::before{content:"";position:absolute;top:2px;bottom:2px;left:0;width:var(--sw,0px);transform:translateX(var(--sx,0px));border-radius:8px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);transition:transform .4s var(--ios-spring),width .4s var(--ios-spring);}
+    html.ios-ui .ios-seg.ios-seg-still::before{transition:none;}
+    html.ios-ui .ios-seg > *{position:relative;z-index:1;flex:1 1 0;min-width:0;min-height:36px;margin:0;padding:0 8px !important;border:none !important;border-radius:8px !important;background:none !important;box-shadow:none !important;color:var(--ios-label) !important;font-size:13px;font-weight:500;justify-content:center;transition:color .2s;}
+    html.ios-ui .ios-seg > .on,html.ios-ui .ios-seg > [aria-pressed="true"]{font-weight:600;}
+    html.ios-ui .oq-lines.ios-seg{padding:2px;overflow:visible;}
+    html.ios-ui .oq-lines.ios-seg .oq-chip{min-height:40px;font-size:14px;gap:6px;}
+    html.ios-ui .oq-chip-n{background:rgba(118,118,128,.16) !important;color:var(--ios-label2) !important;font-size:12px;}
+    html.ios-ui .oq-chip.on .oq-chip-n{background:var(--ios-tint) !important;color:#fff !important;}
+    html.ios-ui .oq-stages.ios-seg{display:flex !important;grid-template-columns:none;}
+    html.ios-ui .oq-stages.ios-seg .oq-stage{min-height:52px;flex-direction:column;gap:0;}
+    html.ios-ui .oq-stage-n{font-size:19px;font-weight:700;color:var(--ios-label) !important;}
+    html.ios-ui .oq-stage-l{font-size:11px;font-weight:500;color:var(--ios-label2);}
+    html.ios-ui .oq-stage.on .oq-stage-l{color:var(--ios-tint);font-weight:600;}
+    html.ios-ui .oq-stage.on .oq-stage-n{color:var(--ios-tint) !important;}
+    html.ios-ui .oq-hot{background:var(--ios-red);box-shadow:0 0 0 2px #EEEEF0;}
+    html.ios-ui .oq-ctl{background:var(--ios-bg);box-shadow:none;border-bottom:.5px solid transparent;}
+    html.ios-ui .gh-seg.ios-seg{display:inline-flex !important;}
+    html.ios-ui .gh-seg.ios-seg button{min-height:32px;}
+
+    /* ---------- buttons ---------- */
+    html.ios-ui .btn{min-height:44px;padding:0 16px;border-radius:12px;font-size:16px;font-weight:600;border:.5px solid var(--ios-sep-strong);background:var(--ios-card);color:var(--ios-tint);box-shadow:none;}
+    html.ios-ui .btn-sm{min-height:36px;padding:0 12px;font-size:15px;position:relative;}
+    html.ios-ui .btn-sm::after{content:"";position:absolute;inset:-4px;}
+    html.ios-ui .btn-primary{background:var(--ios-tint);border-color:var(--ios-tint);color:#fff;}
+    html.ios-ui .btn-danger{background:var(--ios-red-bg);border-color:transparent;color:var(--ios-red);}
+    html.ios-ui .btn-success{background:var(--ios-green);border-color:var(--ios-green);color:#fff;}
+    html.ios-ui .modal-actions{gap:10px;}
+    html.ios-ui .modal-actions .btn{flex:1;min-height:50px;border-radius:14px;font-size:17px;}
+    html.ios-ui .btn-text{min-height:44px;font-size:16px;color:var(--ios-tint);text-decoration:none;}
+
+    /* ---------- forms (16px: no zoom on focus; 44px rows; 12px corners) ---------- */
+    html.ios-ui input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),html.ios-ui select,html.ios-ui textarea{font-size:16px;}
+    html.ios-ui .field input:not([type=checkbox]):not([type=radio]),html.ios-ui .field select,html.ios-ui .field textarea,html.ios-ui .search-input,html.ios-ui .oq-search{
+      min-height:44px;padding:10px 14px;border-radius:12px;border:.5px solid var(--ios-sep-strong);background:var(--ios-card);color:var(--ios-label);}
+    html.ios-ui .oq-search{padding:0 6px 0 12px;}
+    html.ios-ui .field label{font-size:13px;font-weight:600;color:var(--ios-label2);margin-bottom:6px;}
+    html.ios-ui .field input:focus,html.ios-ui .field select:focus,html.ios-ui .field textarea:focus,html.ios-ui .search-input:focus{outline:none;border-color:var(--ios-tint);box-shadow:0 0 0 3px rgba(0,122,255,.22);}
+    html.ios-ui .field textarea{min-height:88px;}
+
+    /* ---------- native bottom sheets ---------- */
+    html.ios-ui .drawer{background:var(--ios-bg) !important;}
+    html.ios-ui .overlay:not(.bc-overlay){background:rgba(0,0,0,.4);}
+    html.ios-ui .overlay:not(.bc-overlay) .modal:not(.profile-modal):not(.bc-modal){border-radius:24px 24px 0 0;background:var(--ios-bg);border:none;box-shadow:0 -8px 40px rgba(0,0,0,.18);padding-top:8px;
+      will-change:transform;touch-action:pan-y;}
+    html.ios-ui .overlay:not(.bc-overlay) .modal:not(.profile-modal):not(.bc-modal):not(.dally-modal)::before{width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3);margin:0 auto 14px;}
+    html.ios-ui .modal .field input:not([type=checkbox]):not([type=radio]),html.ios-ui .modal .field select,html.ios-ui .modal .field textarea{background:var(--ios-card);}
+    html.ios-ui .modal.ios-dragging{transition:none !important;animation:none !important;}
+    html.ios-ui .modal.ios-snap{transition:transform .45s var(--ios-spring);}
+    html.ios-ui.ios-glass .overlay:not(.bc-overlay) .modal:not(.profile-modal):not(.bc-modal){background:rgba(242,242,247,.94);-webkit-backdrop-filter:var(--ios-glass-blur);backdrop-filter:var(--ios-glass-blur);}
+
+    /* ---------- empty states ---------- */
+    html.ios-ui .empty-state,html.ios-ui .oq-empty{padding:44px 24px;text-align:center;color:var(--ios-label2);font-size:15px;line-height:1.4;}
+    html.ios-ui .empty-state::before,html.ios-ui .oq-empty::before{content:"";display:block;width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:rgba(118,118,128,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center/28px no-repeat;}
+    html.ios-ui .oq-empty::before{display:none;}
+  }
+  /* press feedback: only on touch screens (a resting mouse pointer would make a scaled card flicker, see the Cards-flicker note) */
+  @media screen and (max-width:760px) and (hover:none) and (pointer:coarse){
+    html.ios-ui .card,html.ios-ui .oq-card,html.ios-ui .landing-card,html.ios-ui .sections-tile,html.ios-ui .oq-chip,html.ios-ui .oq-stage,html.ios-ui .btn,html.ios-ui .mobile-tab,html.ios-ui .header-menu-item,html.ios-ui .tm-row,html.ios-ui .topbar-bell-btn{transition:transform .38s var(--ios-spring),opacity .2s ease,background-color .2s ease;}
+    html.ios-ui .card:active,html.ios-ui .oq-card:active,html.ios-ui .landing-card:active,html.ios-ui .sections-tile:active,html.ios-ui .oq-chip:active,html.ios-ui .oq-stage:active,html.ios-ui .btn:active,html.ios-ui .mobile-tab:active,html.ios-ui .header-menu-item:active,html.ios-ui .tm-row:active,html.ios-ui .topbar-bell-btn:active{transform:scale(.96);opacity:.85;transition-duration:.08s;}
+  }
+
 </style>
 </head>
 <body>
@@ -14854,6 +15034,89 @@ let _lastOpenModal = null;
 let _mzFresh = false;
 let _lastAdminBroadcastId = null;
 let _headerMenuOutsideClickBound = false;
+// Windows that hold a FORM (typed work): an outside click, a tap on the dim background and a swipe-down on the sheet must never close them (Panel closing Rule).
+function modalIsFormWindow(){
+  const m = state.modal;
+  return !!(m && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit')));
+}
+
+/* ===================== iOS native layer: runtime (phone only, see the "iOS NATIVE LAYER" CSS) =====================
+   1) iosScrollState(): the large page title scrolls away and the compact glass bar takes over (classes ios-scrolled / ios-collapsed on <html>).
+   2) iosSegSync(): segmented controls (.oq-lines, .oq-stages, .gh-seg) get a sliding white pill; the pill starts where it was before the redraw and glides.
+   3) sheet drag: the grabber / title zone of a bottom sheet can be dragged down; a NON-form window closes, a form window (modalIsFormWindow) always springs back.
+   4) iosSkeletonHtml(): shimmer placeholders for "loading" states. */
+const IOS_SEG_SEL = ['.oq-lines','.oq-stages','.gh-seg'];
+const _iosSegPrev = {};
+function iosOn(){ return document.documentElement.classList.contains('ios-ui') && window.innerWidth <= 760; }
+let _iosScrollTick = false;
+function iosScrollState(){
+  const root = document.documentElement;
+  if(!iosOn()){ root.classList.remove('ios-scrolled','ios-collapsed'); return; }
+  const y = window.scrollY || document.documentElement.scrollTop || 0;
+  root.classList.toggle('ios-scrolled', y > 2);
+  const lt = document.getElementById('ios-lt'), nav = document.querySelector('.shell .topbar');
+  let collapsed = y > 40;
+  if(lt && nav) collapsed = lt.getBoundingClientRect().bottom < nav.getBoundingClientRect().bottom + 6;
+  root.classList.toggle('ios-collapsed', collapsed);
+}
+function iosSegSync(){
+  if(!iosOn()) return;
+  document.querySelectorAll(IOS_SEG_SEL.join(',')).forEach((c, idx) => {
+    const kids = [...c.children].filter(k => k.tagName === 'BUTTON');
+    if(kids.length < 2 || kids.length > 4) return;
+    c.classList.add('ios-seg');
+    const act = kids.find(k => k.classList.contains('on') || k.getAttribute('aria-pressed') === 'true') || kids[0];
+    const x = act.offsetLeft, w = act.offsetWidth;
+    if(!w) return;
+    const key = c.className.split(' ')[0] + ':' + idx, prev = _iosSegPrev[key];
+    if(prev && (prev.x !== x || prev.w !== w)){
+      c.style.setProperty('--sx', prev.x + 'px'); c.style.setProperty('--sw', prev.w + 'px');
+      c.classList.add('ios-seg-still'); void c.offsetWidth; c.classList.remove('ios-seg-still');
+    } else if(!prev){ c.classList.add('ios-seg-still'); }
+    c.style.setProperty('--sx', x + 'px'); c.style.setProperty('--sw', w + 'px');
+    if(!prev) requestAnimationFrame(() => c.classList.remove('ios-seg-still'));
+    _iosSegPrev[key] = {x, w};
+  });
+}
+function iosAfterRender(){ try{ iosSegSync(); iosScrollState(); }catch(e){ console.warn('ios layer', e); } }
+function iosSkeletonHtml(rows = 3){
+  return Array.from({length: rows}, () => `<div class="ios-sk-card" style="background:#fff;border:.5px solid rgba(60,60,67,.12);border-radius:18px;padding:16px;margin-bottom:12px;"><div class="ios-sk" style="height:12px;width:34%;margin-bottom:12px;"></div><div class="ios-sk" style="height:20px;width:72%;margin-bottom:10px;"></div><div class="ios-sk" style="height:12px;width:90%;margin-bottom:8px;"></div><div class="ios-sk" style="height:12px;width:58%;"></div></div>`).join('');
+}
+window.addEventListener('scroll', () => { if(_iosScrollTick) return; _iosScrollTick = true; requestAnimationFrame(() => { _iosScrollTick = false; iosScrollState(); }); }, {passive:true});
+window.addEventListener('resize', () => { iosScrollState(); });
+(function(){
+  let st = null;
+  const SHEET = '.overlay:not(.bc-overlay) .modal:not(.profile-modal):not(.bc-modal)';
+  const reset = (m, overlay) => { m.classList.remove('ios-dragging'); m.classList.add('ios-snap'); m.style.transform = ''; if(overlay) overlay.style.background = ''; setTimeout(() => m.classList.remove('ios-snap'), 480); };
+  document.addEventListener('touchstart', e => {
+    if(!iosOn()) return;
+    const m = e.target.closest && e.target.closest(SHEET);
+    if(!m) return;
+    const r = m.getBoundingClientRect(), y = e.touches[0].clientY - r.top;
+    if(y > 58 || m.scrollTop > 0) return;   // only the grabber / title zone, and only when the sheet is scrolled to its top
+    if(e.target.closest('input,textarea,select,button,a,[contenteditable]')) return;
+    st = {m, overlay: m.parentElement, y0: e.touches[0].clientY, t0: Date.now(), dy: 0};
+  }, {passive:true});
+  document.addEventListener('touchmove', e => {
+    if(!st) return;
+    const dy = Math.max(0, e.touches[0].clientY - st.y0);
+    st.dy = dy;
+    if(dy > 4){ st.m.classList.add('ios-dragging'); st.m.style.transform = 'translateY(' + dy + 'px)'; if(st.overlay) st.overlay.style.background = 'rgba(0,0,0,' + (0.4 * (1 - Math.min(1, dy / 520))).toFixed(3) + ')'; if(e.cancelable) e.preventDefault(); }
+  }, {passive:false});
+  const end = () => {
+    if(!st) return;
+    const {m, overlay, dy, t0} = st; st = null;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    if(dy > 120 || (fast && dy > 60)){
+      if(modalIsFormWindow() || (state.modal === 'confirmaction' && state._confirmAction && state._confirmAction.sticky)){ reset(m, overlay); return; }   // a form (or a question that needs an answer) is never thrown away by a swipe
+      m.classList.remove('ios-dragging'); m.classList.add('ios-snap'); m.style.transform = 'translateY(105%)';
+      if(overlay) overlay.style.background = 'rgba(0,0,0,0)';
+      setTimeout(() => { closeModal(); }, 220);
+    } else reset(m, overlay);
+  };
+  document.addEventListener('touchend', end, {passive:true});
+  document.addEventListener('touchcancel', end, {passive:true});
+})();
 function render(){
   // A "couldn't load your data" bar belongs to a signed-in screen only: drop it the moment the sign-in page is what is drawn (owner, 2026-12-09).
   if(!state.session && document.getElementById('data-load-warning')){ try{ hideDataLoadWarning(); }catch(e){} }
@@ -14894,6 +15157,7 @@ function render(){
   }
   restoreInnerScroll(innerScroll); _innerScrollView = _viewKey;
   syncBgScrollLock();
+  iosAfterRender();   // iOS layer: sliding segmented pill + compact / large title state
   voSeed();   // remember which announcements existed when this page loaded, so only NEW ones are ever spoken
   mzAnimateModal();   // a window that was just opened grows out of the button that was pressed (desktop)
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
@@ -14916,7 +15180,7 @@ function renderOrDefer(){
 }
 function renderInner(){
   const app = document.getElementById('app');
-  if(!state.loaded){ app.innerHTML = `<div class="center-screen"><div class="hint">Loading Audrey Care operations…</div></div>`; return; }
+  if(!state.loaded){ app.innerHTML = document.documentElement.classList.contains('ios-ui') && window.innerWidth <= 760 ? `<div style="padding:calc(env(safe-area-inset-top) + 64px) 16px 16px;"><div class="ios-sk" style="height:38px;width:52%;margin:0 4px 22px;"></div>${iosSkeletonHtml(3)}</div>` : `<div class="center-screen"><div class="hint">Loading Audrey Care operations…</div></div>`; return; }
   if(state.backendMissing){ app.innerHTML = renderBackendSetupScreen(); return; }
   if(state.boardMode){ app.innerHTML = renderBoardPage(); attachBoardHandlers(); return; }
   if(state.trackMode){ app.innerHTML = renderTrackPage(); attachTrackHandlers(); TkHero.mount(); return; }   // TkHero: the animated scene is redrawn into the fresh page and carries on from the same clock
@@ -18747,6 +19011,7 @@ function renderShell(freshPage){
         </div>
       </header>
       <main class="page ${freshPage?'page-enter':''} ${state.page==='chat'?'page-chat':''}">
+        ${state.page==='chat' ? '' : `<div class="ios-lt" id="ios-lt"><h1>${esc((state.navLabels && state.navLabels[state.page]) || meta.title)}</h1>${meta.sub ? `<p>${meta.sub}</p>` : ''}</div>`}
         ${renderPage()}
       </main>
     </div>
@@ -25088,6 +25353,11 @@ function renderMobileAppearancePanel(){
         <button type="button" class="btn btn-sm" data-mobileui-discard>Discard</button>
         <button type="button" class="btn btn-sm btn-primary" data-mobileui-save>Save</button>
       </div>` : ''}
+      <div class="ios-switch-card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;margin-bottom:16px;border:1px solid var(--border);border-radius:14px;background:#fff;">
+        <div style="flex:1;min-width:210px;"><div style="font-weight:700;">iPhone-style layout (this device)</div>
+          <div class="hint" style="margin-top:2px;">Large titles, glass top bar and tab bar, grouped cards, sliding segmented controls and swipe-down sheets on phones. It is <b>${document.documentElement.classList.contains('ios-ui') ? 'ON' : 'OFF'}</b> on this device. While it is on, the header and footer choices below are not used on phones.</div></div>
+        <button type="button" class="btn btn-sm" id="btn-ios-toggle">${document.documentElement.classList.contains('ios-ui') ? 'Turn off on this device' : 'Turn on'}</button>
+      </div>
       <div class="mobile-appearance-layout">
       <div class="mobile-appearance-form">
 
@@ -29990,7 +30260,7 @@ function activityLogModal(){
             </tr>
           </thead>
           <tbody>
-            ${loading ? `<tr><td colspan="3"><div class="empty-state">Loading…</div></td></tr>` : (rows.length===0) ? `<tr><td colspan="3"><div class="empty-state">${state._activityLogError ? esc(state._activityLogError) : 'No activity '+(anyFilterActive?'matches these filters':'logged yet')+'.'}</div></td></tr>` : rows.map(l=>`<tr><td style="white-space:nowrap;">${fmtDateTime(l.at)}</td><td style="white-space:nowrap;">${esc(l.actor)}</td><td>${esc(l.message)}</td></tr>`).join('')}
+            ${loading ? `<tr><td colspan="3"><div class="ios-sk" style="height:14px;margin:12px 4px;width:70%;"></div><div class="ios-sk" style="height:14px;margin:12px 4px;width:90%;"></div><div class="ios-sk" style="height:14px;margin:12px 4px;width:55%;"></div></td></tr>` : (rows.length===0) ? `<tr><td colspan="3"><div class="empty-state">${state._activityLogError ? esc(state._activityLogError) : 'No activity '+(anyFilterActive?'matches these filters':'logged yet')+'.'}</div></td></tr>` : rows.map(l=>`<tr><td style="white-space:nowrap;">${fmtDateTime(l.at)}</td><td style="white-space:nowrap;">${esc(l.actor)}</td><td>${esc(l.message)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>
@@ -34281,7 +34551,7 @@ function attachShellHandlers(){
   const overlay = byIdEl('overlay');
   if(overlay) overlay.addEventListener('mousedown', e=>{
     if(e.target!==overlay) return;
-    if(state.modal && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
+    if(modalIsFormWindow()) return;   // see modalIsFormWindow(); 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
     if(state.modal==='confirmaction' && state._confirmAction && state._confirmAction.sticky) return;   // a Yes / No question that needs an answer: only its own two buttons close it
     closeModal();
   });
@@ -34351,6 +34621,7 @@ function attachShellHandlers(){
     mutate(state._mobileUiDraft);
     render();
   }
+  if(byIdEl('btn-ios-toggle')) byIdEl('btn-ios-toggle').onclick = ()=>{ try{ localStorage.setItem('audrey_ios_ui', document.documentElement.classList.contains('ios-ui') ? '0' : '1'); }catch(e){} location.reload(); };   // per-device switch for the iPhone-style layer
   document.querySelectorAll('[data-mobileui-save]').forEach(btn=>btn.addEventListener('click', async ()=>{
     if(!(state.session && roleCan(state.session.role, 'branding_manage'))) return;
     if(!mobileUiHasPendingChanges()) return;

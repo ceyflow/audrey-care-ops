@@ -102,7 +102,7 @@ else {
 sec('2b. Standing rules from CLAUDE.md');
 {
   // (1) Panel closing Rule: a window with a <form> must be in the overlay's "do not close on outside click" list
-  const handler = (main.match(/state\.modal && \((?:state\.modal\.startsWith\('[^']+'\)(?: \|\| )?)+\)\) return;/) || [''])[0];
+  const handler = (main.match(/(?:state\.modal|\bm) && \((?:state\.modal\.startsWith\('[^']+'\)(?: \|\| )?)+\)\)/) || [''])[0];   // the list lives in modalIsFormWindow() (used by the outside click AND the sheet swipe-down)
   const prefixes = [...handler.matchAll(/startsWith\('([^']+)'\)/g)].map(m => m[1]);
   const covered = t => prefixes.some(p => p.split(':')[0] === t);
   const DELIBERATE = new Set(['blend', 'announce']);   // owner decisions: the batch window and the Announce window close on an outside click
@@ -119,8 +119,8 @@ sec('2b. Standing rules from CLAUDE.md');
   const ta = [...mainNC.matchAll(/<textarea[^>]*>\$\{esc\(/g)].length; if (ta) hard.push('RULE: ' + ta + ' <textarea> body(ies) use esc() instead of escBody() (shows literal <br>)');
   // (3) sign-out must end only this device
   const so = [...mainNC.matchAll(/auth\.signOut\(\s*\)/g)].length; if (so) hard.push('RULE: ' + so + ' call(s) to auth.signOut() without {scope:\'local\'} (would sign the person out on every device)');
-  // (4) no backdrop-filter on always-visible surfaces
-  const bad = []; for (const m of html.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/([^{}]+)\{[^{}]*backdrop-filter\s*:\s*(?!none)[^;}]+/g)) { const sel = m[1].trim().split('\n').pop(); if (/(^|[\s,>])\.(sidebar|topbar|panel|stat-card|card|session-chip)(?![\w-])/.test(sel) && !/(modal|overlay|drawer|popup|pop\b)/.test(sel)) bad.push(sel.slice(0, 60)); }
+  // (4) no backdrop-filter on always-visible surfaces (exception: the phone iOS glass bars, only under html.ios-glass = touch screens, owner 2026-12-09)
+  const bad = []; for (const m of html.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/([^{}]+)\{[^{}]*backdrop-filter\s*:\s*(?!none)[^;}]+/g)) { const sel = m[1].trim().split('\n').pop(); if (/(^|[\s,>])\.(sidebar|topbar|panel|stat-card|card|session-chip)(?![\w-])/.test(sel) && !/(modal|overlay|drawer|popup|pop\b)/.test(sel) && !/\.ios-glass/.test(sel)) bad.push(sel.slice(0, 60)); }
   if (bad.length) hard.push('RULE: backdrop-filter on an always-visible surface (slows older PCs): ' + [...new Set(bad)].join(' | '));
   // (5) never keep a whole base64 picture inside shared data: flag very long data:image literals in the script itself
   const lit = [...main.matchAll(/data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]{20000,}/g)].length; if (lit) soft.push('SIZE: ' + lit + ' embedded picture(s) over 20 KB inside the script (the logo; served by GitHub Pages, not counted by Supabase, but every visitor downloads the page with them)');

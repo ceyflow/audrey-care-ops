@@ -1145,6 +1145,15 @@ html{ visibility:hidden; }
   .gf-bi .gf-rating .gf-prog{display:block;height:4px;margin:0;border-radius:0;background:#D5E0F6;} .gf-bi .gf-rating .gf-prog i{border-radius:0;}
   .gf-bi .gf-rating .gf-row-rate{padding:12px 16px;}
   .gf-bi .gf-rating .gf-prog + .gf-row{border-top:0;}
+  /* Edit form window (Customer feedback) */
+  .gfe-hint{margin:8px 0 4px;font-size:12.5px;color:var(--muted);line-height:1.45;}
+  .gfe-tag{margin-left:auto;flex:none;align-self:flex-start;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:#EEF2FA;color:#5A6A8C;} .gfe-tag.gfe-t-section{background:#E4EEFD;color:#1F46B8;} .gfe-tag.gfe-t-question{background:#E7F5EC;color:#2B7A4B;}
+  .gfe-orig span{min-width:0;flex:1;}
+  .gfe-row{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 0;border-bottom:1px solid #EDF1F9;}
+  .gfe-orig{grid-column:1 / -1;font-size:12.5px;color:#55648A;line-height:1.35;display:flex;gap:8px;} .gfe-orig i{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#E4EEFD;color:#1F46B8;font-style:normal;font-size:11px;font-weight:800;}
+  .gfe-f{display:flex;flex-direction:column;gap:3px;margin:0;min-width:0;} .gfe-f > span{font-size:11px;font-weight:700;color:var(--muted);} .gfe-f input{width:100%;margin:0;}
+  .gfe-row.gfe-sec{grid-template-columns:1fr;}
+  @media (max-width:560px){ .gfe-row{grid-template-columns:1fr;} }
   /* Rating = design 3 "compact row" (owner, 2026-12-09: "build design 3"): the question on the left, a small dropdown on the right (real <select> stays hidden; .gf-dd shows the chosen answer, .gf-rpop is the list, lifted onto <body>). */
   .gf-bi .gf-row-rate{display:grid;grid-template-columns:minmax(0,1fr) 176px;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #EDF1F9;}
   .gf-bi .gf-row-rate .gf-row-l{display:block;font-size:13.5px;}
@@ -5046,8 +5055,8 @@ const SYNCED_KEYS = ['orders','staff','customers','suppliers','complaints','reci
 // (Bulk SMS's own keys used to live here too — moved to SYNCED_KEYS for the same reason rndProjects
 // was: a "Loading…" flash on every single visit to the page, instead of being there instantly like
 // the rest of the app.)
-const DEFERRED_KEYS = ['blendArchive','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','tempAttendance','attendanceEditRequests','attendanceAbsences'];
-const DEFERRED_KEY_PAGES = { customerfeedback: ['gmpLogEntries'], gmp: ['gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets'], attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'], myattendance: ['tempAttendance','attendanceEditRequests'] };
+const DEFERRED_KEYS = ['blendArchive','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','gmpFormTexts','tempAttendance','attendanceEditRequests','attendanceAbsences'];
+const DEFERRED_KEY_PAGES = { customerfeedback: ['gmpLogEntries','gmpFormTexts'], gmp: ['gmpLogEntries','gmpFormTexts','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets'], attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'], myattendance: ['tempAttendance','attendanceEditRequests'] };
 const DEFAULT_ORDER_SETTINGS = {smsAutoSend:true, dragEnabled:false};
 function orderSmsAutoSend(){ return !state.orderSettings || state.orderSettings.smsAutoSend!==false; }
 function orderDragEnabled(){ return !!(state.orderSettings && state.orderSettings.dragEnabled); }
@@ -6670,6 +6679,7 @@ const PERMISSION_REGISTRY = [
   // GMP checklists
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_delete', label:'Delete saved Documents: entered log entries, customer feedback entries, calibration records, maintenance machines, pest points and extra checklist sheets (Admin only by default)'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_print_reports', label:'Print GMP documents: cleaning monthly reports, inspection / maintenance / pest control / feedback documents'},
+  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_edit_forms', label:'Edit the English and Sinhala words of the Customer feedback forms (Edit form button; Admin only by default)'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_sheets_manage', label:'Add, edit and delete extra checklist sheets (next to Lab Cleaning ...)'},
   // Customers
   {dept:'customers', deptLabel:'Customers', id:'customers_add', label:'Add a customer'},
@@ -6732,6 +6742,7 @@ const PERMISSION_DEFAULTS = {};
   inh('colorsheets_view', ['colorsheets_print']);
   inh('colorsheets_edit', ['colorsheets_add','colorsheets_delete']);
   roles(['Admin'], ['blending_delete_batch','guide_delete_batch','costing_delete_products','costing_delete_versions','costing_delete_rows','gmp_delete','settings_login_activity_delete']);
+  roles(['Admin'], ['gmp_edit_forms']);   // owner, 2026-12-09: "only for admin" (switchable per role in User role permission)
   roles(AS, ['gmp_sheets_manage','orders_announce','orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
   roles(AS, ['blending_move_stage','blending_approve_qc']);   // owner, 2026-12-09: only Admin + Sub Admin approve a QC stage and move a batch to another stage (switchable per role in User role permission)
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
@@ -6978,7 +6989,8 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 34;   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
+const PAGE_DATA_KEYS_VERSION = 35;   // 35: 'gmpFormTexts' (the owner's edited words of the feedback forms) on the Customer feedback and GMP pages.
+// (34 was:   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
 // (32:   // 32: 'gmpChecklistSheets' (extra checklist sheets) replaces 'gmpDocuments' on the gmp page.
 //   // 30: 'voiceAnnouncements' also joins the orders page (Packing screens hear announcements without Chat).    // 29: 'voiceAnnouncements' (voice announcements sent from the Team chat) joins the chat page.    // 28: 'qcChecklists' (Settings -> QC checklists) joins the blending page.    // 27: 'attendanceAbsences' (absent marks on the attendance sheet) joins the attendance page.    // 26: 'blendArchive' (the Mixing and Filling archive) joins the blending page.    // 25: 'printTemplates' (Settings -> Prints edits) joins the settings page. 24: 'blendStages' (editable Mixing and Filling stages) joins the blending page. 23: 'activityLog' is no longer a role data key (activity log = database rows): the next Admin load resyncs every role without it
 // 22: running batches get one key per machine (activeBatchM1..M3): the next Admin load grants them to the roles that have the Production Guide
@@ -7018,14 +7030,14 @@ const PAGE_DATA_KEYS = {
   recipelibrary: ['recipes'],
   complaints: ['complaints','complaintCategories','complaintPriorities','staff','customers'],
   ordersprocess: ['orders','ordersArchive','branding'],
-  gmp: ['gmpChecklistEntries','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','staff'],
+  gmp: ['gmpChecklistEntries','gmpLogEntries','gmpFormTexts','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','staff'],
   rnd: ['rndProjects','rndChemists','rndAttendance'],
   attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'],
   staff: ['staff','staffCategories'],
   chat: ['chat','chatTheme','staff','voiceAnnouncements'],
   bulksms: ['bulkSmsTemplates','customers','smsCampaigns','outstandingReminderTemplate','outstandingRecipients'],
   ratings: ['orders','ordersArchive'],
-  customerfeedback: ['gmpLogEntries'],
+  customerfeedback: ['gmpLogEntries','gmpFormTexts'],
   settings: ['complaintCategories','complaintPriorities','navOrder','navLabels','branding','batchSheetTemplate','printTemplates','qcChecklists','theme','orderSettings','loginHistory','smsTemplates','settingsCardOrder','userRoles','loginCustomization'],
 };
 // Every mutating action across every page calls logActivity() — which now just adds one small row through the database function log_activity
@@ -7880,8 +7892,12 @@ const GMP_SATISFACTION_QUESTIONS = [
 /* ----- Sinhala + English together on the Customer feedback windows (owner, 2026-12-09: "need english and sinhala both"). GMP_SI maps an English text to its Sinhala; a window with bi=true (the two feedback forms)
    shows Sinhala big with the English under it. Saved values stay English (select values, ratings 1-5), so lists, prints and old entries read the same. A text with no entry here is shown in English only. */
 const GMP_SI = {"Customer Satisfaction Survey": "පාරිභෝගික තෘප්තිමත් බව පිළිබඳ සමීක්ෂණය","Customer Complaint Record (GMP/QMS)": "පාරිභෝගික පැමිණිලි වාර්තාව (GMP/QMS)","Customer or Company Name": "පාරිභෝගිකයාගේ හෝ සමාගමේ නම","Date": "දිනය","Product Purchased": "මිලදී ගත් නිෂ්පාදන","Satisfaction Ratings": "තෘප්තිමත් බව සඳහා ලකුණු","What did you like most about our products?": "අපගේ නිෂ්පාදනවල ඔබ වඩාත්ම කැමති වූයේ මොනවාටද?","What improvements would you recommend?": "ඔබ නිර්දේශ කරන වැඩිදියුණු කිරීම් මොනවාද?","Any new products or fragrances you would like us to introduce?": "අප හඳුන්වා දීමට ඔබ කැමති නව නිෂ්පාදන හෝ සුවඳ වර්ග තිබේද?","Shampoo": "ෂැම්පු","Shower Gel": "ෂවර් ජෙල්","Conditioner": "කන්ඩිෂනර්","Body Lotion": "බොඩි ලෝෂන්","Bubble Bath": "බබල් බාත්","Bath Salt": "බාත් සෝල්ට්","Air Freshener": "එයාර් ෆ්‍රෙෂ්නර්","Pillow Mist": "පිලෝ මිස්ට්","Massage Oil": "සම්බාහන තෙල්","Hand Wash": "හෑන්ඩ් වොෂ්","How satisfied are you with the overall quality of the product?": "නිෂ්පාදනයේ සමස්ත ගුණාත්මකභාවය ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How satisfied are you with the fragrance, texture, and appearance of the product?": "නිෂ්පාදනයේ සුවඳ, වයනය සහ පෙනුම ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How satisfied are you with the product's performance (e.g. cleansing, moisturising, conditioning, refreshing)?": "නිෂ්පාදනයේ ක්‍රියාකාරිත්වය (උදා: පිරිසිදු කිරීම, තෙතමනය ලබා දීම, කොන්ඩිෂන් කිරීම, නැවුම් බව) ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How satisfied are you with the packaging quality, labelling, and ease of use?": "ඇසුරුම්කරණයේ ගුණාත්මකභාවය, ලේබල් කිරීම සහ භාවිතයේ පහසුව ගැන ඔබ කොතරම් තෘප්තිමත්ද?","Did the product meet your expectations for quality and safety?": "නිෂ්පාදනය ගුණාත්මකභාවය සහ ආරක්ෂාව පිළිබඳ ඔබේ අපේක්ෂාවන් සපුරාලුවාද?","How satisfied are you with the consistency of product quality across different purchases?": "විවිධ අවස්ථාවල මිලදී ගන්නා නිෂ්පාදනවල ගුණාත්මක ස්ථාවරභාවය ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How satisfied are you with the availability and timely delivery of the products?": "නිෂ්පාදන ලබා ගත හැකි බව සහ නියමිත වේලාවට බෙදා හැරීම ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How satisfied are you with our customer service and response to your inquiries or complaints?": "අපගේ පාරිභෝගික සේවය සහ ඔබේ විමසීම් හෝ පැමිණිලිවලට දක්වන ප්‍රතිචාරය ගැන ඔබ කොතරම් තෘප්තිමත්ද?","How likely are you to purchase Audrey Care products again and recommend them to others?": "ඔබ නැවත Audrey Care නිෂ්පාදන මිලදී ගැනීමට සහ අන් අයට නිර්දේශ කිරීමට කොතරම් දුරට ඉඩ තිබේද?","Overall, how satisfied are you with Audrey Care (Pvt) Ltd. as a supplier?": "සමස්තයක් ලෙස, සැපයුම්කරුවෙකු ලෙස Audrey Care (Pvt) Ltd. ගැන ඔබ කොතරම් තෘප්තිමත්ද?","Excellent": "විශිෂ්ටයි","Good": "හොඳයි","Satisfactory": "සෑහිමකට පත්විය හැකියි","Needs Improvement": "වැඩිදියුණු කළ යුතුයි","Poor": "දුර්වලයි","Reported By": "පැමිණිල්ල වාර්තා කළේ","Contact Details": "සම්බන්ධ කර ගැනීමේ විස්තර","Company": "සමාගම","Complaint": "පැමිණිල්ල","Product Details": "නිෂ්පාදන විස්තර","Sample Collected": "සාම්පලය රැස් කරගත්තාද?","Analytical / Investigation Results (Root Cause)": "විශ්ලේෂණ / පරීක්ෂණ ප්‍රතිඵල (මූලික හේතුව)","Validity of the Complaint": "පැමිණිල්ලේ වලංගුභාවය","Correction": "නිවැරදි කිරීම","Correction — Responsibility": "නිවැරදි කිරීම — වගකීම","Corrective Action": "නිවැරදි කිරීමේ ක්‍රියාමාර්ගය","Corrective Action — Responsibility": "නිවැරදි කිරීමේ ක්‍රියාමාර්ගය — වගකීම","Effectiveness of the Preventive Action": "වැළැක්වීමේ ක්‍රියාමාර්ගයේ කාර්යක්ෂමතාව","Critical": "බරපතල","Non-critical": "බරපතල නොවන","Alert": "අවවාදාත්මක","Yes": "ඔව්","No": "නැත","Customer feedback": "පාරිභෝගික ප්‍රතිපෝෂණ","Cancel": "අවලංගු කරන්න","Print": "මුද්‍රණය","Add entry": "සටහන එක් කරන්න","Save changes": "වෙනස්කම් සුරකින්න","Delete": "මකන්න","new entry": "නව සටහනක්","editing": "සංස්කරණය","Customer details": "පාරිභෝගික විස්තර","Your comments": "ඔබේ අදහස්","Complaint details": "පැමිණිලි විස්තර","Investigation": "පරීක්ෂණය","Actions": "ක්‍රියාමාර්ග","Other products (type here if not listed)": "වෙනත් නිෂ්පාදන (ලැයිස්තුවේ නොමැති නම් මෙහි ටයිප් කරන්න)","Type here": "මෙහි ටයිප් කරන්න","answered": "පිළිතුරු දී ඇත"};
-function gmpBiHtml(en, bi){ const si = bi ? GMP_SI[en] : ''; return si ? `<span class="bi"><span class="bi-si">${esc(si)}</span><span class="bi-en">${esc(en)}</span></span>` : esc(en); }
-function gmpBiText(en, bi){ const si = bi ? GMP_SI[en] : ''; return si ? en+' / '+si : en; }
+/* "Edit form" on the Customer feedback pages (owner, 2026-12-09: "add edit form option so we can change english words and sinhala"): the words the owner changed live in the DEFERRED app_data key `gmpFormTexts` = { '<formId>|<original English>': {en, si} } (only what differs from the built-in words; a missing en / si = the built-in one). `bi` is the form id (a string) on the two feedback forms and '' everywhere else, so no other window is touched. */
+function gmpTxtOv(en, bi){ const m = state.gmpFormTexts; return (bi && m && typeof m==='object' && !Array.isArray(m) && m[bi+'|'+en]) || null; }
+function gmpEn(en, bi){ const o = gmpTxtOv(en, bi); return o && o.en ? o.en : en; }
+function gmpSi(en, bi){ const o = gmpTxtOv(en, bi); return o && o.si ? o.si : (bi ? (GMP_SI[en]||'') : ''); }
+function gmpBiHtml(en, bi){ const e = gmpEn(en, bi), si = bi ? gmpSi(en, bi) : ''; return si ? `<span class="bi"><span class="bi-si">${esc(si)}</span><span class="bi-en">${esc(e)}</span></span>` : esc(e); }
+function gmpBiText(en, bi){ const e = gmpEn(en, bi), si = bi ? gmpSi(en, bi) : ''; return si ? e+' / '+si : e; }
 const GMP_LOG_DEFS = [
   {id:'vehicleInspection', card:'inspections', name:'Vehicle Inspection', summaryCols:['date','vehicleNo','transporter','evaluatedBy'],
     fields:[
@@ -8066,7 +8082,7 @@ function gmpFieldHtml(field, data, bi){
   // Owner, 2026-12-09: "only questions should show with sinhala. not all": ONLY the question / field labels carry Sinhala; titles, section headings, answers (chips, Yes / No, rating words, dropdown options), placeholders, progress and buttons stay English.
   const YES = ['Yes','Yes'], NO = ['No','No'];
   const ph = field.ph ? ` placeholder="${escAttr(field.ph)}"` : '';
-  if(field.type==='section') return `<div class="gf-sec gf-full"><span>${esc(field.label)}</span></div>`;
+  if(field.type==='section') return `<div class="gf-sec gf-full"><span>${esc(gmpEn(field.label, bi))}</span></div>`;
   if(field.type==='text') return `<div class="field ${field.full?'gf-full':'gf-half'}"><label>${L(field.label)}</label><input id="gf-${field.key}" data-gf="${field.key}" value="${escAttr(v||'')}"${ph} autocomplete="off"></div>`;
   if(field.type==='textarea') return `<div class="field gf-full"><label>${L(field.label)}</label><textarea id="gf-${field.key}" data-gf="${field.key}" rows="3"${ph}>${escBody(v||'')}</textarea></div>`;
   if(field.type==='date') return `<div class="field gf-half"><label>${L(field.label)}</label><input type="date" id="gf-${field.key}" data-gf="${field.key}" value="${escAttr(v||todayIso)}"></div>`;
@@ -8488,7 +8504,7 @@ let state = {
   gmpChecklistEntries: [],
   blendArchive: [],   // Mixing and Filling archive: loaded only when needed (see the Archive note)
   gmpLogEntries: [], gmpCalibrationInstruments: [], gmpPestPoints: [], gmpPestEntries: [],
-  gmpMaintenanceMachines: [], gmpMaintenanceEntries: [], gmpHygieneRoster: [], gmpChecklistSheets: [],
+  gmpMaintenanceMachines: [], gmpMaintenanceEntries: [], gmpHygieneRoster: [], gmpChecklistSheets: [], gmpFormTexts: {},
   tempAttendance: [],
   attendanceEditRequests: [],
   attendanceAbsences: [],   // days marked Absent on the attendance sheet (see the Attendance absent note)
@@ -8609,7 +8625,7 @@ function _cachedThemeOrDefault(){
   }catch(e){}
   return {paletteId:'blue'};   // the workspace's own theme (was green: a first visit showed green, then jumped to blue)
 }
-const _syncedKeyDefault = k => BATCH_SLOT_KEYS.includes(k) ? null : (k==='branding' ? _cachedBrandingOrDefault() : (k==='navOrder' ? {} : (k==='navLabels' ? {} : (k==='theme' ? _cachedThemeOrDefault() : (k==='smsTemplates' ? {...DEFAULT_SMS_TEMPLATES} : (k==='orderSettings' ? {...DEFAULT_ORDER_SETTINGS} : (k==='batchSheetTemplate' ? {...DEFAULT_BATCH_SHEET_TEMPLATE} : (k==='loginCustomization' ? _cachedLoginCustomizationOrDefault() : (k==='salesPersonColors' ? {} : (k==='dallySettings' ? {...DEFAULT_DALLY_SETTINGS} : (k==='printTemplates' ? {} : [])))))))))));
+const _syncedKeyDefault = k => BATCH_SLOT_KEYS.includes(k) ? null : (k==='branding' ? _cachedBrandingOrDefault() : (k==='navOrder' ? {} : (k==='navLabels' ? {} : (k==='theme' ? _cachedThemeOrDefault() : (k==='smsTemplates' ? {...DEFAULT_SMS_TEMPLATES} : (k==='orderSettings' ? {...DEFAULT_ORDER_SETTINGS} : (k==='batchSheetTemplate' ? {...DEFAULT_BATCH_SHEET_TEMPLATE} : (k==='loginCustomization' ? _cachedLoginCustomizationOrDefault() : (k==='salesPersonColors' ? {} : (k==='dallySettings' ? {...DEFAULT_DALLY_SETTINGS} : ((k==='printTemplates' || k==='gmpFormTexts') ? {} : [])))))))))));
 // One request for all 34 keys instead of 34 separate ones — each kvGet() round-trip has its own
 // latency, and firing them all at once doesn't fully hide that over a slower connection (plus
 // this is on the critical path of every single page load, authenticated or not, so it's worth
@@ -22718,7 +22734,7 @@ function renderGmpLogSection(defId, ban){
   const entries = gmpLogEntriesFor(defId);
   const cols = def.summaryCols;
   return `
-  ${gmpBanHtml(Object.assign({kick:'Documents', title:def.name}, ban||{}, {right: `${entries.length ? gmpPrintBtn(`data-gmp-log-print-list="${defId}"`, 'Print list') : ''}${gmpPrintBtn(`data-gmp-log-print-blank="${defId}"`, 'Print blank form')}<button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button>`}))}
+  ${gmpBanHtml(Object.assign({kick:'Documents', title:def.name}, ban||{}, {right: `${entries.length ? gmpPrintBtn(`data-gmp-log-print-list="${defId}"`, 'Print list') : ''}${gmpPrintBtn(`data-gmp-log-print-blank="${defId}"`, 'Print blank form')}${(def.card==='feedback' && can('gmp_edit_forms')) ? `<button type="button" class="btn" id="btn-gmp-form-edit" data-gmp-form-edit="${defId}" title="Change the English and Sinhala words of this form">Edit form</button>` : ''}<button type="button" class="btn btn-primary" data-gmp-log-new="${defId}">+ Add entry</button>`}))}
   <div class="panel">
     ${entries.length===0 ? `<div class="empty-state">No entries yet.</div>` : `
     <table class="data-table">
@@ -22904,10 +22920,68 @@ function hyApplySearch(){
   const none = document.querySelector('.hy-none'); if(none) none.hidden = !(q && !shown);
 }
 const GMP_LOG_KICKER = {inspections:'Inspections', maintenance:'Maintenance & Calibration', feedback:'Customer feedback'};
+/* Edit form window (Customer feedback forms): one row per question / label with the built-in words as a hint, an English box and a Sinhala box. Empty = keep the built-in word. A FORM window (Panel closing Rule: `gmpformedit` is in the exempt prefixes). */
+function gmpFormTextItems(def){
+  const out = [], seen = new Set(), add = (orig, kind) => { if(!orig || seen.has(orig)) return; seen.add(orig); out.push({orig, kind}); };
+  def.fields.forEach(f=>{
+    if(f.type==='section'){ add(f.label, 'section'); return; }
+    add(f.label, 'label');
+    if(['yesnolist','ratinglist','conditionlist'].includes(f.type)) (f.items||[]).forEach(it=>add(it, 'question'));
+  });
+  return out;
+}
+function gmpFormEditModal(defId){
+  const def = gmpLogDefById(defId); if(!def) return '';
+  const items = gmpFormTextItems(def), bi = defId;
+  const kindName = {section:'Heading · English only', label:'Label', question:'Question'};
+  const rows = items.map((it,i)=>{
+    const o = gmpTxtOv(it.orig, bi) || {}, builtSi = GMP_SI[it.orig] || '';
+    return `<div class="gfe-row${it.kind==='section'?' gfe-sec':''}">
+      <div class="gfe-orig"><i>${i+1}</i><span>${esc(it.orig)}</span><em class="gfe-tag gfe-t-${it.kind}">${kindName[it.kind]}</em></div>
+      <label class="gfe-f"><span>English</span><input id="gfe-en-${i}" data-gfe-i="${i}" data-gfe="en" value="${escAttr(o.en||'')}" placeholder="${escAttr(it.orig)}" autocomplete="off"></label>
+      ${it.kind==='section' ? '' : `<label class="gfe-f"><span>සිංහල</span><input id="gfe-si-${i}" data-gfe-i="${i}" data-gfe="si" value="${escAttr(o.si||'')}" placeholder="${escAttr(builtSi||'Sinhala')}" autocomplete="off" lang="si"></label>`}
+    </div>`;
+  }).join('');
+  const changed = Object.keys(state.gmpFormTexts||{}).filter(k=>k.indexOf(bi+'|')===0).length;
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal gf-modal gfe-modal" style="max-width:760px;max-height:92vh;overflow-y:auto;">
+      <div class="gf-band"><div class="gf-kick">Edit form</div><h2>${esc(def.name)}</h2></div>
+      <form id="form-gmp-formedit" data-def="${defId}">
+        <p class="gfe-hint">Type your own words in the boxes. The grey text in a box is the word in use now; leave a box empty to keep it. Saved entries keep their answers; only the wording of the form (and its prints) changes.</p>
+        ${rows}
+        <div class="modal-actions gf-foot">
+          ${changed ? `<button type="button" class="btn btn-danger" id="btn-gmp-formedit-reset" style="margin-right:auto;">Reset all to the original words</button>` : ''}
+          <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save words</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+let _gfeBusy = false;
+async function saveGmpFormEdit(e){
+  e.preventDefault();
+  if(!can('gmp_edit_forms')){ showToast('You do not have permission to edit forms.'); return; }
+  if(_gfeBusy) return;
+  const form = e.target, defId = form.dataset.def, def = gmpLogDefById(defId); if(!def) return;
+  const items = gmpFormTextItems(def), before = (state.gmpFormTexts && typeof state.gmpFormTexts==='object' && !Array.isArray(state.gmpFormTexts)) ? state.gmpFormTexts : {};
+  const next = {}; Object.keys(before).forEach(k=>{ if(k.indexOf(defId+'|')!==0) next[k] = before[k]; });   // other forms keep their words
+  items.forEach((it,i)=>{
+    const en = ((form.querySelector('#gfe-en-'+i)||{}).value||'').trim(), si = ((form.querySelector('#gfe-si-'+i)||{}).value||'').trim();
+    const o = {}; if(en && en!==it.orig) o.en = en; if(si && si!==(GMP_SI[it.orig]||'')) o.si = si;
+    if(o.en || o.si) next[defId+'|'+it.orig] = o;
+  });
+  _gfeBusy = true; state.gmpFormTexts = next;
+  const ok = await save('gmpFormTexts'); _gfeBusy = false;
+  if(ok === false){ state.gmpFormTexts = before; render(); showToast('Could not save the words. Please try again.'); return; }
+  logActivity('Edited the words of the form "'+def.name+'"');
+  showToast('Words saved'); closeModal();
+}
 function gmpLogEntryModal(defId, entryId){
   const def = gmpLogDefById(defId);
   const entry = entryId ? (state.gmpLogEntries||[]).find(e=>e.id===entryId) : null;
-  const bi = def.card==='feedback';   // Sinhala + English together (owner, 2026-12-09)
+  const bi = def.card==='feedback' ? def.id : '';   // Sinhala + English together (owner, 2026-12-09); the value is the form id (the key of the owner's edited words)
   const BT = t => esc(t);
   const kick = (GMP_LOG_KICKER[def.card]||'Documents');
   return `
@@ -23374,14 +23448,14 @@ function gmpFieldValueText(f, v){
 }
 // ONE log entry as a printed form. `data` null = a BLANK form to fill in by hand.
 function gmpLogFormHtml(def, data, at){
-  const d = data || {}, blank = !data, bi = def.card==='feedback';   // the two feedback forms print Sinhala beside English
+  const d = data || {}, blank = !data, bi = def.card==='feedback' ? def.id : '';   // the two feedback forms print Sinhala beside English
   const BL = t => gmpBiText(t, bi);
   const box = (label, value, wide) => `<div style="${wide?'grid-column:1 / -1;':''}"><div style="font-size:7pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6B7690;">${esc(label)}</div><div style="border-bottom:.3mm solid #16213B;min-height:6.5mm;font-size:9.5pt;padding:1mm 0 .6mm;">${esc(value)}</div></div>`;
   const simple = [], parts = [];
   const flush = () => { if(simple.length){ parts.push(`<div style="display:grid;grid-template-columns:1fr 1fr;gap:3mm 8mm;margin:3mm 0;">${simple.join('')}</div>`); simple.length = 0; } };
   def.fields.forEach(f=>{
     const v = d[f.key];
-    if(f.type==='section'){ flush(); parts.push(`<div style="margin:4mm 0 1.5mm;padding:1mm 2.5mm;background:#E9EDF6;border-left:1.2mm solid #2B4FB3;font-size:8.5pt;font-weight:800;">${esc(f.label)}</div>`); return; }
+    if(f.type==='section'){ flush(); parts.push(`<div style="margin:4mm 0 1.5mm;padding:1mm 2.5mm;background:#E9EDF6;border-left:1.2mm solid #2B4FB3;font-size:8.5pt;font-weight:800;">${esc(gmpEn(f.label, bi))}</div>`); return; }
     if(['text','date','select','yesno'].includes(f.type)){ simple.push(box(BL(f.label), gmpFieldValueText(f, v), f.full)); return; }
     flush();
     if(f.type==='textarea'){ parts.push(`<div style="margin:3mm 0;"><div style="font-size:7pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6B7690;margin-bottom:1mm;">${esc(BL(f.label))}</div><div style="border:.3pt solid #9AA3B5;min-height:${blank?20:11}mm;padding:1.5mm 2mm;font-size:9.5pt;line-height:1.45;">${esc(v||'')}</div></div>`); return; }
@@ -29776,6 +29850,7 @@ function renderModal(){
   if(type==='managestaffcategories') return manageStaffCategoriesModal();
   if(type==='salespersoncolors') return salesPersonColorsModal();
   if(type==='gmplog') return gmpLogEntryModal(id, parts[2]==='new'?null:parts[2]);
+  if(type==='gmpformedit') return gmpFormEditModal(id);
   if(type==='gmpsheet') return gmpSheetModal();
   if(type==='gmpcal') return calibrationInstrumentModal(id==='new'?null:id);
   if(type==='gmpmachine') return gmpMachineModal(id==='new'?null:id);
@@ -33403,6 +33478,14 @@ function attachShellHandlers(){
 
   // GMP: generic log entries (Vehicle/Building/Incoming/Visitor/Calibration check/Breakdown/Survey/Complaint)
   document.querySelectorAll('[data-gmp-log-new]').forEach(b=>b.addEventListener('click', ()=>openModal('gmplog:'+b.dataset.gmpLogNew+':new')));
+  document.querySelectorAll('[data-gmp-form-edit]').forEach(b=>b.addEventListener('click', ()=>{ if(can('gmp_edit_forms')) openModal('gmpformedit:'+b.dataset.gmpFormEdit); }));
+  if(byIdEl('form-gmp-formedit')) byIdEl('form-gmp-formedit').addEventListener('submit', saveGmpFormEdit);
+  if(byIdEl('btn-gmp-formedit-reset')) byIdEl('btn-gmp-formedit-reset').onclick = ()=>{
+    const defId = byIdEl('form-gmp-formedit').dataset.def, def = gmpLogDefById(defId);
+    openConfirmModal({ title:'Reset all words?', danger:true, confirmLabel:'Reset', message:'Every word you changed on "'+def.name+'" goes back to the original English and Sinhala.',
+      onConfirm: ()=>{ const before = state.gmpFormTexts||{}, next = {}; Object.keys(before).forEach(k=>{ if(k.indexOf(defId+'|')!==0) next[k] = before[k]; });
+        state.gmpFormTexts = next; closeModal(); save('gmpFormTexts').then(ok=>{ if(ok===false){ state.gmpFormTexts = before; render(); showToast('Could not reset. Please try again.'); } else { logActivity('Reset the words of the form "'+def.name+'"'); showToast('Original words restored'); } }); } });
+  };
   document.querySelectorAll('[data-gmp-log-open]').forEach(b=>b.addEventListener('click', ()=>openModal('gmplog:'+b.dataset.gmpLogDef+':'+b.dataset.gmpLogOpen)));
   document.querySelectorAll('[data-gmp-log-delete]').forEach(b=>b.addEventListener('click', ()=>{
     openConfirmModal({ title:'Delete this entry?', danger:true, confirmLabel:'Delete',
@@ -34140,7 +34223,7 @@ function attachShellHandlers(){
   const overlay = byIdEl('overlay');
   if(overlay) overlay.addEventListener('mousedown', e=>{
     if(e.target!==overlay) return;
-    if(state.modal && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
+    if(state.modal && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit'))) return;   // 'blend:new' = the New batch form only: the batch window ('blend:<id>') closes on an outside click (owner, 2026-11-22: "dont apply panel closing rule here")
     if(state.modal==='confirmaction' && state._confirmAction && state._confirmAction.sticky) return;   // a Yes / No question that needs an answer: only its own two buttons close it
     closeModal();
   });

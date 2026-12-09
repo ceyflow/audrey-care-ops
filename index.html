@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261209213038">
+<meta name="app-build" content="20261209225850">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -4952,6 +4952,40 @@ html{ visibility:hidden; }
     html.ios-ui .sections-tile::before{content:'›';position:absolute;right:14px;bottom:11px;z-index:1;font-size:24px;line-height:1;font-weight:500;color:var(--ios-label3);}
     /* Page action rows: buttons share the row evenly instead of wrapping into a ragged pile */
     html.ios-ui .toolbar > .btn,html.ios-ui .toolbar > label.btn{flex:1 1 140px;justify-content:center;text-align:center;}
+    html.ios-ui .toolbar > div:not(.tabs){display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;}
+    html.ios-ui .toolbar > div:not(.tabs) > .btn,html.ios-ui .toolbar > div:not(.tabs) > label.btn{flex:1 1 calc(50% - 8px);justify-content:center;text-align:center;min-width:0;}
+    html.ios-ui .toolbar > div:not(.tabs) > .btn-primary{flex:1 1 100%;}
+    html.ios-ui .toolbar > div:not(.tabs) > .hint,html.ios-ui .toolbar > div:not(.tabs) > .btn-text{flex:1 1 100%;text-align:left;}
+    /* Card lists (owner, 2026-12-09: "full redesign every page"): Customers / Suppliers / Item List / campaigns were one long label-value list per record. Now each record is its own rounded card: a big name, the facts as a two-column grid (small caps label over the value, empty facts hidden by iosCardsTidy), and a footer with Edit / Delete. */
+    html.ios-ui .rnd-mobile-cards{gap:12px;padding-bottom:calc(var(--ios-tab-h) + 40px);}
+    html.ios-ui .list-card{background:#fff !important;border:1px solid rgba(var(--shadow-rgb),.06) !important;border-radius:20px !important;padding:14px 16px 12px !important;box-shadow:var(--sh-1);}
+    html.ios-ui .list-card:last-child{border-bottom:1px solid rgba(var(--shadow-rgb),.06) !important;}
+    html.ios-ui .list-card-top{margin-bottom:10px;gap:10px;}
+    html.ios-ui .list-card-title{font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:1.25;color:var(--ios-label);}
+    html.ios-ui .list-card-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-bottom:6px;}
+    html.ios-ui .list-card-field{flex-direction:column;justify-content:flex-start;gap:2px;font-size:14px;font-weight:600;color:var(--ios-label);min-width:0;overflow-wrap:anywhere;}
+    html.ios-ui .list-card-field.lc-empty{display:none;}
+    html.ios-ui .list-card-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ios-label3);}
+    html.ios-ui .list-card-actions{margin-top:10px;padding-top:10px;border-top:1px solid rgba(var(--shadow-rgb),.07);}
+    html.ios-ui .list-card-actions .btn{min-height:40px;border-radius:12px;font-size:15px;}
+    /* Complaints: the table becomes one card per complaint (customer + reason on the left, priority + status on the right, buttons underneath); the filter row becomes a wrapped row of fields on top. */
+    html.ios-ui .panel:has(.cmp-table){background:none !important;border:none !important;box-shadow:none !important;padding:0 !important;}
+    html.ios-ui .cmp-table,html.ios-ui .cmp-table thead,html.ios-ui .cmp-table tbody{display:block;width:100%;}
+    html.ios-ui .cmp-table thead tr:not(.col-filter-row){display:none;}
+    html.ios-ui .cmp-table .col-filter-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
+    html.ios-ui .cmp-table .col-filter-row th{display:block;padding:0;border:0;background:none;flex:1 1 42%;min-width:0;}
+    html.ios-ui .cmp-table .col-filter-row th:first-child:empty,html.ios-ui .cmp-table .col-filter-row th:empty{display:none;}
+    html.ios-ui .cmp-table .col-filter-row th:nth-child(1),html.ios-ui .cmp-table .col-filter-row th:has(#complaint-filter-customer){flex:1 1 100%;}
+    html.ios-ui .cmp-table .col-filter-row input,html.ios-ui .cmp-table .col-filter-row select{width:100%;min-height:44px;border-radius:12px;}
+    html.ios-ui .cmp-table tr[data-complaint-row]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"k c p" "k r s" "a a a";gap:4px 10px;align-items:center;padding:14px 16px;margin:0 0 12px;background:#fff;border:1px solid rgba(var(--shadow-rgb),.06);border-radius:20px;box-shadow:var(--sh-1);}
+    html.ios-ui .cmp-table tr[data-complaint-row] > td{display:block;padding:0;border:0;background:none;}
+    html.ios-ui .cmp-table .cmp-k{grid-area:k;}
+    html.ios-ui .cmp-table .cmp-c{grid-area:c;font-size:16px;font-weight:700;line-height:1.25;min-width:0;overflow-wrap:anywhere;}
+    html.ios-ui .cmp-table .cmp-r{grid-area:r;font-size:13px;color:var(--ios-label2);min-width:0;}
+    html.ios-ui .cmp-table .cmp-p{grid-area:p;justify-self:end;}
+    html.ios-ui .cmp-table .cmp-s{grid-area:s;justify-self:end;}
+    html.ios-ui .cmp-table .cmp-a{grid-area:a;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(var(--shadow-rgb),.07);}
+    html.ios-ui .cmp-table .cmp-a .btn{flex:1 1 auto;min-height:40px;border-radius:12px;}
     /* KPI cards (owner, 2026-12-09: "improve what I told ... whole system"): the label / value rows on every page become compact tiles side by side (3 in a row for 3, 2 x 2 for 4) instead of one full-width row each. */
     html.ios-ui .stat-grid:not(.dash-stat-grid){grid-template-columns:repeat(auto-fit,minmax(104px,1fr)) !important;gap:10px;}
     html.ios-ui .stat-grid:not(.dash-stat-grid):has(> :nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
@@ -15254,7 +15288,14 @@ function iosSegSync(){
     _iosSegPrev[key] = {x, w};
   });
 }
-function iosAfterRender(){ try{ iosSegSync(); iosScrollState(); }catch(e){ console.warn('ios layer', e); } }
+// Card lists (.list-card, used by Customers / Suppliers / Item List / campaigns ...): a field whose value is empty or a dash is hidden, so a card shows only what it knows (owner, 2026-12-09: "full redesign every page").
+function iosCardsTidy(){
+  document.querySelectorAll('.list-card-field').forEach(f=>{
+    const v = f.lastElementChild ? f.lastElementChild.textContent.replace(/\s+/g,' ').trim() : '';
+    f.classList.toggle('lc-empty', v==='' || v==='—' || v==='-');
+  });
+}
+function iosAfterRender(){ try{ iosSegSync(); iosScrollState(); iosCardsTidy(); }catch(e){ console.warn('ios layer', e); } }
 function iosSkeletonHtml(rows = 3){
   return Array.from({length: rows}, () => `<div class="ios-sk-card" style="background:#fff;border:.5px solid rgba(60,60,67,.12);border-radius:18px;padding:16px;margin-bottom:12px;"><div class="ios-sk" style="height:12px;width:34%;margin-bottom:12px;"></div><div class="ios-sk" style="height:20px;width:72%;margin-bottom:10px;"></div><div class="ios-sk" style="height:12px;width:90%;margin-bottom:8px;"></div><div class="ios-sk" style="height:12px;width:58%;"></div></div>`).join('');
 }
@@ -24432,7 +24473,7 @@ function renderComplaintsTable(rows, opts){
   return `
   <div class="panel">
     ${rows.length===0 ? `<div class="empty-state">No complaints here.</div>` : `
-    <table class="data-table">
+    <table class="data-table cmp-table">
       <thead>
         <tr>
           ${canSelect?`<th style="width:36px;"><input type="checkbox" id="complaint-select-all"></th>`:''}
@@ -24455,11 +24496,11 @@ function renderComplaintsTable(rows, opts){
       <tbody>
         ${filtered.length===0 ? `<tr><td colspan="${canSelect?6:5}"><div class="empty-state">No complaints match your filters.</div></td></tr>` : filtered.map(c=>`
         <tr class="clickable" data-complaint-row="${c.id}">
-          ${canSelect?`<td onclick="event.stopPropagation()"><input type="checkbox" class="complaint-select-row" data-complaint-id="${c.id}" ${state.selectedComplaints.has(c.id)?'checked':''}></td>`:''}
-          <td>${esc(c.customer)||'—'}</td><td>${esc(c.category)||'—'}</td>
-          <td><span class="pill pill-${String(c.priority||'medium').toLowerCase()}">${esc(c.priority||'Medium')}</span></td>
-          <td><span class="pill pill-${String(c.status||'open').toLowerCase().replace(' ','-').replace('in-progress','progress')}">${esc(c.status||'Open')}</span></td>
-          <td class="row-actions" onclick="event.stopPropagation()">
+          ${canSelect?`<td class="cmp-k" onclick="event.stopPropagation()"><input type="checkbox" class="complaint-select-row" data-complaint-id="${c.id}" ${state.selectedComplaints.has(c.id)?'checked':''}></td>`:''}
+          <td class="cmp-c">${esc(c.customer)||'—'}</td><td class="cmp-r">${esc(c.category)||'—'}</td>
+          <td class="cmp-p"><span class="pill pill-${String(c.priority||'medium').toLowerCase()}">${esc(c.priority||'Medium')}</span></td>
+          <td class="cmp-s"><span class="pill pill-${String(c.status||'open').toLowerCase().replace(' ','-').replace('in-progress','progress')}">${esc(c.status||'Open')}</span></td>
+          <td class="row-actions cmp-a" onclick="event.stopPropagation()">
             <button class="btn btn-sm" data-edit-complaint="${c.id}">${opts && opts.ongoingOnly ? 'View' : 'Open'}</button>
             ${opts && opts.ongoingOnly ? '' : `<button class="btn btn-sm" data-view-as-customer="${c.id}">Customer view</button>`}
             ${canRestoreRow(c) && (c.status==='Resolved'||c.status==='Closed') ? `<button type="button" class="btn btn-sm" data-restore-complaint="${c.id}">Restore</button>` : ''}

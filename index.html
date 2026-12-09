@@ -4390,7 +4390,8 @@ html{ visibility:hidden; }
   .lorry-choice-returned.on{background:#D9695C;border-color:#D9695C;color:#fff;}
   .lorry-track-ico{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent-dark),var(--accent));display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;box-shadow:0 6px 14px -4px rgba(var(--accent-rgb),.45);}
   .lorry-track-ico svg{width:19px;height:19px;}
-  /* Profile details (change your own full name, mobile, picture) shows on a PC too (owner, 2026-12-09: "everyone should be able to change their own name too"). */
+  /* Profile details is a phone feature (owner's decision, confirmed again 2026-12-09: "remove profile details in PC"): on a PC the header links stay Activity log / Change password / Log out. */
+  @media (min-width:761px){ #btn-profile-details{display:none !important;} }
   /* ---------------- Profile details panel ---------------- */
   .profile-modal{max-width:440px;will-change:transform,opacity;animation:profile-in .34s cubic-bezier(.16,.84,.3,1) both;}
   .profile-modal.closing{animation:profile-out .2s cubic-bezier(.4,0,.8,.4) forwards;}
@@ -26083,12 +26084,14 @@ function editSecureAccountModal(){
   const name = state._editSecureAccountName;
   const current = (state.auth.secureAccounts||[]).find(r=>r.name===name);
   if(!current) return '';
+  const isOwn = !!(state.session && String(state.session.name||'').trim().toLowerCase() === String(name||'').trim().toLowerCase());
   return `
   <div class="overlay" id="overlay">
     <div class="modal" style="max-width:460px;">
       <h2>Edit account</h2>
-      <div class="sub">User login: ${esc(name)} (can't be changed — it's what they sign in with)</div>
+      <div class="sub">Change their sign-in name, access level or Employer code.</div>
       <form id="form-edit-secure-account">
+        <div class="field"><label>User login <span class="hint">(the name they type to sign in${isOwn ? '; this is YOUR account, so another Admin has to change it' : ''})</span></label><input name="loginName" id="edit-account-login" maxlength="60" autocomplete="off" value="${escAttr(name)}" ${isOwn ? 'readonly' : ''} required></div>
         <div class="field"><label>Password</label><input type="password" value="••••••••" disabled></div>
         <div class="field"><label>Employer code <span class="hint">(match a customer's Sales person code to show this account only their own orders in Ongoing orders)</span></label><input name="fullName" value="${escAttr(current.fullName||'')}"></div>
         <div class="field"><label>Access level</label>
@@ -26103,14 +26106,64 @@ function editSecureAccountModal(){
     </div>
   </div>`;
 }
+let _renamingLogin = false;
+// Admin renames someone's sign-in name: ONE database function changes the profile, the account list and that person's notes together
+// (migration admin_rename_login). Old history (activity log, chat messages, "entered by", login history) keeps the name it was written with.
+async function renameLoginOnServer(oldName, newName){
+  if(!supabaseClient) return {ok:false, error:'Backend not configured'};
+  try{
+    const { data, error } = await supabaseClient.rpc('admin_rename_login', {p_old: oldName, p_new: newName});
+    if(error){
+      const m = String(error.message || '');
+      if(/already registered/i.test(m)) return {ok:false, error:'Someone already has that sign-in name'};
+      if(/Only an Admin/i.test(m)) return {ok:false, error:'Only an Admin can change a sign-in name'};
+      return {ok:false, error: m || 'Could not change the sign-in name'};
+    }
+    return {ok: !!(data && data.ok), error: 'Could not change the sign-in name'};
+  }catch(e){ return {ok:false, error:(e && e.message) || 'Could not change the sign-in name'}; }
+}
+// Mirror what the database function just did into this browser, so the next save does not write the old name back.
+function applyLoginRenameLocally(oldName, newName){
+  const same = v => String(v||'').trim().toLowerCase() === String(oldName).trim().toLowerCase();
+  state.auth = {...state.auth, secureAccounts: (state.auth.secureAccounts||[]).map(r=>same(r.name)?{...r, name:newName}:r)};
+  snapshotAuthBaseline();
+  let touched = false;
+  (state.personalNotes||[]).forEach(n=>{
+    if(same(n.ownerName)){ n.ownerName = newName; touched = true; }
+    if(n.assignee && same(n.assignee)){ n.assignee = newName; touched = true; }
+    if(Array.isArray(n.sharedWith) && n.sharedWith.some(same)){ n.sharedWith = n.sharedWith.map(x=>same(x)?newName:x); touched = true; }
+  });
+  if(touched) snapshotBaseline('personalNotes');
+  try{ delete _loginEmailCache[loginLookupKey(oldName)]; }catch(e){}
+  state._fullNames = null;
+}
 async function submitEditSecureAccount(e){
   e.preventDefault();
   const name = state._editSecureAccountName;
   const f = e.target;
   const role = f.role.value;
   const fullName = f.fullName.value.trim();
+  const newLogin = ((f.loginName && f.loginName.value) || name).replace(/\s+/g, ' ').trim();
   const before = (state.auth.secureAccounts||[]).find(r=>r.name===name);
-  state.auth = {...state.auth, secureAccounts: (state.auth.secureAccounts||[]).map(r=>r.name===name?{...r, role, fullName}:r)};
+  // Renaming the SIGN-IN name (owner, 2026-12-09): done first, on the server, in one step (profile + account list + the person's notes).
+  if(newLogin !== name){
+    if(_renamingLogin) return;
+    const isOwn = !!(state.session && String(state.session.name||'').trim().toLowerCase() === name.toLowerCase());
+    if(isOwn){ showToast("This is your own account: another Admin has to change your sign-in name."); return; }
+    if(!newLogin || newLogin.length > 60){ showToast('The sign-in name must be 1 to 60 characters'); return; }
+    if(!/[a-z0-9]/i.test(newLogin)){ showToast('The sign-in name needs at least one letter or number'); return; }
+    if((state.auth.secureAccounts||[]).some(r=>r.name!==name && String(r.name||'').trim().toLowerCase()===newLogin.toLowerCase())){ showToast('Someone already has that sign-in name'); return; }
+    _renamingLogin = true;
+    const btn = f.querySelector('button[type="submit"]'); if(btn){ btn.disabled = true; btn.textContent = 'Saving…'; }
+    const rr = await renameLoginOnServer(name, newLogin);
+    _renamingLogin = false;
+    if(!rr.ok){ showToast(rr.error, 5000); if(btn){ btn.disabled = false; btn.textContent = 'Save'; } return; }
+    applyLoginRenameLocally(name, newLogin);
+    logActivity(`Renamed sign-in name "${name}" → "${newLogin}"`);
+    state._editSecureAccountName = newLogin;
+  }
+  const name2 = state._editSecureAccountName;
+  state.auth = {...state.auth, secureAccounts: (state.auth.secureAccounts||[]).map(r=>r.name===name2?{...r, role, fullName}:r)};
   // saveAuth() already shows its own "Could not save account changes" toast and retries twice —
   // closing the modal and claiming "Access level updated" regardless of whether it actually
   // landed is exactly how an Employer code / Access level edit looks saved but silently isn't,
@@ -26119,14 +26172,14 @@ async function submitEditSecureAccount(e){
   // A role change needs its own correction on top of that: role_data_access is keyed by
   // profiles.role, not by this account's name, so changing role here does nothing to what the
   // database actually lets this login read until profiles.role catches up too.
-  const roleSyncRes = (before && before.role!==role) ? await syncProfileRole(name, role) : {ok:true};
+  const roleSyncRes = (before && before.role!==role) ? await syncProfileRole(name2, role) : {ok:true};
   state._editSecureAccountName = null;
   closeModal();
   const changes = [];
   if(before && before.role!==role) changes.push(`role ${before.role} → ${role}`);
   if(before && (before.fullName||'')!==fullName) changes.push(`Employer code "${before.fullName||''}" → "${fullName}"`);
-  logActivity(`Edited account "${name}"${changes.length ? ' (' + changes.join('; ') + ')' : ''}`);
-  if(roleSyncRes && roleSyncRes.ok) showToast('Access level updated');
+  if(changes.length || newLogin===name) logActivity(`Edited account "${name2}"${changes.length ? ' (' + changes.join('; ') + ')' : ''}`);
+  if(roleSyncRes && roleSyncRes.ok) showToast(newLogin!==name ? `Sign-in name changed to "${newLogin}". Ask them to sign in again with the new name.` : 'Access level updated');
   else showToast('Account saved, but correcting their real database access failed (' + (roleSyncRes && roleSyncRes.error || 'unknown error') + ') — try Save again');
 }
 // Settings → User roles: Admin-defined access levels (name, description, active/inactive, and

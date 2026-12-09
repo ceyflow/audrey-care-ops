@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261209211543">
+<meta name="app-build" content="20261209213038">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -457,8 +457,11 @@ html{ visibility:hidden; }
     .header-menu-group{display:contents;}
     .header-menu-item{display:contents;}
     .header-menu-item-icon, .header-menu-chevron{display:none;}
-    .header-menu-item span:nth-child(2){all:unset;font-size:13px;color:var(--muted);text-decoration:underline;padding:4px;cursor:pointer;}
+    /* PC header links as quiet ghost buttons instead of underlined text (owner, 2026-12-09: "fix header area as well"): no underline, a rounded hover fill, Log out turns red on hover. */
+    .header-menu-item span:nth-child(2){all:unset;font-size:13px;font-weight:600;color:var(--muted);padding:7px 11px;border-radius:10px;cursor:pointer;transition:background .15s,color .15s;}
+    .header-menu-item:hover span:nth-child(2),.header-menu-item:focus-visible span:nth-child(2){background:var(--accent-soft);color:var(--accent-dark);}
     .header-menu-item-danger span:nth-child(2){color:var(--muted);}
+    .header-menu-item-danger:hover span:nth-child(2){background:rgba(var(--shadow-rgb),.05);color:var(--danger);}
   }
   .topbar-icon-btn{position:relative;}
   .topbar-icon-btn-dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--surface);}
@@ -1372,6 +1375,15 @@ html{ visibility:hidden; }
   .landing-card::after{content:'';position:absolute;right:15px;top:50%;width:16px;height:16px;margin-top:-8px;background:currentColor;opacity:.28;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .18s ease,opacity .18s ease;}
   /* Cards never MOVE under the cursor (owner, 2026-12-05, video: touching a card's corner made it flicker): a hover lift / press-shrink moves the card's edge away from a pointer resting on the corner, the hover ends, the card drops back, the hover starts again... Use shadow / border only. */
   .landing-card:hover{border-color:rgba(var(--accent-rgb),.55);box-shadow:0 12px 26px rgba(var(--shadow-rgb),.10);}
+  @media (min-width:761px){
+    /* PC hub cards (owner, 2026-12-09: "section small cards ui design"): the same language as the phone cards, a little roomier: bigger icon tile, soft corner wash, soft tinted shadow. */
+    .landing-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;}
+    .landing-card{min-height:88px;padding:16px 44px 16px 16px;border:1px solid rgba(var(--shadow-rgb),.07);border-radius:18px;box-shadow:var(--sh-1);overflow:hidden;}
+    .landing-card .landing-card-icon{width:50px;height:50px;border-radius:15px;position:relative;z-index:1;}
+    .landing-card .landing-card-icon svg,.landing-card .landing-card-icon i{width:26px !important;height:26px !important;}
+    .landing-card-txt,.landing-card .landing-card-icon + *{position:relative;z-index:1;}
+    .landing-card:hover{box-shadow:var(--sh-3);}
+  }
   .landing-card:hover::after{transform:translateX(3px);opacity:.7;color:var(--accent-dark);}
   .landing-card:active{box-shadow:0 2px 8px rgba(var(--shadow-rgb),.08);}
   .landing-card:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.22);}
@@ -4814,7 +4826,7 @@ html{ visibility:hidden; }
   .gs-bar,.gs-mid{display:none;}
   @media (max-width:760px){
     .gs-bar{display:flex;align-items:center;gap:10px;width:100%;height:48px;margin:0 0 12px;padding:0 14px;border:1px solid rgba(var(--shadow-rgb),.08);border-radius:14px;background:#fff;color:#7A8499;font:inherit;font-size:15px;text-align:left;box-shadow:var(--sh-1);}
-    .gs-bar svg{width:19px;height:19px;flex:0 0 auto;stroke:currentColor;}
+    .gs-bar svg{width:21px;height:21px;flex:0 0 auto;stroke:currentColor;}
     .gs-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .gs-mid{display:block;min-width:0;max-width:100%;}   /* min-width:0: the tile row scrolls sideways INSIDE this box; without it a role with many pages made the whole grid column wider than the phone */
     .dash-top{grid-template-columns:minmax(0,1fr);}
@@ -4825,13 +4837,13 @@ html{ visibility:hidden; }
     .gs-linkbtn{border:0;background:none;padding:6px 4px;font:inherit;font-size:14px;font-weight:600;color:var(--accent-dark);}
     .gs-short-row{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;}
     .gs-short-row::-webkit-scrollbar{display:none;}
-    .gs-tile{flex:0 0 auto;width:78px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px 9px;border:1px solid rgba(var(--shadow-rgb),.06);border-radius:16px;background:#fff;color:var(--ink);font:inherit;box-shadow:var(--sh-1);scroll-snap-align:start;}
-    .gs-tile-i{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;}
-    .gs-tile-i svg{width:22px;height:22px;}
-    .gs-tile-l{font-size:11.5px;font-weight:600;line-height:1.2;text-align:center;max-width:70px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+    .gs-tile{flex:0 0 auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px 9px;border:1px solid rgba(var(--shadow-rgb),.06);border-radius:16px;background:#fff;color:var(--ink);font:inherit;box-shadow:var(--sh-1);scroll-snap-align:start;}
+    .gs-tile-i{width:50px;height:50px;border-radius:15px;display:flex;align-items:center;justify-content:center;}
+    .gs-tile-i svg{width:26px;height:26px;}
+    .gs-tile-l{font-size:12px;font-weight:600;line-height:1.2;text-align:center;max-width:76px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
     .gs-alert{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:14px;border-radius:18px;background:#fff;border:1px solid rgba(var(--shadow-rgb),.07);box-shadow:var(--sh-2);}
-    .gs-alert-i{width:42px;height:42px;border-radius:13px;background:#FEEBD6;color:#C2570C;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
-    .gs-alert-i svg{width:22px;height:22px;}
+    .gs-alert-i{width:46px;height:46px;border-radius:13px;background:#FEEBD6;color:#C2570C;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+    .gs-alert-i svg{width:26px;height:26px;}
     .gs-alert-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
     .gs-alert-t small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#C2570C;}
     .gs-alert-t b{font-size:17px;font-weight:800;color:var(--ink);line-height:1.2;}
@@ -4917,13 +4929,69 @@ html{ visibility:hidden; }
     html.ios-ui .header-right,html.ios-ui .header-right-top{display:contents;}
     html.ios-ui .topbar-brand-actions{gap:2px;}
     html.ios-ui .topbar-bell-btn,html.ios-ui .topbar-icon-btn{width:44px;height:44px;background:transparent !important;box-shadow:none !important;border-radius:50%;color:var(--ios-tint);}
-    html.ios-ui .topbar-bell-btn svg,html.ios-ui .topbar-icon-btn svg{width:22px;height:22px;stroke-width:1.9;}
+    html.ios-ui .topbar-bell-btn svg,html.ios-ui .topbar-icon-btn svg{width:25px;height:25px;stroke-width:1.8;}
     html.ios-ui .topbar-bell-badge{top:9px;right:9px;background:var(--ios-red);box-shadow:0 0 0 2px var(--ios-bg);}
-    html.ios-ui .header-menu-toggle{width:32px;height:32px;margin-left:4px;font-size:13px;font-weight:600;box-shadow:none;}
+    html.ios-ui .header-menu-toggle{width:36px;height:36px;margin-left:2px;font-size:14px;font-weight:600;box-shadow:none;}
     html.ios-ui.ios-glass.ios-scrolled .topbar{background:var(--ios-glass) !important;-webkit-backdrop-filter:var(--ios-glass-blur);backdrop-filter:var(--ios-glass-blur);}
-    html.ios-ui .ios-lt{display:block;padding:2px 4px 14px;}
-    html.ios-ui .ios-lt h1{margin:0;font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.4px;color:var(--ios-label);overflow-wrap:anywhere;}
+    /* Header row (owner, 2026-12-09: "fix header area as well and icon sizes"): the large title now sits on the SAME row as the avatar and bell (it used to sit under a row of its own, about 44 pt of empty space); the title leaves room on the right for the two buttons. */
+    html.ios-ui .ios-lt{display:block;margin-top:calc(var(--ios-nav-h) * -1);padding:5px 4px 12px;position:relative;z-index:1;}
+    html.ios-ui .ios-lt h1{margin:0;padding-right:84px;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.4px;color:var(--ios-label);overflow-wrap:anywhere;min-height:34px;}
     html.ios-ui .ios-lt p{margin:3px 0 0;font-size:13px;line-height:1.35;color:var(--ios-label2);}
+    /* Small section cards (owner, 2026-12-09: "even section small cards ui design", references: pastel project cards with a white icon tile, a bold name and an arrow). Sections page = 2 BIG cards per row (it was 4 tiny ones with 10 px labels): a soft colour wash in the corner, a white icon tile, a 15 px bold name, an arrow. Hub cards (Customer Care, Settings, Documents ...) share the same language. */
+    html.ios-ui .sections-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px;}
+    html.ios-ui .sections-tile{--tint:var(--accent-soft);position:relative;overflow:hidden;align-items:flex-start;justify-content:space-between;text-align:left;gap:16px;min-height:118px;padding:14px !important;border-radius:22px !important;
+      background:linear-gradient(155deg,#fff 42%,var(--tint) 165%) !important;border:1px solid rgba(var(--shadow-rgb),.06) !important;box-shadow:var(--sh-2) !important;}
+    html.ios-ui .sections-tile:has(.sections-tile-blue){--tint:var(--s-received-soft);}
+    html.ios-ui .sections-tile:has(.sections-tile-orange){--tint:var(--s-blending-soft);}
+    html.ios-ui .sections-tile:has(.sections-tile-purple){--tint:var(--s-idea-soft);}
+    html.ios-ui .sections-tile:has(.sections-tile-maroon){--tint:var(--s-rndreview-soft);}
+    html.ios-ui .sections-tile::after{content:'';position:absolute;right:-22px;top:-22px;width:92px;height:92px;border-radius:50%;background:var(--tint);opacity:.75;pointer-events:none;}
+    html.ios-ui .sections-tile .sections-tile-badge{position:relative;z-index:1;width:48px;height:48px;border-radius:15px;background:#fff !important;box-shadow:var(--sh-1);}
+    html.ios-ui .sections-tile .sections-tile-badge svg{width:26px;height:26px;}
+    html.ios-ui .sections-tile span:last-child{position:relative;z-index:1;align-self:stretch;padding-right:22px;font-size:15px;font-weight:700;line-height:1.2;text-align:left;color:var(--ios-label);}
+    html.ios-ui .sections-tile::before{content:'›';position:absolute;right:14px;bottom:11px;z-index:1;font-size:24px;line-height:1;font-weight:500;color:var(--ios-label3);}
+    /* Page action rows: buttons share the row evenly instead of wrapping into a ragged pile */
+    html.ios-ui .toolbar > .btn,html.ios-ui .toolbar > label.btn{flex:1 1 140px;justify-content:center;text-align:center;}
+    /* KPI cards (owner, 2026-12-09: "improve what I told ... whole system"): the label / value rows on every page become compact tiles side by side (3 in a row for 3, 2 x 2 for 4) instead of one full-width row each. */
+    html.ios-ui .stat-grid:not(.dash-stat-grid){grid-template-columns:repeat(auto-fit,minmax(104px,1fr)) !important;gap:10px;}
+    html.ios-ui .stat-grid:not(.dash-stat-grid):has(> :nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+    html.ios-ui .stat-grid:not(.dash-stat-grid) > .stat-card{flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:18px !important;min-width:0;}
+    html.ios-ui .stat-grid:not(.dash-stat-grid) > .stat-card .label{flex:none;margin:0;font-size:12.5px;font-weight:600;line-height:1.25;}
+    html.ios-ui .stat-grid:not(.dash-stat-grid) > .stat-card .value{margin-left:0;font-size:26px;line-height:1.1;}
+    /* Dashboard KPI cards: icon on top, label, big number, trend chip; the card is a 2 x 2 grid and sits right under the Go to / banner, ABOVE the week list (it used to be at the very bottom of a long page). */
+    html.ios-ui .shell.page-dashboard main.page{display:flex;flex-direction:column;}
+    html.ios-ui .shell.page-dashboard main.page > *{order:10;}
+    html.ios-ui .shell.page-dashboard main.page > .ios-lt{order:0;}
+    html.ios-ui .shell.page-dashboard main.page > .gs-bar{order:1;}
+    html.ios-ui .shell.page-dashboard main.page > .dash-top{display:contents;}
+    html.ios-ui .dash-top > .dash-date{order:2;margin-bottom:14px;}
+    html.ios-ui .dash-top > .gs-mid{order:3;}
+    html.ios-ui .shell.page-dashboard main.page > .dash-stat-grid{order:4;margin-bottom:16px;}
+    html.ios-ui .dash-top > .dash-week{order:5;margin-bottom:16px;}
+    html.ios-ui .dash-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px;}
+    html.ios-ui .dash-stat-card{flex-direction:column;align-items:flex-start !important;gap:10px;padding:14px !important;min-height:0;border-radius:20px !important;position:relative;}
+    html.ios-ui .dash-stat-card .stat-icon-badge{width:42px;height:42px;border-radius:14px;}
+    html.ios-ui .dash-stat-card .stat-icon-badge svg,html.ios-ui .dash-stat-card .stat-icon-badge i{width:22px !important;height:22px !important;}
+    html.ios-ui .dash-stat-text{width:100%;gap:3px;}
+    html.ios-ui .dash-stat-card .label{font-size:13px;font-weight:600;color:var(--ios-label2);}
+    html.ios-ui .dash-stat-card .value{font-size:28px;font-weight:800;letter-spacing:-.4px;}
+    html.ios-ui .dash-stat-value-row{flex-wrap:wrap;row-gap:4px;}
+    html.ios-ui .dash-stat-trend{font-size:12px !important;padding:2px 8px !important;border-radius:999px !important;background:rgba(var(--shadow-rgb),.06) !important;}
+    html.ios-ui .dash-stat-chevron{position:absolute;right:12px;top:16px;}
+    html.ios-ui .landing-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px;}
+    html.ios-ui .landing-card{--tint:var(--accent-soft);position:relative;overflow:hidden;align-items:flex-start;justify-content:space-between;text-align:left;gap:16px;min-height:118px;padding:14px 30px 14px 14px !important;border-radius:22px !important;font-size:15px;font-weight:700;line-height:1.2;color:var(--ios-label);
+      background:linear-gradient(155deg,#fff 42%,var(--tint) 165%) !important;border:1px solid rgba(var(--shadow-rgb),.06) !important;box-shadow:var(--sh-2) !important;}
+    html.ios-ui .landing-card:has(.landing-card-icon-blue){--tint:var(--s-received-soft);}
+    html.ios-ui .landing-card:has(.landing-card-icon-orange){--tint:var(--s-blending-soft);}
+    html.ios-ui .landing-card:has(.landing-card-icon-purple){--tint:var(--s-idea-soft);}
+    html.ios-ui .landing-card:has(.landing-card-icon-maroon){--tint:var(--s-rndreview-soft);}
+    html.ios-ui .landing-card::after{content:'' !important;position:absolute;right:-22px;top:-22px;left:auto;width:92px;height:92px;margin:0;border-radius:50%;background:var(--tint);opacity:.75;pointer-events:none;-webkit-mask:none;mask:none;}
+    html.ios-ui .landing-card::before{content:'›' !important;position:absolute;right:14px;bottom:11px;z-index:1;font-size:24px;line-height:1;font-weight:500;color:var(--ios-label3);}
+    html.ios-ui .landing-card .landing-card-icon{position:relative;z-index:1;width:48px;height:48px;border-radius:15px;background:#fff !important;box-shadow:var(--sh-1);}
+    html.ios-ui .landing-card .landing-card-icon svg,html.ios-ui .landing-card .landing-card-icon i{width:26px !important;height:26px !important;}
+    html.ios-ui .landing-card-txt{position:relative;z-index:1;align-self:stretch;align-items:flex-start;padding-right:0;font-size:15px;font-weight:700;line-height:1.2;text-align:left;}
+    html.ios-ui .landing-card-txt small{font-size:12px;font-weight:600;}
+    html.ios-ui .landing-card .landing-card-badge{z-index:2;}
     html.ios-ui .shell.page-chat .ios-lt,html.ios-ui .shell.page-dashboard .ios-lt p{display:none;}
 
     /* ---------- bottom tab bar (49px + safe area, glass) ---------- */

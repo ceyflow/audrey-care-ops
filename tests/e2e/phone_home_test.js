@@ -68,6 +68,24 @@ async function open(b,port,{w,h,touch,pages}){
  await pg.tap('.gs-bar');await pg.waitForTimeout(500);await pg.fill('#gs-input','raawana');await pg.waitForTimeout(250);await pg.tap('[data-gs-cust="C1"]');await pg.waitForTimeout(900);
  check('phone: a customer result opens that customer',await pg.evaluate(()=>state.page==='customers'&&state.modal==='customer:C1'),await pg.evaluate(()=>[state.page,state.modal]));
  check('phone: no page errors',errs.length===0,errs);
+ // order on the phone dashboard: search, hero, Go to, banner, KPI cards, week card
+ await pg.evaluate(()=>{closeModal();state.page='dashboard';render();});await pg.waitForTimeout(1500);
+ const ord=await pg.evaluate(()=>{const t=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().top+scrollY):null};return {bar:t('.gs-bar'),hero:t('.dash-date'),short:t('.gs-short'),alert:t('.gs-alert'),kpi:t('.dash-stat-grid'),week:t('.dash-week')};});
+ check('phone: KPI cards come right after the banner and BEFORE the week list',ord.alert<ord.kpi&&ord.kpi<ord.week,ord);
+ const kp=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.dash-stat-card')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height),dir:getComputedStyle(e).flexDirection}});return {n:c.length,c,vw:innerWidth};});
+ check('phone: 4 KPI cards as a 2 x 2 grid of vertical tiles',kp.n===4&&kp.c[0].l===kp.c[2].l&&kp.c[1].l>kp.c[0].l&&kp.c.every(x=>x.dir==='column'&&x.w>150),kp);
+ const ico=await pg.evaluate(()=>{const g=s=>{const e=document.querySelector(s);const r=e&&e.getBoundingClientRect();return r?[Math.round(r.width),Math.round(r.height)]:null};return {avatar:g('.header-menu-toggle'),bell:g('.topbar-bell-btn svg'),tile:g('.gs-tile-i'),tab:g('.mobile-tab svg'),h1:parseFloat(getComputedStyle(document.querySelector('.ios-lt h1')).fontSize)};});
+ check('phone: icon sizes are consistent (avatar 36, bell 25, Go to tile 50, tab icon 24)',ico.avatar[0]===36&&ico.bell[0]===25&&ico.tile[0]===50&&ico.tab[0]===24,ico);
+ const hdr=await pg.evaluate(()=>{const t=document.querySelector('.ios-lt h1').getBoundingClientRect(),a=document.querySelector('.header-menu-toggle').getBoundingClientRect();return {titleMid:Math.round(t.top+t.height/2),avatarMid:Math.round(a.top+a.height/2)};});
+ check('phone: the large title and the avatar / bell are on the SAME row',Math.abs(hdr.titleMid-hdr.avatarMid)<=6,hdr);
+ // Sections page + a hub page use 2 big cards per row
+ await pg.evaluate(()=>{state.page='sections';render();});await pg.waitForTimeout(900);
+ const sec=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.sections-tile')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height)}});return {n:t.length,t:t.slice(0,3),fs:parseFloat(getComputedStyle(document.querySelector('.sections-tile span:last-child')).fontSize)};});
+ check('phone: Sections = 2 big cards per row with 15 px names',sec.n>=3&&sec.t[0].l===sec.t[2].l&&sec.t[1].l>sec.t[0].l&&sec.t[0].w>150&&sec.t[0].h>=110&&sec.fs===15,sec);
+ await pg.evaluate(()=>{state.page='settings';render();});await pg.waitForTimeout(900);
+ const hub=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.landing-card')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width)}});return {n:t.length,t};});
+ check('phone: hub pages (Settings) use the same 2-per-row cards',hub.n>=2&&hub.t[1].l>hub.t[0].l&&hub.t[0].w>150&&(hub.n<3||hub.t[0].l===hub.t[2].l),hub);
+ await pg.evaluate(()=>{state.page='dashboard';render();});await pg.waitForTimeout(700);
  // role without orders: no banner
  await pg.evaluate((p)=>{state.userRoles[0].pages=p;closeModal();state.page='dashboard';render();},['dashboard','customers']);await pg.waitForTimeout(500);
  check('phone: a role without Orders gets no banner and no order results',await pg.evaluate(()=>!document.querySelector('.gs-alert')&&gsResults('pitch').orders.length===0));

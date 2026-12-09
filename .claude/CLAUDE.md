@@ -94,6 +94,12 @@ Tell the owner people may need to refresh once.
 
 ---
 
+## Design previews are always IMAGES (owner, 2026-12-09: "image previews always")
+
+When the owner asks for design options / samples / previews, send them as **image files** (screenshots rendered with Playwright, several designs per image, `SendUserFile`), NOT as a published artifact link. Show the states that matter (e.g. the same screen as two different roles). The HTML preview page may still be built as the source of the screenshots, but it is not what the owner receives.
+
+---
+
 ## Wording: "phase", never "phrase" (owner, 2026-11-23)
 
 *(Owner: "the correct word is 'phase' not 'phrase', change those all wrong words".)*

@@ -174,6 +174,15 @@ const roles = [
     i = await info();
     check('no sideways scroll; earlier approved QC step shows Approved and 2nd QC is current', !i.overflowX && i.steps.some(s => /1st QC/.test(s.title) && s.pill === 'Approved') && i.steps.some(s => /2nd QC/.test(s.title) && !s.collapsed), i.steps);
     await page.screenshot({ path: `${OUT}/two-qc-${vp.n}.png` });
+    // ---- 10. the action bar (Print sheet / Vessel sticker / Delete + Save) is ALWAYS at the very bottom of the window, short content or long (owner, 2026-12-09: "these should stay under always")
+    await open('Admin', batch('mixing'));
+    const bar = () => page.evaluate(() => { const d = document.querySelector('.bw-drawer'), f = document.querySelector('.bw-footer'); if (!d || !f) return null; const dr = d.getBoundingClientRect(), fr = f.getBoundingClientRect(); return { gap: Math.round(dr.bottom - fr.bottom), short: d.scrollHeight <= d.clientHeight + 2 }; });
+    let bb = await bar();
+    check('short window: the action bar touches the bottom of the window (no empty space under it)', bb && bb.gap <= 1, bb);
+    await page.evaluate(() => { const d = document.querySelector('.bw-drawer'); d.querySelectorAll('.bw-step.is-collapsed [data-bw-step]').forEach(b => b.click()); });
+    await page.waitForTimeout(250);
+    bb = await bar();
+    check('long window: the action bar stays pinned to the bottom', bb && bb.gap <= 1, bb);
     check('no page errors', errs.length === 0, errs);
     await ctx.close();
   }

@@ -1,0 +1,28 @@
+// Documents: every DELETE of a saved document needs the one switch gmp_delete (Admin only by default) (owner, 2026-12-09: "only can delete entered documents in system admin, add that in user permission. all saved files").
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}const t={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.css':'text/css','.webmanifest':'application/json'}[path.extname(f)]||'application/octet-stream';r.writeHead(200,{'content-type':t});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+ const ctx=await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ const html=(role)=>pg.evaluate((role)=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.__saves=[];window.save=async(k)=>{window.__saves.push(k);return true;};
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','gmp'],permissions:{gmp_delete:true,gmp_sheets_manage:true}},{name:'Sub Admin',status:'Active',pages:['dashboard','gmp'],permissions:{gmp_delete:false,gmp_sheets_manage:true}}];
+  state.session={name:'V',role:role,staffName:'V'};state.loaded=true;
+  state.gmpMaintenanceMachines=[{id:'M1',name:'Mixer',machineNo:'1'}];state.gmpPestPoints=[{id:'P1',name:'Gate'}];state.gmpCalibrationInstruments=[{id:'C1',name:'Scale'}];
+  state.gmpLogEntries=[{id:'E1',defId:'vehicleInspection',data:{},at:new Date().toISOString()}];
+  state._gsDraft={id:'GSHEET-1',name:'X',tasks:[{code:'01',label:'a',freq:'Daily'}]};
+  return {machine:gmpMachineModal('M1'),pest:gmpPestPointModal('P1'),sheet:gmpSheetModal(),can:can('gmp_delete')};},role);
+ const a=await html('Admin'), s=await html('Sub Admin');
+ check('Admin sees Delete on machine, pest point and extra sheet', a.can && /btn-gmp-machine-delete-inline/.test(a.machine) && /btn-gmp-pestpoint-delete-inline/.test(a.pest) && /btn-gs-delete/.test(a.sheet));
+ check('Sub Admin (no gmp_delete) sees NO Delete on any of them', !s.can && !/btn-gmp-machine-delete-inline/.test(s.machine) && !/btn-gmp-pestpoint-delete-inline/.test(s.pest) && !/btn-gs-delete/.test(s.sheet));
+ const r=await pg.evaluate(async()=>{ await deleteGmpLogEntry('E1'); await deleteCalibrationInstrument('C1'); await deleteMaintenanceMachine('M1'); await deletePestPoint('P1'); return {saves:window.__saves.slice(), log:state.gmpLogEntries.length, cal:state.gmpCalibrationInstruments.length, mach:state.gmpMaintenanceMachines.length, pest:state.gmpPestPoints.length}; });
+ check('Sub Admin: calling the delete functions directly changes nothing and saves nothing', r.saves.length===0 && r.log===1 && r.cal===1 && r.mach===1 && r.pest===1, r);
+ await html('Admin');
+ const r2=await pg.evaluate(async()=>{ await deleteGmpLogEntry('E1'); await deleteCalibrationInstrument('C1'); await deleteMaintenanceMachine('M1'); await deletePestPoint('P1'); return {log:state.gmpLogEntries.length, cal:state.gmpCalibrationInstruments.length, mach:state.gmpMaintenanceMachines.length, pest:state.gmpPestPoints.length}; });
+ check('Admin can delete all four', r2.log===0&&r2.cal===0&&r2.mach===0&&r2.pest===0, r2);
+ check('the switch is in the User role permission list under Documents and says what it covers', await pg.evaluate(()=>{const p=PERMISSION_REGISTRY.find(x=>x.id==='gmp_delete');return !!p && p.dept==='gmp' && /Admin only/.test(p.label) && /customer feedback/i.test(p.label);}));
+ check('no page errors', errs.length===0, errs);
+ console.log('\n'+pass+' passed, '+fail+' failed'); await b.close(); server.close(); process.exit(fail?1:0);
+})();

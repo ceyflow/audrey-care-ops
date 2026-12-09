@@ -2473,6 +2473,10 @@ html{ visibility:hidden; }
   @media (max-width:760px){ .bw-footer{bottom:calc(-22px - env(safe-area-inset-bottom));margin:6px -22px calc(-22px - env(safe-area-inset-bottom));padding:12px 22px calc(12px + env(safe-area-inset-bottom));gap:8px;} .bw-run{flex-wrap:wrap;}
     /* balanced rows on a phone: the small buttons share the first row equally, the next-stage button takes the room beside Save on the second */
     .bw-foot-l,.bw-foot-r{flex:1 1 100%;gap:8px;} .bw-foot-l .btn{flex:1 1 0;justify-content:center;} .bw-foot-r .btn{flex:1 1 auto;justify-content:center;} .bw-foot-r .btn-primary{flex:0 0 36%;} }
+  /* The batch window's action bar (Print sheet / Vessel sticker / Delete + Save) ALWAYS sits at the very bottom of the window, also when the content is short (owner, 2026-12-09: "these should stay under always"): the window is a column, the form fills it and the bar takes the leftover space above itself (margin-top:auto); with long content it stays pinned (sticky) as before. */
+  .drawer.bw-drawer{display:flex;flex-direction:column;}
+  .drawer.bw-drawer > form{flex:1 0 auto;display:flex;flex-direction:column;}
+  .drawer.bw-drawer > form > .bw-footer{margin-top:auto;}
   .bv-wrap{position:relative;}
   /* Variations (owner, 2026-11-24, second pass: "improve the design of variation part and manage space"): a labelled "New item" box, the added items as clean cards, and the vessel sticker of the picked / just added item beside them. */
   .bv-main{min-width:0;display:flex;flex-direction:column;gap:12px;}
@@ -6664,7 +6668,7 @@ const PERMISSION_REGISTRY = [
   {dept:'attendance', deptLabel:'Attendance', id:'attendance_print', label:'Print an attendance sheet'},
   {dept:'attendance', deptLabel:'Attendance', id:'attendance_mark_absent', label:'Mark days as Absent for a staff member (shows on the printed sheet) and remove those marks'},
   // GMP checklists
-  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_delete', label:'Delete a GMP log entry or calibration record'},
+  {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_delete', label:'Delete saved Documents: entered log entries, customer feedback entries, calibration records, maintenance machines, pest points and extra checklist sheets (Admin only by default)'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_print_reports', label:'Print GMP documents: cleaning monthly reports, inspection / maintenance / pest control / feedback documents'},
   {dept:'gmp', deptLabel:'Documents (GMP checklists)', id:'gmp_sheets_manage', label:'Add, edit and delete extra checklist sheets (next to Lab Cleaning ...)'},
   // Customers
@@ -7987,6 +7991,7 @@ async function saveGmpLogEntry(defId, id, data){
   await save('gmpLogEntries');
 }
 async function deleteGmpLogEntry(id){
+  if(!can('gmp_delete')){ showToast('Only an Admin can delete saved documents.'); return; }
   const e = (state.gmpLogEntries||[]).find(x=>x.id===id);
   const defName = e && gmpLogDefById(e.defId) ? gmpLogDefById(e.defId).name : (e?e.defId:id);
   state.gmpLogEntries = (state.gmpLogEntries||[]).filter(e=>e.id!==id);
@@ -8197,6 +8202,7 @@ async function saveCalibrationInstrument(id, data){
   logActivity(label);
 }
 async function deleteCalibrationInstrument(id){
+  if(!can('gmp_delete')){ showToast('Only an Admin can delete saved documents.'); return; }
   const r = (state.gmpCalibrationInstruments||[]).find(x=>x.id===id);
   state.gmpCalibrationInstruments = (state.gmpCalibrationInstruments||[]).filter(r=>r.id!==id);
   if(!(await save('gmpCalibrationInstruments'))) return;
@@ -8214,6 +8220,7 @@ async function saveMaintenanceMachine(id, name, machineNo){
   logActivity(label);
 }
 async function deleteMaintenanceMachine(id){
+  if(!can('gmp_delete')){ showToast('Only an Admin can delete saved documents.'); return; }
   const m = (state.gmpMaintenanceMachines||[]).find(x=>x.id===id);
   state.gmpMaintenanceMachines = (state.gmpMaintenanceMachines||[]).filter(m=>m.id!==id);
   state.gmpMaintenanceEntries = (state.gmpMaintenanceEntries||[]).filter(e=>e.machineId!==id);
@@ -8250,6 +8257,7 @@ async function savePestPoint(id, name){
   logActivity(label);
 }
 async function deletePestPoint(id){
+  if(!can('gmp_delete')){ showToast('Only an Admin can delete saved documents.'); return; }
   const p = (state.gmpPestPoints||[]).find(x=>x.id===id);
   state.gmpPestPoints = (state.gmpPestPoints||[]).filter(p=>p.id!==id);
   if(!(await save('gmpPestPoints'))) return;
@@ -22981,7 +22989,7 @@ function gmpSheetModal(){
         </div>
         <div class="modal-actions">
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
-          ${d.id?`<button type="button" class="btn btn-danger" id="btn-gs-delete">Delete sheet</button>`:''}
+          ${d.id&&can('gmp_delete')?`<button type="button" class="btn btn-danger" id="btn-gs-delete">Delete sheet</button>`:''}
           <button type="submit" class="btn btn-primary">${d.id?'Save changes':'Add sheet'}</button>
         </div>
       </form>
@@ -23013,6 +23021,7 @@ async function gsSave(e){
 }
 function gsDelete(){
   const d = state._gsDraft; if(!d || !d.id || !can('gmp_sheets_manage')) return;
+  if(!can('gmp_delete')){ showToast('Only an Admin can delete saved documents.'); return; }
   const sh = gmpCustomSheets().find(x=>x.id===d.id); if(!sh) return;
   openConfirmModal({
     title:'Delete this sheet', danger:true, confirmLabel:'Delete',
@@ -23039,7 +23048,7 @@ function gmpMachineModal(id){
         <div class="field"><label>Machine No <span class="hint">(optional)</span></label><input name="machNo" value="${m?escAttr(m.machineNo||''):''}"></div>
         <div class="modal-actions">
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
-          ${m?`<button type="button" class="btn btn-danger" id="btn-gmp-machine-delete-inline" data-id="${m.id}">Delete</button>`:''}
+          ${m&&can('gmp_delete')?`<button type="button" class="btn btn-danger" id="btn-gmp-machine-delete-inline" data-id="${m.id}">Delete</button>`:''}
           <button type="submit" class="btn btn-primary">${m?'Save changes':'Add machine'}</button>
         </div>
       </form>
@@ -23056,7 +23065,7 @@ function gmpPestPointModal(id){
         <div class="field"><label>Point name / location</label><input name="pestPointName" required value="${p?escAttr(p.name):''}"></div>
         <div class="modal-actions">
           <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
-          ${p?`<button type="button" class="btn btn-danger" id="btn-gmp-pestpoint-delete-inline" data-id="${p.id}">Delete</button>`:''}
+          ${p&&can('gmp_delete')?`<button type="button" class="btn btn-danger" id="btn-gmp-pestpoint-delete-inline" data-id="${p.id}">Delete</button>`:''}
           <button type="submit" class="btn btn-primary">${p?'Save changes':'Add point'}</button>
         </div>
       </form>

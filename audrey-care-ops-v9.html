@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261210151500">
+<meta name="app-build" content="20261210162000">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -15719,7 +15719,7 @@ function trackStatusCopy(o, key){
 // ===== PC sign-in scene source =====
 const LoginScene=(function(){
 const W=640,H=360,GY=300;
-const C={pu:'#2B5BEB',pu2:'#5B82F0',pu3:'#1E40AF',lav:'#A9BDF0',lav2:'#D6E2FB',lav3:'#8BA3DE',or:'#F4664F',or2:'#F98C78',ye:'#F9B91A',ye2:'#FCD464',wh:'#fff',be:'#E9E7E2',be2:'#D6D3CC',skin:'#F3B9A3',net:'#A9CDE0',ink:'#1F2A4D',card:'#F7B64C',card2:'#E49A2E',gn:'#2FB67C',rd:'#E5484D',glove:'#CFE3F2'};
+const C={pu:'#2B5BEB',pu2:'#5B82F0',pu3:'#1E40AF',lav:'#A9BDF0',lav2:'#D6E2FB',lav3:'#8BA3DE',or:'#F4664F',or2:'#F98C78',ye:'#F9B91A',ye2:'#FCD464',wh:'#fff',be:'#E9E7E2',be2:'#D6D3CC',skin:'#F3B9A3',net:'#A9CDE0',ink:'#1F2A4D',card:'#F7B64C',card2:'#E49A2E',gn:'#2FB67C',rd:'#E5484D',glove:'#CFE3F2',lq:'#6CC653',lq2:'#9ADB84',lq3:'#49A83A'};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
 const lerp=(a,b,u)=>a+(b-a)*u;
@@ -15828,14 +15828,21 @@ function ik2(sx,sy,hx,hy,l1,l2,score){
   const e=score(c1)>=score(c2)?c1:c2;return {ex:e[0],ey:e[1],hx,hy};
 }
 // ---------- items
-function bottle(x,y,o={}){
-  const f=o.fill||0,col=o.col||C.or;let s=`<g transform="translate(${n1(x)},${n1(y)}) scale(${o.sx||1},${o.sy||1})">`;
-  if(!o.noShadow) s+=`<ellipse cx="2" cy="1" rx="11" ry="2.4" fill="${SH}" opacity=".14"/>`;
-  s+=R(-9,-40,18,40,'#F2F6FE',4.5,`stroke="${C.lav2}" stroke-width="1.5"`)+R(-4.5,-47,9,8,'#F2F6FE',2,`stroke="${C.lav2}" stroke-width="1.5"`);
-  if(f>0){const h=38*f;s+=R(-8,-1-h,16,h,col,3.5)+R(-8,-1-h,16,2.6,C.or2,1.3);}
-  s+=R(-6.5,-36,3,30,'#fff',1.5,'opacity=".5"');
-  if(o.label>0){s+=`<g transform="translate(-8,-30) scale(${o.label},1)">${R(0,0,16,17,'#fff')}${R(0,0,16,4,C.pu)}${R(3,7,10,1.8,C.lav3,1)}${R(3,11,7,1.8,C.lav3,1)}</g>`}
-  if(o.cap>0){const cy=-54-(1-o.cap)*20;s+=R(-5.5,cy,11,7,C.pu,2)+R(-5.5,cy+2,11,1.6,'#fff',1,'opacity=".35"');}
+function bottle(x,y,o={}){   // a 5 L CAN (white jerrycan, white cap, green liquid, Dallin label) - kept under the old name so every caller still works
+  const f=o.fill||0,rip=o.ripple||0;let s=`<g transform="translate(${n1(x)},${n1(y)}) scale(${o.sx||1},${o.sy||1})">`;
+  if(!o.noShadow) s+=`<ellipse cx="2" cy="1" rx="19" ry="3" fill="${SH}" opacity=".15"/>`;
+  // handle (top right) and neck (top left)
+  s+=R(1,-45,15,14,'#F4F8F2',4.5,`stroke="#DDE8D9" stroke-width="1.4"`)+R(5,-41.5,7,6,'#F6F9FE',2.5);
+  s+=R(-10.5,-42,9,11,'#F4F8F2',2,`stroke="#DDE8D9" stroke-width="1.4"`);
+  // body
+  s+=R(-16,-34,32,34,'#F4F8F2',6,`stroke="#DDE8D9" stroke-width="1.5"`);
+  if(f>0){const hh=31*f,yy=-1.5-hh;s+=R(-14.5,yy,29,hh,C.lq,4.5)+`<path d="M-14.5 ${n1(yy+1)} q7 ${n1(-1.6-rip*1.4)} 14.5 0 t14.5 0 v2.6 h-29z" fill="${C.lq2}"/>`+R(-14.5,-1.5-hh*.5,29,hh*.5,C.lq3,4.5,'opacity=".22"');
+    if(f>0.15)s+=Ci(-5+rip*3,yy+6+(1-f)*2,1.3,'#fff','opacity=".55"');}
+  s+=R(-12.5,-30,3,24,'#fff',1.5,'opacity=".55"');
+  // label with the real Dallin wordmark
+  if(o.label>0){s+=`<g transform="translate(-11,-27) scale(${o.label},1)">${R(0,0,22,19,'#fff',1.2)}${R(0,13,22,3.4,C.lq3)}${R(0,0,3,13,'#8BD05B')}<image href="assets/brand/dallin-logo.png" x="5" y="1.4" width="15" height="5.7" preserveAspectRatio="xMidYMid meet"/>${R(5,9,14,1.5,'#9BA3A8',.7)}${R(5,11.4,9,1.2,'#9BA3A8',.6)}</g>`}
+  // cap (white, ridged)
+  if(o.cap>0){const cy=-52-(1-o.cap)*22;s+=R(-11.5,cy,11,8,'#fff',2,`stroke="#CBD5E1" stroke-width="1"`)+R(-9.5,cy+1,1.2,6,'#D7DFEA',0.6)+R(-6.5,cy+1,1.2,6,'#D7DFEA',0.6)+R(-3.5,cy+1,1.2,6,'#D7DFEA',0.6);}
   return s+'</g>';
 }
 // carton: cx,base y (bottom), w,h ; open 0..1 flap openness (1 open), tape 0..1, inner bottles drawn by caller via items(inner)
@@ -15891,18 +15898,18 @@ function station1(t,L){
   const pts=[[240,246],[560,246],[560,92],[790,92]];
   const front=Math.max(0,(t-1.3))*250;
   L.back+=`<path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="${C.lav}" stroke-width="11" stroke-linejoin="round"/><path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="#fff" stroke-width="5" opacity=".55" stroke-linejoin="round"/>`;
-  if(front>0){const d=pathUpTo(pts,front);L.back+=`<path d="${d}" fill="none" stroke="${C.or}" stroke-width="5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${C.or2}" stroke-width="2.4" stroke-dasharray="6 12" stroke-dashoffset="${n1(-t*70)}" stroke-linejoin="round"/>`;}
+  if(front>0){const d=pathUpTo(pts,front);L.back+=`<path d="${d}" fill="none" stroke="${C.lq}" stroke-width="5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${C.lq2}" stroke-width="2.4" stroke-dasharray="6 12" stroke-dashoffset="${n1(-t*70)}" stroke-linejoin="round"/>`;}
   // tank
   const tx=120,ty=96,tw=120,th=164;
   L.back+=`<ellipse cx="${tx+tw/2}" cy="${ty+th+30}" rx="78" ry="5" fill="${SH}" opacity=".12"/>`+R(tx+14,ty+th,10,30,C.lav3,2)+R(tx+tw-24,ty+th,10,30,C.lav3,2)+
     `<g transform="translate(${n1(Math.sin(t*38)*.35)},0)">`+R(tx,ty,tw,th,'url(#lsPu)',14)+P(`M${tx} ${ty+16} Q${tx+tw/2} ${ty-40} ${tx+tw} ${ty+16}Z`,C.pu2)+R(tx+14,ty+22,6,th-44,'#fff',3,'opacity=".2"')+R(tx+6,ty+60,tw-12,6,C.pu3,3,'opacity=".6"')+R(tx+6,ty+140,tw-12,6,C.pu3,3,'opacity=".6"')+
     R(tx+tw/2-3,ty-38,6,34,C.lav3,2)+R(tx+tw/2-20,ty-52,40,16,C.pu3,5)+Ci(tx+tw/2,ty-44,3,C.or,`class="x"`)+
     // sight glass
-    Ci(180,190,25,'#fff',`stroke="${C.lav}" stroke-width="3"`)+`<clipPath id="lsSg"><circle cx="180" cy="190" r="22"/></clipPath><g clip-path="url(#lsSg)">`+R(150,190+22-44*lvl,60,60,C.or,0)+`<path d="M150 ${n1(190+22-44*lvl)} ${Array.from({length:16},(_,i)=>`L${150+i*4} ${n1(190+22-44*lvl+2.4*Math.sin(i*1.1+t*7))}`).join(' ')} L210 ${n1(190+22-44*lvl)}Z" fill="${C.or2}"/>`+R(180-16*Math.abs(Math.cos(t*4.5)),176,32*Math.abs(Math.cos(t*4.5))+2,30,C.pu3,2,'opacity=".28"')+`</g>`+Ci(180,190,22,'none',`stroke="#fff" stroke-width="1.5" opacity=".6"`)+
+    Ci(180,190,25,'#fff',`stroke="${C.lav}" stroke-width="3"`)+`<clipPath id="lsSg"><circle cx="180" cy="190" r="22"/></clipPath><g clip-path="url(#lsSg)">`+R(150,190+22-44*lvl,60,60,C.lq,0)+`<path d="M150 ${n1(190+22-44*lvl)} ${Array.from({length:16},(_,i)=>`L${150+i*4} ${n1(190+22-44*lvl+2.4*Math.sin(i*1.1+t*7))}`).join(' ')} L210 ${n1(190+22-44*lvl)}Z" fill="${C.lq2}"/>`+R(180-16*Math.abs(Math.cos(t*4.5)),176,32*Math.abs(Math.cos(t*4.5))+2,30,C.pu3,2,'opacity=".28"')+[0,1,2,3,4].map(k=>{const u=(t*.9+k*.23)%1;return Ci(172+k*4+Math.sin(t*5+k)*2,208-u*34*Math.max(.2,lvl),1.5+(k%2)*.6,'#fff',`opacity="${n1(.6*(1-u))}"`)}).join('')+`</g>`+Ci(180,190,22,'none',`stroke="#fff" stroke-width="1.5" opacity=".6"`)+
     // gauge
     Ci(150,130,12,'#fff',`stroke="${C.lav}" stroke-width="2.5"`)+`<line x1="150" y1="130" x2="${n1(150+9*Math.cos(-2.2+lvl*2.6))}" y2="${n1(130+9*Math.sin(-2.2+lvl*2.6))}" stroke="${C.rd}" stroke-width="2" stroke-linecap="round"/>`+`</g>`;
   // level tube
-  L.back+=R(250,120,10,126,'#fff',5,`stroke="${C.lav}" stroke-width="2"`)+R(252,244-122*lvl,6,122*lvl,C.or,3)+Array.from({length:5},(_,i)=>R(262,128+i*24,6,2,C.lav3,1)).join('')+R(244,150,8,4,C.lav,1);
+  L.back+=R(250,120,10,126,'#fff',5,`stroke="${C.lav}" stroke-width="2"`)+R(252,244-122*lvl,6,122*lvl,C.lq,3)+Array.from({length:5},(_,i)=>R(262,128+i*24,6,2,C.lav3,1)).join('')+R(244,150,8,4,C.lav,1);
   // steam
   for(let k=0;k<3;k++){const age=((t*.55+k/3)%1);L.fx+=puff(180+Math.sin(age*5+k*2)*6,ty-58-age*44,age,4,'#E8EEFC');}
   // funnel
@@ -15920,9 +15927,9 @@ function station1(t,L){
   const wave=seg(t,2.3,3.2)>0&&t<3.5;
   const pr=person(t,320,GY,{coat:C.lav2,pants:C.or,hl:th2>.5||seg(t,.2,.3)>0&&t<2.3?hlT:[300,200],hr:wave?[344+Math.sin(t*9)*8,126]:[338,226],seed:1,lean:th2*.05,look:th2>1?-1:(t>2.3?.8:-.5),tilt:th2>1?-4:0});
   L.body+=pr.body;
-  let held='';{const [hx,hy]=pr.hl;held=`<g transform="translate(${n1(hx)},${n1(hy)}) rotate(${n1(-th2)})">`+R(-12,-16,26,30,C.or,4)+R(-12,-16,26,5,C.or2,3)+R(-14,-22,10,8,C.or,2)+R(2,-22,12,8,C.pu,2)+R(-5,-8,12,10,'#fff',2,'opacity=".9"')+`</g>`;}
+  let held='';{const [hx,hy]=pr.hl;held=`<g transform="translate(${n1(hx)},${n1(hy)}) rotate(${n1(-th2)})">`+R(-12,-16,26,30,C.lq3,4)+R(-12,-16,26,5,C.lq2,3)+R(-14,-22,10,8,C.lq3,2)+R(2,-22,12,8,C.pu,2)+R(-5,-8,12,10,'#fff',2,'opacity=".9"')+`</g>`;}
   L.arms+=held+pr.arms;
-  if(th2>45){const sx=spoutTarget[0],sy=spoutTarget[1];L.fx+=`<path d="M${sx} ${sy} L${sx} 122" stroke="${C.or}" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" stroke-dashoffset="${n1(-t*60)}"/>`+puff(sx+Math.sin(t*20)*3,120,(t*3)%1,2,C.or2);}
+  if(th2>45){const sx=spoutTarget[0],sy=spoutTarget[1];L.fx+=`<path d="M${sx} ${sy} L${sx} 122" stroke="${C.lq}" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" stroke-dashoffset="${n1(-t*60)}"/>`+puff(sx+Math.sin(t*20)*3,120,(t*3)%1,2,C.lq2);}
   // checker with clipboard
   const thumb=seg(t,2.2,2.5)>0&&t<3.3;
   const ck=person(t,58,GY,{coat:'#fff',pants:C.pu,trim:C.lav,hl:[40,196],hr:thumb?[84+Math.sin(t*11)*2,138]:[72+Math.sin(t*8)*3,206+Math.cos(t*8)*2],seed:2,vest:true,hat:'#F6D7E0',look:thumb?.9:.2,tilt:thumb?0:6});
@@ -15947,14 +15954,15 @@ function station2(t,L,cam){
   L.back+=R(fx-48,104,8,132,C.lav,3)+R(fx+40,104,8,132,C.lav,3)+P(`M${fx-48} 106 Q${fx-48} 94 ${fx-34} 94 H${fx+34} Q${fx+48} 94 ${fx+48} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
     R(fx-26,66,52,32,'url(#lsPu)',6)+R(fx-20,60,40,8,C.pu3,3)+R(fx-12,76,24,3,'#fff',1.5,'opacity=".25"')+R(fx-3,98,6,22,C.lav3,2);
   const ny=lerp(0,26,dn(.05,.2))-4*Math.sin(Math.PI*seg(ph0,0,.1));
-  L.front+=`<g transform="translate(0,${n1(ny)})">`+R(fx-12,118,24,34,C.pu,5)+R(fx-5,150,10,16,C.pu3,2)+R(fx-9,146,18,6,C.lav,2)+`</g>`+(seg(ph0,.2,.7)>0&&seg(ph0,.2,.7)<1?`<line x1="${fx}" y1="${n1(166+ny)}" x2="${fx}" y2="${n1(200+ny*.2)}" stroke="${C.or}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="4 3" stroke-dashoffset="${n1(-t*60)}"/>`:'');
+  L.front+=`<g transform="translate(-6,${n1(ny)})">`+R(fx-12,118,24,34,C.pu,5)+R(fx-5,150,10,16,C.pu3,2)+R(fx-9,146,18,6,C.lav,2)+`</g>`+(seg(ph0,.2,.7)>0&&seg(ph0,.2,.7)<1?`<line x1="${fx-6}" y1="${n1(166+ny)}" x2="${fx-6}" y2="${n1(204+ny*.2)}" stroke="${C.lq}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 3" stroke-dashoffset="${n1(-t*60)}"/>`:'');
+  if(seg(ph0,.2,.72)>0&&seg(ph0,.2,.72)<1){for(let k=0;k<4;k++){const u=(t*7+k*.27)%1;L.fx+=Ci(fx-6+Math.sin(k*2.3+t*9)*3.2,196+u*30,1.5+(k%2)*.5,C.lq,`opacity="${n1(1-u*.6)}"`)}}
   // capper
   const cx=944;
   L.back+=R(cx-40,104,8,132,C.lav,3)+R(cx+32,104,8,132,C.lav,3)+P(`M${cx-40} 106 Q${cx-40} 94 ${cx-26} 94 H${cx+26} Q${cx+40} 94 ${cx+40} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
     P(`M${cx-34} 110 L${cx-6} 140 L${cx-6} 146 L${cx-34} 118Z`,C.lav2,`stroke="${C.lav}" stroke-width="2"`);
   for(let k=0;k<4;k++){const u=(k*.25+t*.35)%1;L.back+=R(cx-32+u*24,112+u*29,9,6,C.pu,2,'opacity=".95"')}
   const cy2=lerp(0,18,dn(.1,.28))-3*Math.sin(Math.PI*seg(ph0,.02,.12));
-  L.front+=`<g transform="translate(0,${n1(cy2)})">`+R(cx-3,100,6,26,C.lav3,2)+R(cx-14,124,28,18,C.pu,5)+R(cx-9,140,18,6,C.pu3,3)+`</g>`;
+  L.front+=`<g transform="translate(-6,${n1(cy2)})">`+R(cx-3,100,6,26,C.lav3,2)+R(cx-14,124,28,18,C.pu,5)+R(cx-9,140,18,6,C.pu3,3)+`</g>`;
   // labeler
   const lx=1072,lAct=seg(ph0,.05,.6),strip=Math.sin(lAct*Math.PI);
   L.back+=R(lx-34,104,8,132,C.lav,3)+R(lx+30,104,8,132,C.lav,3)+P(`M${lx-34} 106 Q${lx-34} 94 ${lx-20} 94 H${lx+24} Q${lx+38} 94 ${lx+38} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
@@ -15992,7 +16000,8 @@ function station2(t,L,cam){
     const fr=tau%Pd,sq=fr<MV+.18&&tau>0.1?Math.sin(clamp((fr-MV)/.18)*Math.PI)*.07:0;
     if(def&&t>=qt+.1&&t<qt+1.25){continue}
     if(def&&t>=qt+1.25)continue;
-    L.items+=bottle(x,by,{fill,cap:cap>0?eOut(cap):0,label:lab,sx:1+sq,sy:1-sq});
+    const tf=tau-tauSlot(4),rip=fill>0&&fill<1?Math.sin(tau*30):(fill>=1?Math.sin(tau*30)*Math.max(0,1-(tf-.55)/.7):0);
+    L.items+=bottle(x,by,{fill,cap:cap>0?eOut(cap):0,label:lab,sx:1+sq,sy:1-sq,ripple:rip});
     if(!def&&Math.abs(pos-10)<.01){const u=seg(tau-tauSlot(10),.12,.62);L.fx+=tickPop(x,150,u)}
     if(def&&Math.abs(pos-10)<.02){L.fx+=crossPop(x,150,seg(tau-tauSlot(10),.1,.9))}
     if(!def&&Math.abs(pos-6)<.01&&cap>0.7&&cap<1.2){L.fx+=sparkle(x+8,by-60,clamp((tau-tauSlot(6)-.3)*3,.2,1.3),tau*200)}
@@ -16024,7 +16033,7 @@ function station3(t,L){
   // hands: packer cycle
   const tp=m=>7.6+m;
   const k=Math.floor(t-7.6+.38),u=t-tp(k);
-  const dropX=j=>1580-18+j*17;
+  const dropX=j=>1580-31+j*31;
   const pk={x:1496,y:GY,hl:null,hr:null};
   let hand=[1540,196],carry=-1,carryPos=null;
   const mm=k;
@@ -16042,9 +16051,9 @@ function station3(t,L){
   // taper
   const closing=seg(t,10.25,10.95),taping=seg(t,10.95,11.5),push=seg(t,11.65,12.3);
   let tL=[1700,214],tR=[1696,214],tx=1672;
-  if(t>10.25&&t<10.95){tL=[lerp(1556,1590,eIO(closing)),lerp(184,198,closing)];tR=[lerp(1612,1600,closing),198];tx=lerp(1690,1636,eIO(closing));}
-  else if(t>=10.95&&t<11.65){const e=eIO(taping);tR=[lerp(1556,1608,e),198];tL=[1612,206];tx=lerp(1640,1676,e);}
-  else if(t>=11.65&&t<12.4){const e=eIO(push);tL=[lerp(1566,1740,e),208];tR=[lerp(1556,1730,e),214];tx=lerp(1640,1700,e);}
+  if(t>10.25&&t<10.95){tL=[lerp(1534,1572,eIO(closing)),lerp(184,198,closing)];tR=[lerp(1630,1590,eIO(closing)),198];tx=lerp(1712,1650,eIO(closing));}
+  else if(t>=10.95&&t<11.65){const e=eIO(taping);tR=[lerp(1536,1626,e),198];tL=[1632,206];tx=lerp(1652,1696,e);}
+  else if(t>=11.65&&t<12.4){const e=eIO(push);tL=[lerp(1540,1722,e),208];tR=[lerp(1530,1712,e),214];tx=lerp(1652,1716,e);}
   else if(t>=12.4){tL=[1710,222];tR=[1700,222];tx=1700;}
   const tw=person(t,tx,GY,{coat:C.ye2,pants:C.pu,trim:'#F0B24E',hl:tL,hr:tR,seed:5,hat:C.net,vest:false,lean:0,look:-.7,tilt:-2});
   L.body+=tw.body;
@@ -16053,12 +16062,12 @@ function station3(t,L){
   cs.forEach((c,ci)=>{if(!c.vis)return;
     const inner=[];
     const first=ci===0?0:4;
-    L.items+=cartonBack(c.cx,by,58,40);
+    L.items+=cartonBack(c.cx,by,96,44);
     for(let j=0;j<3;j++){const m=first+j;const placed=t>=tp(m)+.62&&!(m===carry&&t<tp(m)+.62);
       if(placed){const sinkY=ci===0?lerp(0,15,eIO(seg(t,10.3,10.8))):0;
         // bottle inside: only above rim visible
-        L.items+=bottle(c.cx-18+j*17,by-5+sinkY,{fill:1,cap:1,label:1,noShadow:true});}}
-    L.items+=cartonFront(c.cx,by,58,40,{open:c.open,tape:c.tape});
+        L.items+=bottle(c.cx-31+j*31,by-5+sinkY,{fill:1,cap:1,label:1,noShadow:true});}}
+    L.items+=cartonFront(c.cx,by,96,44,{open:c.open,tape:c.tape});
     if(ci===0&&t>11.45&&t<12.1){const u2=seg(t,11.45,12.1);L.fx+=sparkle(c.cx+10,by-60-u2*6,.4+u2*.9,u2*120)+sparkle(c.cx-18,by-52,.3+u2*.7,-u2*90)}
   });
   // bottles still on belt end (not yet picked) at slot positions ~14

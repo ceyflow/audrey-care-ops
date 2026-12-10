@@ -78,13 +78,13 @@ async function open(b,port,{w,h,touch,pages}){
  check('phone: icon sizes are consistent (avatar 36, bell 25, Go to tile 50, tab icon 24)',ico.avatar[0]===36&&ico.bell[0]===25&&ico.tile[0]===50&&ico.tab[0]===24,ico);
  const hdr=await pg.evaluate(()=>{const t=document.querySelector('.ios-lt h1').getBoundingClientRect(),a=document.querySelector('.header-menu-toggle').getBoundingClientRect();return {titleMid:Math.round(t.top+t.height/2),avatarMid:Math.round(a.top+a.height/2)};});
  check('phone: the large title and the avatar / bell are on the SAME row',Math.abs(hdr.titleMid-hdr.avatarMid)<=6,hdr);
- // Sections page + a hub page use 2 big cards per row
+ // Sections page = 3 small tiles per row, hubs = 2 slim cards per row (owner, 2026-12-10: small, so the page needs little scrolling)
  await pg.evaluate(()=>{state.page='sections';render();});await pg.waitForTimeout(900);
- const sec=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.sections-tile')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height)}});return {n:t.length,t:t.slice(0,3),fs:parseFloat(getComputedStyle(document.querySelector('.sections-tile span:last-child')).fontSize)};});
- check('phone: Sections = 2 big cards per row with 15 px names',sec.n>=3&&sec.t[0].l===sec.t[2].l&&sec.t[1].l>sec.t[0].l&&sec.t[0].w>150&&sec.t[0].h>=110&&sec.fs===15,sec);
+ const sec=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.sections-tile')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height)}});return {n:t.length,t:t.slice(0,4),fs:parseFloat(getComputedStyle(document.querySelector('.sections-tile span:last-child')).fontSize)};});
+ check('phone: Sections = 3 small tiles per row (<= 100 px high, 12 px names)',sec.n>=4&&sec.t[0].l===sec.t[3].l&&sec.t[1].l>sec.t[0].l&&sec.t[2].l>sec.t[1].l&&sec.t[0].h<=100&&sec.t[0].h>=70&&sec.fs===12,sec);
  await pg.evaluate(()=>{state.page='settings';render();});await pg.waitForTimeout(900);
- const hub=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.landing-card')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width)}});return {n:t.length,t};});
- check('phone: hub pages (Settings) use the same 2-per-row cards',hub.n>=2&&hub.t[1].l>hub.t[0].l&&hub.t[0].w>150&&(hub.n<3||hub.t[0].l===hub.t[2].l),hub);
+ const hub=await pg.evaluate(()=>{const t=[...document.querySelectorAll('.landing-card')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height)}});return {n:t.length,t};});
+ check('phone: hub pages (Settings) use slim 2-per-row cards (<= 72 px high)',hub.n>=2&&hub.t[1].l>hub.t[0].l&&hub.t[0].w>150&&hub.t[0].h<=72&&(hub.n<3||hub.t[0].l===hub.t[2].l),hub);
  await pg.evaluate(()=>{state.page='dashboard';render();});await pg.waitForTimeout(700);
  // role without orders: no banner
  await pg.evaluate((p)=>{state.userRoles[0].pages=p;closeModal();state.page='dashboard';render();},['dashboard','customers']);await pg.waitForTimeout(500);

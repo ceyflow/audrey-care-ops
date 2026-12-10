@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261209225850">
+<meta name="app-build" content="20261210020944">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -4968,6 +4968,24 @@ html{ visibility:hidden; }
     html.ios-ui .list-card-label{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ios-label3);}
     html.ios-ui .list-card-actions{margin-top:10px;padding-top:10px;border-top:1px solid rgba(var(--shadow-rgb),.07);}
     html.ios-ui .list-card-actions .btn{min-height:40px;border-radius:12px;font-size:15px;}
+    /* Generic table -> cards (iosTablesStack): used by Order inquiry, User roles, Item / Supplier tables, campaigns ... */
+    html.ios-ui .panel:has(.ios-stack){background:none !important;border:none !important;box-shadow:none !important;padding:0 !important;}
+    html.ios-ui .ios-stack,html.ios-ui .ios-stack thead,html.ios-ui .ios-stack tbody{display:block;width:100%;}
+    html.ios-ui .ios-stack thead tr:not(.col-filter-row){display:none;}
+    html.ios-ui .ios-stack .col-filter-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;}
+    html.ios-ui .ios-stack .col-filter-row th{display:block;padding:0;border:0;background:none;flex:1 1 42%;min-width:0;}
+    html.ios-ui .ios-stack .col-filter-row th:empty{display:none;}
+    html.ios-ui .ios-stack .col-filter-row th:first-child:not(:empty){flex:1 1 100%;}
+    html.ios-ui .ios-stack .col-filter-row input,html.ios-ui .ios-stack .col-filter-row select{width:100%;min-width:0;min-height:44px;border-radius:12px;}
+    html.ios-ui .ios-stack tbody tr:not(.st-wide){position:relative;display:flex;flex-direction:column;gap:7px;padding:14px 16px;margin:0 0 12px;background:#fff;border:1px solid rgba(var(--shadow-rgb),.06);border-radius:20px;box-shadow:var(--sh-1);}
+    html.ios-ui .ios-stack tbody tr.st-wide{display:block;}
+    html.ios-ui .ios-stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0;border:0;background:none;font-size:14px;font-weight:600;color:var(--ios-label);text-align:right;min-width:0;}
+    html.ios-ui .ios-stack td:not(.st-title):not(.st-act):not(.st-box)::before{content:attr(data-label);flex:none;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ios-label3);text-align:left;}
+    html.ios-ui .ios-stack td.st-title{justify-content:flex-start;font-size:17px;font-weight:700;letter-spacing:-.2px;text-align:left;padding-right:30px;}
+    html.ios-ui .ios-stack td.st-empty{display:none;}
+    html.ios-ui .ios-stack td.st-box{position:absolute;top:14px;right:16px;width:auto;}
+    html.ios-ui .ios-stack td.st-act{justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(var(--shadow-rgb),.07);}
+    html.ios-ui .ios-stack td.st-act .btn{flex:1 1 auto;min-height:40px;border-radius:12px;}
     /* Complaints: the table becomes one card per complaint (customer + reason on the left, priority + status on the right, buttons underneath); the filter row becomes a wrapped row of fields on top. */
     html.ios-ui .panel:has(.cmp-table){background:none !important;border:none !important;box-shadow:none !important;padding:0 !important;}
     html.ios-ui .cmp-table,html.ios-ui .cmp-table thead,html.ios-ui .cmp-table tbody{display:block;width:100%;}
@@ -15295,7 +15313,32 @@ function iosCardsTidy(){
     f.classList.toggle('lc-empty', v==='' || v==='—' || v==='-');
   });
 }
-function iosAfterRender(){ try{ iosSegSync(); iosScrollState(); iosCardsTidy(); }catch(e){ console.warn('ios layer', e); } }
+// Every wide table inside a page panel becomes a list of cards on a phone (owner, 2026-12-09: "every page need"): the cell labels come from the header row (`data-label`), an empty / dash cell is hidden,
+// the first filled cell is the card title, a cell with buttons is the footer. Skipped: the costing grid, the complaints table (own layout, `.cmp-table`), tables marked `no-stack`, tables inside windows and prints.
+function iosTablesStack(){
+  document.querySelectorAll('main.page .panel table.data-table:not(.cmp-table):not(.costing-table):not(.no-stack)').forEach(t=>{
+    const head = t.tHead && t.tHead.rows[0]; if(!head) return;
+    const labels = [...head.cells].map(c=>c.textContent.replace(/\s+/g,' ').trim());
+    t.classList.add('ios-stack');
+    [...t.tBodies].forEach(tb=>[...tb.rows].forEach(r=>{
+      const cells = [...r.cells];
+      if(cells.some(c=>c.colSpan>1)){ r.classList.add('st-wide'); return; }
+      let titled = false;
+      cells.forEach((c,i)=>{
+        c.setAttribute('data-label', labels[i]||'');
+        const txt = c.textContent.replace(/\s+/g,' ').trim(), ctl = c.querySelector('input,select,textarea,button,a');
+        const isBox = !!c.querySelector('input[type=checkbox]') && !txt;
+        const isAct = c.classList.contains('row-actions') || (!txt && !!c.querySelector('button'));
+        c.classList.toggle('st-empty', !ctl && (txt==='' || txt==='—'));
+        c.classList.toggle('st-box', isBox);
+        c.classList.toggle('st-act', isAct);
+        c.classList.remove('st-title');
+        if(!titled && !isAct && !isBox && txt){ c.classList.add('st-title'); titled = true; }
+      });
+    }));
+  });
+}
+function iosAfterRender(){ try{ iosSegSync(); iosScrollState(); iosCardsTidy(); if(iosOn()) iosTablesStack(); }catch(e){ console.warn('ios layer', e); } }
 function iosSkeletonHtml(rows = 3){
   return Array.from({length: rows}, () => `<div class="ios-sk-card" style="background:#fff;border:.5px solid rgba(60,60,67,.12);border-radius:18px;padding:16px;margin-bottom:12px;"><div class="ios-sk" style="height:12px;width:34%;margin-bottom:12px;"></div><div class="ios-sk" style="height:20px;width:72%;margin-bottom:10px;"></div><div class="ios-sk" style="height:12px;width:90%;margin-bottom:8px;"></div><div class="ios-sk" style="height:12px;width:58%;"></div></div>`).join('');
 }

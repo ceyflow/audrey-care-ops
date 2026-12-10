@@ -27,6 +27,15 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
  const k=await pg.evaluate(()=>{const tr=document.querySelector('tr[data-complaint-row]'),r=tr.getBoundingClientRect(),cs=getComputedStyle(tr);const q=s=>tr.querySelector(s).getBoundingClientRect();return {display:cs.display,radius:parseFloat(cs.borderTopLeftRadius),w:Math.round(r.width),cust:q('.cmp-c').top<q('.cmp-a').top,pri:q('.cmp-p').left>q('.cmp-c').left,status:q('.cmp-s').top>q('.cmp-p').top-1,theadHidden:getComputedStyle(document.querySelector('.cmp-table thead tr:not(.col-filter-row)')).display==='none',docW:document.documentElement.scrollWidth};});
  check('complaints: each complaint is a card (grid, 20 px corners) with priority + status on the right and the buttons underneath',k.display==='grid'&&k.radius===20&&k.cust&&k.pri&&k.status,k);
  check('complaints: the column-header row is hidden and the page does not scroll sideways',k.theadHidden&&k.docW<=390,k);
+ // generic table -> cards: Order inquiry (archived orders) and User roles
+ await pg.evaluate(()=>{const d=n=>new Date(Date.now()+n*864e5).toISOString();state.userRoles[0].pages=['dashboard','customers','suppliers','complaints','orderinquiry','settings','orders'];state.orders=[{id:'OA1',orderNumber:'SO261120',customer:'Inax Pvt',product:'x',stage:3,priority:'Low',courierService:'CityPak',archived:true,completedAt:d(-2),createdAt:d(-4),history:[]}];state.page='orderinquiry';render();});await pg.waitForTimeout(1400);
+ const oi=await pg.evaluate(()=>{const t=document.querySelector('table.ios-stack'),tr=t&&t.querySelector('tbody tr'),cs=tr&&getComputedStyle(tr);const ti=tr&&tr.querySelector('.st-title');return {has:!!t,disp:cs&&cs.display,radius:cs&&parseFloat(cs.borderTopLeftRadius),title:ti&&ti.textContent.trim(),labelled:tr&&[...tr.querySelectorAll('td')].filter(x=>x.getAttribute('data-label')).length,docW:document.documentElement.scrollWidth,theadHidden:t&&getComputedStyle(t.querySelector('thead tr:not(.col-filter-row)')).display==='none'};});
+ check('order inquiry: the table is a list of cards (flex rows, 20 px corners) with a title and labelled facts',oi.has&&oi.disp==='flex'&&oi.radius===20&&!!oi.title&&oi.labelled>=3,oi);
+ check('order inquiry: header row hidden, no sideways scroll',oi.theadHidden&&oi.docW<=390,oi);
+ await pg.evaluate(()=>{state.page='settings';state._settingsOpenPanel='settings-user-roles';render();});await pg.waitForTimeout(1400);
+ const ur=await pg.evaluate(()=>{const t=document.querySelector('table.ios-stack');return {has:!!t,rows:t?t.querySelectorAll('tbody tr').length:0,docW:document.documentElement.scrollWidth,act:!!(t&&t.querySelector('td.st-act'))};});
+ check('user roles: the roles table is cards too, with the buttons as the footer, nothing cut off',ur.has&&ur.rows>=1&&ur.act&&ur.docW<=390,ur);
+ await pg.evaluate(()=>{state._settingsOpenPanel=null;});
  check('no page errors',errs.length===0,errs);
  console.log('\n'+pass+' passed, '+fail+' failed'); await b.close(); server.close(); process.exit(fail?1:0);
 })();

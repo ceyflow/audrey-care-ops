@@ -40,6 +40,25 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
   check(`${W}: no page errors`, errs.length===0, errs);
   await ctx.close();
  }
+
+ // tab switch / slow frames must never freeze the animation for good (owner, 2026-12-10)
+ {const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});const pg=await ctx.newPage();
+  await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+  await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('.login-screen',{timeout:8000});await pg.waitForTimeout(1500);
+  // simulate a PC that suddenly takes 300 ms and then 120 ms per frame for a while, then recovers
+  await pg.evaluate(()=>{window.__d0=LoginScene.draw;let k=0;LoginScene.draw=function(t,o){const s=performance.now(),ms=k<4?300:(k<40?120:0);k++;while(performance.now()-s<ms){}return window.__d0.call(this,t,o)}});
+  await pg.waitForTimeout(7000);
+  await pg.evaluate(()=>{LoginScene.draw=window.__d0});await pg.waitForTimeout(3500);
+  const st=await pg.evaluate(()=>LoginAnim._state());
+  check('slow frames: still running and the rate recovers to 30 fps', st.running && st.fps===30, st);
+  const moves=await pg.evaluate(()=>new Promise(res=>{const el=document.querySelector('#login-anim');const a=el.innerHTML;setTimeout(()=>res(el.innerHTML!==a),500)}));
+  check('slow frames: the picture still moves afterwards', moves);
+  // tab hidden then shown again: the loop is alive
+  await pg.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))});await pg.waitForTimeout(1500);
+  await pg.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))});await pg.waitForTimeout(800);
+  const moves2=await pg.evaluate(()=>new Promise(res=>{const el=document.querySelector('#login-anim');const a=el.innerHTML;setTimeout(()=>res(el.innerHTML!==a),500)}));
+  check('tab hidden and shown again: it moves', moves2);
+  await ctx.close();}
  // reduced motion = one still picture
  {const ctx=await b.newContext({viewport:{width:1280,height:800},reducedMotion:'reduce',serviceWorkers:'block'});const pg=await ctx.newPage();
   await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));

@@ -19,6 +19,8 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
    check(`${W}: the page itself does not scroll`, m.docScroll<=H+1, m.docScroll);
    const glass=await pg.evaluate(()=>{const i=document.querySelector('#login-name'),c=getComputedStyle(i),b=getComputedStyle(document.querySelector('.login-submit')),p=getComputedStyle(document.querySelector('.login-panel-inner'));return {fieldBg:c.backgroundColor,fieldRepeat:c.backgroundRepeat,btnBg:b.backgroundColor,btnColor:b.color,glass:p.backdropFilter||p.webkitBackdropFilter,cardBg:p.backgroundColor};});
    check(`${W}: frosted white card, white fields with an icon, dark-blue button`, /rgba\(255, 255, 255, 0\.6/.test(glass.cardBg) && /rgba\(255, 255, 255, 0\.8/.test(glass.fieldBg) && glass.fieldRepeat==='no-repeat' && glass.btnColor==='rgb(255, 255, 255)' && glass.btnBg!=='rgb(255, 255, 255)' && /blur/.test(glass.glass), glass);
+   const lg=await pg.evaluate(()=>{const l=document.querySelector('.login-illustration-logo'),c=getComputedStyle(l);return {w:Math.round(l.getBoundingClientRect().width),filter:c.filter};});
+   check(`${W}: the logo is the same size as the start-screen mark (170 px) and solid black`, lg.w>=150 && lg.w<=172 && /brightness\(0\)/.test(lg.filter), lg);
    const photo=await pg.evaluate(()=>getComputedStyle(document.querySelector('.login-illustration')).backgroundImage);
    check(`${W}: no photo behind the sign-in (mesh gradients only)`, !/url\(/.test(photo), photo.slice(0,60));
    // typing: the fields stay reachable

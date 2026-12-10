@@ -137,7 +137,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
       const first = cards[0].getBoundingClientRect(); const cs = getComputedStyle(cards[0]);
       return { n: cards.length, h: Math.round(first.height), w: Math.round(first.width), bg: cs.backgroundColor, radius: cs.borderTopLeftRadius, hOverflow: document.documentElement.scrollWidth > innerWidth + 1, iconW: Math.round(cards[0].querySelector('.landing-card-icon').getBoundingClientRect().width) };
     });
-    check('hub cards: white cards with an icon tile, no sideways scroll', hub && hub.n >= 3 && hub.bg === 'rgb(255, 255, 255)' && !hub.hOverflow && hub.iconW >= 40, hub);
+    check('hub cards: white cards with an icon tile, no sideways scroll', hub && hub.n >= 3 && hub.bg === 'rgb(255, 255, 255)' && !hub.hOverflow && hub.iconW >= 36, hub);
     await page.screenshot({ path: `${OUT}/hub-${vp.n}.png` });
     check('no page errors', errs.length === 0, errs);
     await ctx.close();

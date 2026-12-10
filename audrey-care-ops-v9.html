@@ -3973,6 +3973,15 @@ html{ visibility:hidden; }
   @media (prefers-reduced-motion: reduce){ .bt{animation:none;opacity:var(--o);} .bt i{animation:none;} .bt-sweep{display:none;} }
   /* PC mode keeps the original plain start screen (owner, 2026-12-09: "No need that for now in pc mode animations"): the icon tiles, sweep, glow and aurora are phone only (<= 760 px). */
   @media (min-width:761px){ .bt-layer,.boot-glow{display:none;} .boot-splash{background:var(--bg);} }
+  /* Owner, 2026-12-10, iPhone Home Screen screenshot of the start screen: "Still theres a space under". On an iPhone Home Screen app a position:fixed box can come out shorter than the real
+     screen at launch (about the height of the home-bar area), so the plain page colour showed as a band under the splash. On a phone the splash is now drawn 160 px TOO TALL (the extra
+     part is below the screen and never seen) and its content is pulled back up by the same amount, so the picture reaches the very bottom whatever height iOS reports. */
+  @media (max-width:760px){
+    .boot-splash{inset:auto;top:0;left:0;right:0;height:calc(100% + 160px);padding-bottom:160px;box-sizing:border-box;}
+    .bt-layer{bottom:160px;}
+    .boot-glow{top:calc((100% - 160px) / 2);}
+    html:has(.boot-splash),body:has(.boot-splash){background:#F3F5FB;}
+  }
   .login-card{background:#fff;border-radius:12px;padding:32px;max-width:420px;width:100%;border:1px solid var(--border);}
   .login-card .wordmark{font-size:28px;color:var(--accent-dark);display:block;text-align:center;}
   .login-card .lead{text-align:center;color:var(--muted);font-size:13px;margin:4px 0 22px;}

@@ -79,6 +79,13 @@ for(const [W,H,touch] of [[1280,800,false],[390,844,true]]){
  await pg.evaluate(()=>{state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders'],permissions:{}}];state.session={name:'V',role:'Admin',staffName:'V'};state._countsSub='amenity';render();});await pg.waitForTimeout(500);
  check(`${W}: no sideways page scroll on the sheet`, await pg.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=2));
  await pg.screenshot({path:`/tmp/cn/real_${W}.png`});
+ // the menu's "Packing Department" always lands on the board, from the Counts hub, the Amenity sheet and the Archive
+ for(const from of ['hub','amenity','archive']){
+  await pg.evaluate((f)=>{ closeModal(); state.page='orders'; if(f==='archive'){ state.ordersView='archive'; state._countsSub=null; } else { openCounts(); if(f==='amenity') state._countsSub='amenity'; } render(); },from);await pg.waitForTimeout(300);
+  await pg.evaluate(()=>goTo('orders'));await pg.waitForTimeout(400);
+  const r=await pg.evaluate(()=>({v:state.ordersView,s:state._countsSub,page:state.page,crumb:!!document.querySelector('.am-crumb'),board:!!document.querySelector('.board, .olt, .oq-stages')}));
+  check(`${W}: Packing Department from ${from} opens the board`, r.v==='kanban' && !r.s && r.page==='orders' && !r.crumb && r.board, r);
+ }
  check(`${W}: no page errors`, errs.length===0, errs);
  await ctx.close();}
 console.log('\n'+pass+' passed, '+fail+' failed');await b.close();server.close();process.exit(fail?1:0);})();

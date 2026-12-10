@@ -55,11 +55,11 @@ for(const [W,H,touch] of [[1280,800,false],[390,844,true]]){
  await pg.click('#am-save');await pg.waitForTimeout(500);
  check(`${W}: a failed save keeps the old record`, await pg.evaluate((i)=>state.amenityCounts[0].rows.find(r=>r.id===i).actual,ids[0])===1450);
  await pg.evaluate(()=>{window.__failSave=false;});
- // next day starts from the same items and targets, empty actuals
+ // next day starts from the same item NAMES and the supervisor; every count is empty (owner, 2026-12-10)
  await pg.evaluate(()=>{state._amen.dirty=false;});
  await pg.evaluate(()=>amenityShiftDay(1));await pg.waitForTimeout(300);
  const nd=await pg.evaluate(()=>({items:state._amen.rows.map(r=>r.item),t:state._amen.rows[0].target,a:state._amen.rows[0].actual,sup:state._amen.supervisor,date:state._amen.date}));
- check(`${W}: the next day starts from the last sheet's items and targets (actuals empty)`, nd.items.length===4 && nd.t===2000 && nd.a===null && nd.sup==='Chamalka', nd);
+ check(`${W}: the next day keeps the item names and supervisor but every count is empty`, nd.items.length===4 && nd.t===null && nd.a===null && nd.sup==='Chamalka', nd);
  await pg.evaluate(()=>amenityChangeDate(todayStr()));await pg.waitForTimeout(300);
  // print html: filled and blank
  const ph=await pg.evaluate(()=>({f:amenityPrintHtml(false),b:amenityPrintHtml(true)}));

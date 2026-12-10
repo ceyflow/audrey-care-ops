@@ -1107,6 +1107,7 @@ html{ visibility:hidden; }
   .amk-row{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-bottom:1px solid #EEF1F8;}.amk-row:last-child{border-bottom:0;}.amk-n{color:#b3bbcd;font-size:12px;font-weight:800;width:18px;}
   .amk-row input{flex:1;min-width:0;height:38px;border:1.5px solid transparent;border-radius:9px;font:inherit;font-size:14px;font-weight:600;padding:0 8px;background:transparent;color:var(--ink);}.amk-row input:hover{background:#F6F8FC;}.amk-row input:focus{outline:none;background:#fff;border-color:var(--accent);}
   .amk-x{width:34px;height:34px;border-radius:9px;border:0;background:transparent;color:#b3bbcd;font-size:20px;cursor:pointer;}.amk-x:hover{background:#FDECEC;color:#C15B4E;}
+  .am-pb{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid #D9DFEC;border-radius:999px;padding:5px 12px;cursor:pointer;}.am-pb input{width:16px;height:16px;accent-color:var(--accent);margin:0;}
   .am-left{color:#C2410C;}.am-done{color:#17935B;}
   .am-total td{background:#FAFBFE;border-bottom:0;font-weight:800;}.am-total .am-c-num,.am-total .am-c-bal{padding-right:14px;}
   .am-del{border:0;background:transparent;color:#b3bbcd;cursor:pointer;width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;}.am-del:hover{background:#FDECEC;color:#C15B4E;}
@@ -21369,7 +21370,7 @@ function renderAmenityPage(){
   const ctl = `<div class="am-ctl">
       <div class="am-f"><label class="oi-lab" for="am-date">Date</label><div class="am-datebox"><button type="button" class="btn btn-sm" id="am-prev" aria-label="Previous day">‹</button><input type="date" id="am-date" value="${escAttr(d.date)}"><button type="button" class="btn btn-sm" id="am-next" aria-label="Next day">›</button>${d.date!==todayStr()?`<button type="button" class="btn btn-sm" id="am-today">Today</button>`:''}</div></div>
       <div class="am-f am-f-sup"><label class="oi-lab" for="am-sup">Supervisor</label><div class="oi-in"><input id="am-sup" class="am-in" ${dis} placeholder="Supervisor name" value="${escAttr(d.supervisor||'')}" list="am-staff" autocomplete="off"></div></div>
-      <div class="am-chips"><span class="am-chip" id="am-chip">${d.rows.filter(r=>(r.item||'').trim()).length} items · ${t.pct}% packed</span><span class="am-chip am-unsaved" id="am-dirty" style="${d.dirty?'':'display:none'}">Unsaved changes</span></div>
+      <div class="am-chips"><span class="am-chip" id="am-chip">${d.rows.filter(r=>(r.item||'').trim()).length} items · ${t.pct}% packed</span><span class="am-chip am-unsaved" id="am-dirty" style="${d.dirty?'':'display:none'}">Unsaved changes</span>${pr ? `<label class="am-pb" title="Tick to print the Balance column, untick to print without it"><input type="checkbox" id="am-printbal" data-keepchk="am-printbal" ${amPrintBal()?'checked':''}><span>Print balance</span></label>` : ''}</div>
     </div>`;
   const ban = gmpBanHtml({kick:'Packing Department · Counts', title:'Amenity Count', sub:'Daily target sheet · Audrey Care (Pvt) Ltd', right, ctl});
   return `
@@ -21511,14 +21512,16 @@ function amenityShiftDay(n){
   amenityChangeDate(localDateKey(x));
 }
 // The printed chart (A4 landscape), the same as the paper sheet: title, company, Date + Supervisor, then Item / Target Qty / Actual Qty / Balance / Employee / Remarks.
+function amPrintBal(){ try{ return localStorage.getItem('audrey_am_printbal')!=='0'; }catch(_e){ return true; } }   // per device: print the Balance column or not (default yes)
 function amenityPrintHtml(blank){
   const d = amenityDraft(), th = 'border:.3pt solid #8d95a8;padding:2mm 2.5mm;font-size:9pt;text-align:left;font-weight:700;', td = 'border:.3pt solid #8d95a8;padding:0 2.5mm;font-size:9.5pt;height:12mm;vertical-align:middle;';
   const rows = d.rows.filter(r=>(r.item||'').trim() || (!blank && (r.target!=null || r.actual!=null)));
   const pad = Math.max(3, 8 - rows.length);
   const dt = d.date.split('-');
+  const showBal = amPrintBal();
   const row = r => { const t = blank ? null : amNum(r.target), a = blank ? null : amNum(r.actual), bal = (t==null) ? '' : amFmt(t - (a||0));
-    return `<tr><td style="${td}font-weight:700;">${esc(r.item||'')}</td><td style="${td}text-align:right;">${amFmt(t)}</td><td style="${td}text-align:right;">${amFmt(a)}</td><td style="${td}text-align:right;">${bal}</td><td style="${td}">${blank?'':esc(r.employee||'')}</td><td style="${td}">${blank?'':esc(r.remarks||'')}</td></tr>`; };
-  const emptyCell = '<td style="'+td+'"></td>', empty = `<tr>${emptyCell.repeat(6)}</tr>`;
+    return `<tr><td style="${td}font-weight:700;">${esc(r.item||'')}</td><td style="${td}text-align:right;">${amFmt(t)}</td><td style="${td}text-align:right;">${amFmt(a)}</td>${showBal?`<td style="${td}text-align:right;">${bal}</td>`:''}<td style="${td}">${blank?'':esc(r.employee||'')}</td><td style="${td}">${blank?'':esc(r.remarks||'')}</td></tr>`; };
+  const emptyCell = '<td style="'+td+'"></td>', empty = `<tr>${emptyCell.repeat(showBal?6:5)}</tr>`;
   return `<div style="font-family:Arial,Helvetica,sans-serif;color:#111;">
     <div style="font-size:17pt;font-weight:700;">Amenity Kits – Daily Target Sheet</div>
     <div style="font-size:8.5pt;color:#666;margin:1mm 0 6mm;">Audrey Care (Pvt) Ltd</div>
@@ -21527,8 +21530,8 @@ function amenityPrintHtml(blank){
       <span>Supervisor: ${blank || !(d.supervisor||'').trim() ? '______________________________' : esc(d.supervisor)}</span>
     </div>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
-      <colgroup><col style="width:30%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:21%"></colgroup>
-      <thead><tr><th style="${th}">Item</th><th style="${th}text-align:right;">Target Qty</th><th style="${th}text-align:right;">Actual Qty</th><th style="${th}text-align:right;">Balance</th><th style="${th}">Employee</th><th style="${th}">Remarks</th></tr></thead>
+      <colgroup>${showBal ? '<col style="width:30%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:16%"><col style="width:21%">' : '<col style="width:34%"><col style="width:13%"><col style="width:13%"><col style="width:18%"><col style="width:22%">'}</colgroup>
+      <thead><tr><th style="${th}">Item</th><th style="${th}text-align:right;">Target Qty</th><th style="${th}text-align:right;">Actual Qty</th>${showBal?`<th style="${th}text-align:right;">Balance</th>`:''}<th style="${th}">Employee</th><th style="${th}">Remarks</th></tr></thead>
       <tbody>${rows.map(row).join('')}${empty.repeat(pad)}</tbody>
     </table></div>`;
 }
@@ -33777,6 +33780,7 @@ function attachShellHandlers(){
   if(byIdEl('am-save')) byIdEl('am-save').onclick = amenitySave;
   if(byIdEl('am-add')) byIdEl('am-add').onclick = amenityAddRow;
   document.querySelectorAll('[data-am-del]').forEach(b=>b.addEventListener('click', ()=>amenityDeleteRow(b.dataset.amDel)));
+  if(byIdEl('am-printbal')) byIdEl('am-printbal').addEventListener('change', e=>{ try{ localStorage.setItem('audrey_am_printbal', e.target.checked ? '1' : '0'); }catch(_e){} });
   if(byIdEl('am-print')) byIdEl('am-print').onclick = ()=>amenityPrint(false);
   if(byIdEl('am-print-blank')) byIdEl('am-print-blank').onclick = ()=>amenityPrint(true);
   if(byIdEl('am-date')) byIdEl('am-date').addEventListener('change', e=>amenityChangeDate(e.target.value));

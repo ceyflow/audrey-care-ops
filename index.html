@@ -21551,7 +21551,7 @@ function amenityPrint(blank){
   area.innerHTML = `<section class="gmp-rep">${amenityPrintHtml(!!blank)}</section>`;
   let st = document.getElementById('gmp-report-page'); if(st) st.remove();
   st = document.createElement('style'); st.id = 'gmp-report-page';
-  st.textContent = '@page{size:A4 landscape;margin:10mm}@media print{.gmp-rep tr{break-inside:avoid;page-break-inside:avoid}}';
+  st.textContent = '@page{size:A4 landscape;margin:10mm 10mm 10mm 25mm}@media print{.gmp-rep tr{break-inside:avoid;page-break-inside:avoid}}';   // 25 mm on the LEFT: the sheets are hole-punched into the documentation file (owner, 2026-12-10)
   document.head.appendChild(st);
   const clean = ()=>{ const e = document.getElementById('gmp-report-page'); if(e) e.remove(); window.removeEventListener('afterprint', clean); };
   window.addEventListener('afterprint', clean);
@@ -30226,16 +30226,21 @@ function appPrintLoadLib(l){
 function appPrintPageSpec(){
   const els = ['gmp-report-page','vessel-sticker-page','print-test-page'].map(id=>document.getElementById(id)).filter(Boolean).concat([...document.querySelectorAll('#print-area style')]);
   const css = els.map(e=>e.textContent).join(' ');
-  let w=210, h=297, mg=12;
+  let w=210, h=297, mg=12, mr=null, mb=null, ml=null;
   const m = css.match(/@page\s*\{([^}]*)\}/);
   if(m){
     const body = m[1], sz = body.match(/size\s*:\s*([^;]+)/);
     if(sz){ const t = sz[1].trim(), n = t.match(/([\d.]+)mm\s+([\d.]+)mm/);
       if(n){ w=+n[1]; h=+n[2]; } else if(/A4/i.test(t)){ w=210; h=297; if(/landscape/i.test(t)){ w=297; h=210; } } }
-    const mm = body.match(/margin\s*:\s*([\d.]+)\s*mm/);
-    if(mm) mg = +mm[1]; else if(/margin\s*:\s*0/.test(body)) mg = 0;
+    const mm = body.match(/margin\s*:\s*([^;}]+)/);
+    if(mm){
+      const v = mm[1].trim().split(/\s+/).map(x=>parseFloat(x)||0);   // 1-4 values in mm (CSS shorthand): top right bottom left
+      const t = v[0], r = v.length>1 ? v[1] : t, b = v.length>2 ? v[2] : t, l = v.length>3 ? v[3] : r;
+      mg = t; mr = r; mb = b; ml = l;
+    }
   }
-  return {w, h, mg};
+  if(mr==null){ mr = mb = ml = mg; }
+  return {w, h, mg, mr, mb, ml};
 }
 async function appPrintAsPdf(){
   const area = document.getElementById('print-area');
@@ -30248,7 +30253,7 @@ async function appPrintAsPdf(){
     for(const l of PDF_LIBS) await appPrintLoadLib(l);
     if(document.fonts && document.fonts.ready) await document.fonts.ready;
     const spec = appPrintPageSpec(), PX = 96/25.4;
-    const cw = Math.round((spec.w - 2*spec.mg) * PX), ph = (spec.h - 2*spec.mg) * PX;   // content width / page content height in CSS px
+    const cw = Math.round((spec.w - spec.ml - spec.mr) * PX), ph = (spec.h - spec.mg - spec.mb) * PX;   // content width / page content height in CSS px
     host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-20000px;top:0;width:${cw}px;background:#fff;color:#000;z-index:-1;`;
     host.innerHTML = area.innerHTML;
@@ -30270,8 +30275,8 @@ async function appPrintAsPdf(){
         const cx = t.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,t.width,t.height); cx.drawImage(canvas, 0, sy, canvas.width, shh, 0, 0, canvas.width, shh);
         if(!first) doc.addPage([Math.min(spec.w,spec.h), Math.max(spec.w,spec.h)], spec.w > spec.h ? 'landscape' : 'portrait');
         first = false;
-        const wmm = spec.w - 2*spec.mg;
-        doc.addImage(t.toDataURL('image/jpeg', .92), 'JPEG', spec.mg, spec.mg, wmm, shh / canvas.width * wmm);
+        const wmm = spec.w - spec.ml - spec.mr;
+        doc.addImage(t.toDataURL('image/jpeg', .92), 'JPEG', spec.ml, spec.mg, wmm, shh / canvas.width * wmm);
       }
     }
     const d = new Date(), pad = n=>String(n).padStart(2,'0');

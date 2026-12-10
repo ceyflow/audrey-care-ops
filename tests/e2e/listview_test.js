@@ -55,8 +55,8 @@ await pg.evaluate(()=>{state._ordersLayout=null;render();});await pg.waitForTime
 check('after a reload of the view state the List view comes back',(await q()).mode==='list');
 // actions + kanban
 await pg.click('#btn-orders-settings');await pg.click('[data-os-act="boxcount"]');await pg.waitForTimeout(250);
-check('Settings > Box Count opens Box Count and closes Settings',await pg.evaluate(()=>state.modal==='boxcount'&&!document.querySelector('.os-pop')),await pg.evaluate(()=>state.modal));
-await pg.evaluate(()=>closeModal());
+check('Settings > Counts opens the Counts page and closes Settings',await pg.evaluate(()=>state.ordersView==='counts'&&!document.querySelector('.os-pop')&&!!document.querySelector('[data-counts-open="box"]')),await pg.evaluate(()=>state.ordersView));
+await pg.evaluate(()=>{state.ordersView='kanban';state._countsSub=null;render();});
 await pg.click('#btn-orders-settings');await pg.click('[data-os-act="manage"]');await pg.waitForTimeout(250);
 check('Settings > Manage lists opens Manage Lists',await pg.evaluate(()=>/manage/i.test(state.modal||'')||!!document.querySelector('.modal')),await pg.evaluate(()=>state.modal));
 await pg.evaluate(()=>closeModal());

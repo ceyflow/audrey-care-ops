@@ -92,6 +92,8 @@ async function open(b,port,{w,h,touch,pages}){
  // a role with MANY pages: the Go to row scrolls inside itself, the page does not get wider
  await pg.evaluate((p)=>{state.userRoles[0].pages=p;state.page='dashboard';render();},['dashboard','orders','customercare','customers','suppliers','itemlist','blendingdept','staff','gmp','chat','settings','rnd']);await pg.waitForTimeout(1700);
  check('phone: 10+ tiles do not widen the page; the row scrolls inside itself',await pg.evaluate(()=>{const r=document.querySelector('.gs-short-row');return document.documentElement.scrollWidth<=innerWidth&&r.scrollWidth>r.clientWidth&&document.querySelector('.dash-top').getBoundingClientRect().width<=innerWidth;}));
+ const sbs=await pg.evaluate(()=>{const e=document.querySelector('.sidebar');return e?getComputedStyle(e).boxShadow:'none';});
+ check('phone: the closed side menu casts no shadow onto the screen edge',sbs==='none',sbs);
  // shadows
  const sh=await pg.evaluate(()=>{const cs=getComputedStyle(document.documentElement);const l=[];document.querySelectorAll('.gs-bar,.gs-tile,.dash-stat-card,.panel,.dash-week').forEach(e=>{l.push(getComputedStyle(e).boxShadow)});return {rgb:cs.getPropertyValue('--shadow-rgb').trim(),l};});
  check('phone: shadow colour token is a dark navy tint, and card shadows are not pure black',sh.rgb==='12,28,56'&&sh.l.every(x=>!/rgba?\(0, 0, 0/.test(x)),sh);

@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261210020944">
+<meta name="app-build" content="20261210043124">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -4822,6 +4822,8 @@ html{ visibility:hidden; }
   .pdfr-b{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;border:1px solid rgba(var(--shadow-rgb),.12);background:#fff;color:var(--accent-dark);font:inherit;font-size:16px;font-weight:600;text-decoration:none;}
   .pdfr-main{background:var(--accent-dark);border-color:transparent;color:#fff;}
   .pdfr-x{border:0;background:none;min-height:44px;font:inherit;font-size:16px;color:var(--muted);}
+  /* The off-screen sidebar (phone / small tablet, translateX(-100%)) still cast its blue shadow onto the left edge of the screen: a shady strip next to the header (owner, 2026-12-10: "header is shady has a gradient"). Only the OPEN menu gets a shadow now. */
+  @media (max-width:880px){ .shell .sidebar:not(.open){box-shadow:none !important;} .shell .sidebar.open{box-shadow:8px 0 36px rgba(var(--shadow-rgb),.22);} }
   /* Phone home: search bar, "Go to" tiles, urgency banner. Hidden on a PC (the sidebar and the header cover this there). */
   .gs-bar,.gs-mid{display:none;}
   @media (max-width:760px){
@@ -5095,7 +5097,7 @@ html{ visibility:hidden; }
     /* ---------- segmented controls (sliding pill) ---------- */
     html.ios-ui .ios-seg{position:relative;display:flex !important;align-items:stretch;gap:0 !important;padding:2px;background:rgba(118,118,128,.12);border-radius:10px;overflow:visible !important;margin-bottom:10px;}
     html.ios-ui .ios-seg::before{content:"";position:absolute;top:2px;bottom:2px;left:0;width:var(--sw,0px);transform:translateX(var(--sx,0px));border-radius:8px;background:#fff;box-shadow:0 3px 8px rgba(var(--shadow-rgb),.09),0 3px 1px rgba(var(--shadow-rgb),.03);transition:transform .4s var(--ios-spring),width .4s var(--ios-spring);}
-    html.ios-ui .ios-seg.ios-seg-still::before{transition:none;}
+    html.ios-ui .ios-seg.ios-seg-still::before,html.ios-ui .ios-seg.ios-seg-still > *{transition:none !important;}
     html.ios-ui .ios-seg > *{position:relative;z-index:1;flex:1 1 0;min-width:0;min-height:36px;margin:0;padding:0 8px !important;border:none !important;border-radius:8px !important;background:none !important;box-shadow:none !important;color:var(--ios-label) !important;font-size:13px;font-weight:500;justify-content:center;transition:color .2s;}
     html.ios-ui .ios-seg > .on,html.ios-ui .ios-seg > [aria-pressed="true"]{font-weight:600;}
     html.ios-ui .oq-lines.ios-seg{padding:2px;overflow:visible;}
@@ -15292,17 +15294,18 @@ function iosSegSync(){
   document.querySelectorAll(IOS_SEG_SEL.join(',')).forEach((c, idx) => {
     const kids = [...c.children].filter(k => k.tagName === 'BUTTON');
     if(kids.length < 2 || kids.length > 4) return;
-    c.classList.add('ios-seg');
+    c.classList.add('ios-seg-still'); c.classList.add('ios-seg');
     const act = kids.find(k => k.classList.contains('on') || k.getAttribute('aria-pressed') === 'true') || kids[0];
     const x = act.offsetLeft, w = act.offsetWidth;
-    if(!w) return;
+    if(!w){ c.classList.remove('ios-seg-still'); return; }
     const key = c.className.split(' ')[0] + ':' + idx, prev = _iosSegPrev[key];
-    if(prev && (prev.x !== x || prev.w !== w)){
-      c.style.setProperty('--sx', prev.x + 'px'); c.style.setProperty('--sw', prev.w + 'px');
-      c.classList.add('ios-seg-still'); void c.offsetWidth; c.classList.remove('ios-seg-still');
-    } else if(!prev){ c.classList.add('ios-seg-still'); }
+    // The page is rebuilt on every redraw, so this bar is a NEW node each time: it must start exactly where it was (no slide from 0 -> a shake when a stage tab is tapped). Only a real move of the chosen segment animates.
+    const from = prev || {x, w};
+    c.style.setProperty('--sx', from.x + 'px'); c.style.setProperty('--sw', from.w + 'px');
+    void getComputedStyle(c, '::before').transform; kids.forEach(k => void getComputedStyle(k).backgroundColor);
+    c.classList.remove('ios-seg-still');
+    if(prev && (prev.x !== x || prev.w !== w)){ void c.offsetWidth; }
     c.style.setProperty('--sx', x + 'px'); c.style.setProperty('--sw', w + 'px');
-    if(!prev) requestAnimationFrame(() => c.classList.remove('ios-seg-still'));
     _iosSegPrev[key] = {x, w};
   });
 }

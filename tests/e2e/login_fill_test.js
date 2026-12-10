@@ -14,13 +14,13 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
   check(`${W}x${H}: sign-in screen covers the whole height`, Math.abs(m.sTop)<1 && Math.abs(m.sBot-H)<1, m);
   if(phone){
    check(`${W}: the glass card floats inside the screen (not off-screen)`, m.innerBot<=H && m.innerBot>H*0.6, m.innerBot);
-   check(`${W}: the screen is pinned (position fixed) and the page behind it is dark`, m.pos==='fixed' && /rgb\(29, 26, 22\)/.test(m.bodyBg), m.bodyBg);
+   check(`${W}: the screen is pinned (position fixed) and the page behind it is light (no dark strip)`, m.pos==='fixed' && /rgb\(243, 246, 253\)/.test(m.bodyBg), m.bodyBg);
    check(`${W}: the logo is not under the status area`, vp.inset? m.logoTop>=59 : m.logoTop>=20, m.logoTop);
    check(`${W}: the page itself does not scroll`, m.docScroll<=H+1, m.docScroll);
-   const glass=await pg.evaluate(()=>{const i=document.querySelector('#login-name'),c=getComputedStyle(i),b=getComputedStyle(document.querySelector('.login-submit')),p=getComputedStyle(document.querySelector('.login-panel-inner'));return {fieldBg:c.backgroundColor,fieldRepeat:c.backgroundRepeat,btnBg:b.backgroundColor,glass:p.backdropFilter||p.webkitBackdropFilter,radius:p.borderRadius};});
-   check(`${W}: glass sign-in card (translucent fields with an icon, white button)`, /rgba\(255, 255, 255, 0\.1/.test(glass.fieldBg) && glass.fieldRepeat==='no-repeat' && glass.btnBg==='rgb(255, 255, 255)' && /blur/.test(glass.glass), glass);
-   const sc=await pg.evaluate(()=>getComputedStyle(document.querySelector('.login-illustration'),'::before').backgroundImage.indexOf('linear-gradient')>=0);
-   check(`${W}: dark scrim over the top of the photo`, sc);
+   const glass=await pg.evaluate(()=>{const i=document.querySelector('#login-name'),c=getComputedStyle(i),b=getComputedStyle(document.querySelector('.login-submit')),p=getComputedStyle(document.querySelector('.login-panel-inner'));return {fieldBg:c.backgroundColor,fieldRepeat:c.backgroundRepeat,btnBg:b.backgroundColor,btnColor:b.color,glass:p.backdropFilter||p.webkitBackdropFilter,cardBg:p.backgroundColor};});
+   check(`${W}: frosted white card, white fields with an icon, dark-blue button`, /rgba\(255, 255, 255, 0\.6/.test(glass.cardBg) && /rgba\(255, 255, 255, 0\.8/.test(glass.fieldBg) && glass.fieldRepeat==='no-repeat' && glass.btnColor==='rgb(255, 255, 255)' && glass.btnBg!=='rgb(255, 255, 255)' && /blur/.test(glass.glass), glass);
+   const photo=await pg.evaluate(()=>getComputedStyle(document.querySelector('.login-illustration')).backgroundImage);
+   check(`${W}: no photo behind the sign-in (mesh gradients only)`, !/url\(/.test(photo), photo.slice(0,60));
    // typing: the fields stay reachable
    await pg.fill('input[name="staffName"], #login-name, input[type="text"]','x').catch(()=>{});
    await pg.screenshot({path:`/tmp/claude-0/-home-user-audrey-care-ops/a7666e23-bf19-5b02-8616-3d85883f3a1e/scratchpad/login_${W}.png`});

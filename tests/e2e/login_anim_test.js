@@ -20,8 +20,10 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
    const f2=await pg.evaluate(()=>document.querySelector('#login-anim').innerHTML.length+':'+document.querySelector('#login-anim').innerHTML.slice(2000,2400));
    const moved=await pg.evaluate(()=>new Promise(res=>{const el=document.querySelector('#login-anim');const a=el.innerHTML;setTimeout(()=>res(el.innerHTML!==a),400)}));
    check(`${W}x${H}: it moves (frames differ)`, moved);
+   const lg=await pg.evaluate(()=>{const im=document.querySelector('#login-anim image');return im?im.getAttribute('href'):null});
+   check(`${W}x${H}: the real Audrey logo file is drawn in the scene`, /assets\/brand\/audrey-logo\.png$/.test(lg||''), lg);
    const dk=await pg.evaluate(()=>({logo:getComputedStyle(document.querySelector('.login-illustration-logo')).filter,h:getComputedStyle(document.querySelector('.login-hero-greeting')).color}));
-   check(`${W}x${H}: logo black and greeting dark on the pale pane`, /brightness\(0\)/.test(dk.logo) && /rgb\(47, 33, 64\)/.test(dk.h), dk);
+   check(`${W}x${H}: logo black and greeting dark on the pale pane`, /brightness\(0\)/.test(dk.logo) && /rgb\(27, 42, 85\)/.test(dk.h), dk);
    // survives a redraw of the page: same clock, new host, still moving
    const keep=await pg.evaluate(async()=>{const before=document.querySelector('#login-anim');render();await new Promise(r=>setTimeout(r,120));const after=document.querySelector('#login-anim');const s=after&&after.querySelector('svg');return {newNode:before!==after,svg:!!s}});
    check(`${W}x${H}: a page redraw re-mounts it at once`, keep.svg, keep);

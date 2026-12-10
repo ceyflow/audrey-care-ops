@@ -13,10 +13,12 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
   const m=await pg.evaluate(()=>{const r=e=>{const x=document.querySelector(e);return x?x.getBoundingClientRect():null};const s=r('.login-screen'),i=r('.login-panel-inner'),l=r('.login-illustration-logo');const sc=document.querySelector('.login-screen');return {sTop:s.top,sBot:s.bottom,sH:s.height,innerBot:i&&i.bottom,innerTop:i&&i.top,logoTop:l&&l.top,pos:getComputedStyle(sc).position,bodyBg:getComputedStyle(document.body).backgroundImage.slice(0,40)+'|'+getComputedStyle(document.body).backgroundColor,docScroll:document.documentElement.scrollHeight,vh:innerHeight};});
   check(`${W}x${H}: sign-in screen covers the whole height`, Math.abs(m.sTop)<1 && Math.abs(m.sBot-H)<1, m);
   if(phone){
-   check(`${W}: the card reaches the bottom edge of the screen`, Math.abs(m.innerBot-H)<1, m.innerBot);
+   check(`${W}: the glass card floats inside the screen (not off-screen)`, m.innerBot<=H && m.innerBot>H*0.6, m.innerBot);
    check(`${W}: the screen is pinned (position fixed) and the page behind it is dark`, m.pos==='fixed' && /rgb\(29, 26, 22\)/.test(m.bodyBg), m.bodyBg);
    check(`${W}: the logo is not under the status area`, vp.inset? m.logoTop>=59 : m.logoTop>=20, m.logoTop);
    check(`${W}: the page itself does not scroll`, m.docScroll<=H+1, m.docScroll);
+   const glass=await pg.evaluate(()=>{const i=document.querySelector('#login-name'),c=getComputedStyle(i),b=getComputedStyle(document.querySelector('.login-submit')),p=getComputedStyle(document.querySelector('.login-panel-inner'));return {fieldBg:c.backgroundColor,fieldRepeat:c.backgroundRepeat,btnBg:b.backgroundColor,glass:p.backdropFilter||p.webkitBackdropFilter,radius:p.borderRadius};});
+   check(`${W}: glass sign-in card (translucent fields with an icon, white button)`, /rgba\(255, 255, 255, 0\.1/.test(glass.fieldBg) && glass.fieldRepeat==='no-repeat' && glass.btnBg==='rgb(255, 255, 255)' && /blur/.test(glass.glass), glass);
    const sc=await pg.evaluate(()=>getComputedStyle(document.querySelector('.login-illustration'),'::before').backgroundImage.indexOf('linear-gradient')>=0);
    check(`${W}: dark scrim over the top of the photo`, sc);
    // typing: the fields stay reachable

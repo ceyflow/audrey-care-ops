@@ -11,7 +11,7 @@ for(const [W,H,touch] of [[1280,800,false],[390,844,true]]){
  await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=function(){window.__logs=(window.__logs||[]);window.__logs.push([].slice.call(arguments).join(" "))};window.__saved=[];window.save=async(k)=>{window.__saved.push(k);return !window.__failSave};
   state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders'],permissions:{}}];state.session={name:'V',role:'Admin',staffName:'V'};state.loaded=true;state._navReplace=true;
   state.staff=[{id:'S1',name:'Daham'},{id:'S2',name:'Sahansi'}];
-  state._deferredLoaded.amenityCounts=true;state.amenityCounts=[];
+  state._deferredLoaded.amenityCounts=true;state._deferredLoaded.amenityKitNames=true;state.amenityCounts=[];state.amenityKitNames=[];
   const t=todayStr();state.boxCounts=[{id:'B1',date:t,customerName:'Pitch',boxes:[{type:'Large',qty:3}],boxCount:3,enteredBy:'V',at:new Date().toISOString()},{id:'B2',date:t,customerName:'Star',boxes:[{type:'Small',qty:2}],boxCount:2,enteredBy:'V',at:new Date().toISOString()}];
   state.page='orders';render();});
  await pg.waitForTimeout(900);

@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261210074911">
+<meta name="app-build" content="20261210075458">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -1101,6 +1101,12 @@ html{ visibility:hidden; }
   .am-in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.15);}.am-in:disabled{background:#F6F8FC;border-color:transparent;color:var(--ink);opacity:1;}
   .am-num{text-align:right;font-variant-numeric:tabular-nums;}.am-in::placeholder{color:#b3bbcd;font-weight:500;}
   .am-c-item{width:30%;}.am-c-num{width:11%;text-align:right;}.am-table th.am-c-num{text-align:right;}.am-c-bal{width:11%;text-align:right;padding-right:14px !important;font-variant-numeric:tabular-nums;font-weight:800;}.am-table th.am-c-bal{text-align:right;}.am-c-emp{width:15%;}.am-c-rem{width:20%;}.am-c-del{width:44px;text-align:center;}
+  .amk-add{display:flex;gap:8px;}.amk-add input{flex:1;min-width:0;height:44px;border:1.5px solid #D9DFEC;border-radius:11px;padding:0 12px;font:inherit;font-size:14px;font-weight:600;}.amk-add input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.15);}.amk-add .btn{height:44px;}
+  .amk-cnt{display:flex;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b7490;margin:16px 2px 8px;}
+  .amk-list{border:1px solid #E6EAF3;border-radius:14px;max-height:300px;overflow-y:auto;}.amk-empty{padding:18px;text-align:center;color:#8a93ab;font-size:13px;}
+  .amk-row{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-bottom:1px solid #EEF1F8;}.amk-row:last-child{border-bottom:0;}.amk-n{color:#b3bbcd;font-size:12px;font-weight:800;width:18px;}
+  .amk-row input{flex:1;min-width:0;height:38px;border:1.5px solid transparent;border-radius:9px;font:inherit;font-size:14px;font-weight:600;padding:0 8px;background:transparent;color:var(--ink);}.amk-row input:hover{background:#F6F8FC;}.amk-row input:focus{outline:none;background:#fff;border-color:var(--accent);}
+  .amk-x{width:34px;height:34px;border-radius:9px;border:0;background:transparent;color:#b3bbcd;font-size:20px;cursor:pointer;}.amk-x:hover{background:#FDECEC;color:#C15B4E;}
   .am-left{color:#C2410C;}.am-done{color:#17935B;}
   .am-total td{background:#FAFBFE;border-bottom:0;font-weight:800;}.am-total .am-c-num,.am-total .am-c-bal{padding-right:14px;}
   .am-del{border:0;background:transparent;color:#b3bbcd;cursor:pointer;width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;}.am-del:hover{background:#FDECEC;color:#C15B4E;}
@@ -5552,7 +5558,7 @@ const SYNCED_KEYS = ['orders','staff','customers','suppliers','complaints','reci
 // (Bulk SMS's own keys used to live here too — moved to SYNCED_KEYS for the same reason rndProjects
 // was: a "Loading…" flash on every single visit to the page, instead of being there instantly like
 // the rest of the app.)
-const DEFERRED_KEYS = ['amenityCounts','blendArchive','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','gmpFormTexts','tempAttendance','attendanceEditRequests','attendanceAbsences'];
+const DEFERRED_KEYS = ['amenityCounts','amenityKitNames','blendArchive','gmpLogEntries','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets','gmpFormTexts','tempAttendance','attendanceEditRequests','attendanceAbsences'];
 const DEFERRED_KEY_PAGES = { customerfeedback: ['gmpLogEntries','gmpFormTexts'], gmp: ['gmpLogEntries','gmpFormTexts','gmpCalibrationInstruments','gmpPestPoints','gmpPestEntries','gmpMaintenanceMachines','gmpMaintenanceEntries','gmpHygieneRoster','gmpChecklistSheets'], attendance: ['tempAttendance','attendanceEditRequests','attendanceAbsences'], myattendance: ['tempAttendance','attendanceEditRequests'] };
 const DEFAULT_ORDER_SETTINGS = {smsAutoSend:true, dragEnabled:false};
 function orderSmsAutoSend(){ return !state.orderSettings || state.orderSettings.smsAutoSend!==false; }
@@ -7102,6 +7108,7 @@ const PERMISSION_REGISTRY = [
   {dept:'orders', deptLabel:'Orders board', id:'orders_boxcount_history', label:"Box Count: see previous days (view only)"},
   {dept:'orders', deptLabel:'Orders board', id:'amenity_view', label:'Amenity Count (Counts): open the daily target sheet'},
   {dept:'orders', deptLabel:'Orders board', id:'amenity_edit', label:'Amenity Count: type the numbers, add / remove items and save'},
+  {dept:'orders', deptLabel:'Orders board', id:'amenity_names', label:'Amenity Count: manage the saved kit names (suggested while typing an item)'},
   {dept:'orders', deptLabel:'Orders board', id:'amenity_print', label:'Amenity Count: print the sheet (filled in or blank)'},
   {dept:'orders', deptLabel:'Orders board', id:'boxcount_alert', label:'Box Count: get the "New box count logged" alert panel'},
   // Order inquiry
@@ -7248,7 +7255,7 @@ const PERMISSION_DEFAULTS = {};
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
   inh('notes_access', ['notes_assign','notes_attach']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
-  PERMISSION_DEFAULTS.amenity_view = {page:'orders'}; PERMISSION_DEFAULTS.amenity_edit = {page:'orders'}; PERMISSION_DEFAULTS.amenity_print = {page:'orders'};   // Counts -> Amenity Count (2026-12-10): whoever has the Packing board page (switchable per role)
+  PERMISSION_DEFAULTS.amenity_view = {page:'orders'}; PERMISSION_DEFAULTS.amenity_edit = {page:'orders'}; PERMISSION_DEFAULTS.amenity_print = {page:'orders'}; PERMISSION_DEFAULTS.amenity_names = {inherit:'amenity_edit'};   // Counts -> Amenity Count (2026-12-10): whoever has the Packing board page (switchable per role)
   PERMISSION_DEFAULTS.gmp_print_reports = {page:'gmp'};   // whoever can open Documents can print the monthly reports (nobody loses anything)
   PERMISSION_DEFAULTS.blending_view_archive = {page:'blending'};   // everyone who can open Mixing and Filling can look at its archive
   roles(AS, ['blending_archive_now','blending_restore_archived']);
@@ -7490,7 +7497,8 @@ function renderRolePermissionBody(r){
 // without it, since the database silently omits rows the role isn't listed for. Bumping this
 // forces every role to resync next time any Admin's session touches loadAll() (see there), closing
 // that gap without relying on anyone remembering to re-save roles by hand.
-const PAGE_DATA_KEYS_VERSION = 36;   // 36: 'amenityCounts' (Amenity Count daily target sheets, loaded only when Counts is opened) joins the orders page.
+const PAGE_DATA_KEYS_VERSION = 37;   // 37: 'amenityKitNames' (the saved kit names suggested on the Amenity Count sheet) joins the orders page.
+// (36 was:   // 36: 'amenityCounts' (Amenity Count daily target sheets, loaded only when Counts is opened) joins the orders page.
 // (35 was:   // 35: 'gmpFormTexts' (the owner's edited words of the feedback forms) on the Customer feedback and GMP pages.
 // (34 was:   // 33: the Customer feedback page (Customer Care) holds 'gmpLogEntries'.
 // (32:   // 32: 'gmpChecklistSheets' (extra checklist sheets) replaces 'gmpDocuments' on the gmp page.
@@ -7511,7 +7519,7 @@ const PAGE_DATA_KEYS = {
   // auto-send — so that role silently texted every customer with zero confirmation, no matter
   // what an Admin had the toggle set to, because the role_data_access grant to even read it
   // never existed for them.
-  orders: ['orders','ordersArchive','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements','amenityCounts'],
+  orders: ['orders','ordersArchive','deliveryLines','customers','boxCounts','orderSettings','voiceAnnouncements','amenityCounts','amenityKitNames'],
   customercare: ['complaints'],
   orderinquiry: ['orders','ordersArchive','customers','salesPersonColors'],
   // deliveryLines added in PAGE_DATA_KEYS_VERSION 18 — Ongoing Orders groups its board into one
@@ -9009,6 +9017,7 @@ let state = {
   gmpMaintenanceMachines: [], gmpMaintenanceEntries: [], gmpHygieneRoster: [], gmpChecklistSheets: [], gmpFormTexts: {},
   tempAttendance: [],
   attendanceEditRequests: [],
+  amenityKitNames: [],   // Counts -> Amenity Count: the saved kit names suggested while typing an item
   amenityCounts: [],   // Counts -> Amenity Count: one daily target sheet per date (see the Counts note)
   attendanceAbsences: [],   // days marked Absent on the attendance sheet (see the Attendance absent note)
   _attEditAlert: null,
@@ -15362,7 +15371,7 @@ let _headerMenuOutsideClickBound = false;
 // Windows that hold a FORM (typed work): an outside click, a tap on the dim background and a swipe-down on the sheet must never close them (Panel closing Rule).
 function modalIsFormWindow(){
   const m = state.modal;
-  return !!(m && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit')));
+  return !!(m && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit') || state.modal==='amenitynames'));
 }
 
 /* ===================== iOS native layer: runtime (phone only, see the "iOS NATIVE LAYER" CSS) =====================
@@ -21265,7 +21274,7 @@ function renderDeliveryListSection(line, visible, active){
    sheet's items and targets (actuals empty), or from the four starter items. The rows are a list inside the record, so two people saving the SAME day at once = the last Save wins. PERMISSIONS: amenity_view / amenity_edit / amenity_print (default = whoever has the Packing board page).
    The typed sheet lives in `state._amen` (a draft; `dirty` until Save) and is copied from the boxes by `amenitySyncFromDom` on every keystroke, so a redraw never loses it; Save writes it with rollback. */
 const AMENITY_DEFAULT_ITEMS = ['Dental Kit - Frosted Pack','Shower Cap - Frosted Pack','Vanity Kit - Frosted Pack','Shaving Kit - Frosted Pack'];
-function canAmenity(kind){ return !!state.session && roleCan(state.session.role, kind==='view' ? 'amenity_view' : kind==='edit' ? 'amenity_edit' : 'amenity_print'); }
+function canAmenity(kind){ return !!state.session && roleCan(state.session.role, kind==='view' ? 'amenity_view' : kind==='edit' ? 'amenity_edit' : kind==='names' ? 'amenity_names' : 'amenity_print'); }
 function canUseCounts(){ return canUseBoxCount() || canAmenity('view'); }
 function openCounts(){
   if(!canUseCounts()) return;
@@ -21276,9 +21285,9 @@ function amNum(v){ if(v==null || v==='') return null; const n = Math.round(Numbe
 function amFmt(n){ return n==null ? '' : Number(n).toLocaleString('en-US'); }
 function amenityRecordFor(date){ return (state.amenityCounts||[]).find(r=>r.date===date) || null; }
 function amenityEnsureLoaded(){
-  if(state._deferredLoaded.amenityCounts || state._amenLoading) return;
+  if((state._deferredLoaded.amenityCounts && state._deferredLoaded.amenityKitNames) || state._amenLoading) return;
   state._amenLoading = true;
-  ensureDeferredKeysLoaded(['amenityCounts']).then(()=>{ state._amenLoading = false; render(); }).catch(()=>{ state._amenLoading = false; });
+  ensureDeferredKeysLoaded(['amenityCounts','amenityKitNames']).then(()=>{ state._amenLoading = false; render(); }).catch(()=>{ state._amenLoading = false; });
 }
 function amenityTemplate(date){
   const prev = (state.amenityCounts||[]).filter(r=>r.date<date).sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -21352,11 +21361,11 @@ function renderCountsPage(){
 }
 function renderAmenityPage(){
   amenityEnsureLoaded();
-  if(!state._deferredLoaded.amenityCounts) return `<div class="am-crumb"><button type="button" class="btn-text" data-orders-view="kanban">Packing Department</button><span>›</span><button type="button" class="btn-text" data-counts-sub="">Counts</button><span>›</span><b>Amenity Count</b></div><div class="empty-state">Loading…</div>`;
+  if(!state._deferredLoaded.amenityCounts || !state._deferredLoaded.amenityKitNames) return `<div class="am-crumb"><button type="button" class="btn-text" data-orders-view="kanban">Packing Department</button><span>›</span><button type="button" class="btn-text" data-counts-sub="">Counts</button><span>›</span><b>Amenity Count</b></div><div class="empty-state">Loading…</div>`;
   const d = amenityDraft(), edit = canAmenity('edit'), pr = canAmenity('print'), t = amenityTotals(d.rows);
   const names = [...new Set((state.staff||[]).map(x=>x.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const dis = edit ? '' : 'disabled';
-  const right = `${edit ? `<button type="button" class="btn" id="am-save">Save</button>` : ''}${pr ? `<button type="button" class="btn btn-primary" id="am-print">Print sheet</button><button type="button" class="btn" id="am-print-blank">Print blank</button>` : ''}`;
+  const right = `${canAmenity('names') ? `<button type="button" class="btn" id="am-names">Amenity kit names</button>` : ''}${edit ? `<button type="button" class="btn" id="am-save">Save</button>` : ''}${pr ? `<button type="button" class="btn btn-primary" id="am-print">Print sheet</button><button type="button" class="btn" id="am-print-blank">Print blank</button>` : ''}`;
   const ctl = `<div class="am-ctl">
       <div class="am-f"><label class="oi-lab" for="am-date">Date</label><div class="am-datebox"><button type="button" class="btn btn-sm" id="am-prev" aria-label="Previous day">‹</button><input type="date" id="am-date" value="${escAttr(d.date)}"><button type="button" class="btn btn-sm" id="am-next" aria-label="Next day">›</button>${d.date!==todayStr()?`<button type="button" class="btn btn-sm" id="am-today">Today</button>`:''}</div></div>
       <div class="am-f am-f-sup"><label class="oi-lab" for="am-sup">Supervisor</label><div class="oi-in"><input id="am-sup" class="am-in" ${dis} placeholder="Supervisor name" value="${escAttr(d.supervisor||'')}" list="am-staff" autocomplete="off"></div></div>
@@ -21365,13 +21374,14 @@ function renderAmenityPage(){
   const ban = gmpBanHtml({kick:'Packing Department · Counts', title:'Amenity Count', sub:'Daily target sheet · Audrey Care (Pvt) Ltd', right, ctl});
   return `
   <div class="am-crumb"><button type="button" class="btn-text" data-orders-view="kanban">Packing Department</button><span>›</span><button type="button" class="btn-text" data-counts-sub="">Counts</button><span>›</span><b>Amenity Count</b></div>
+  <datalist id="am-kits">${amenityKitSuggestions().map(n=>`<option value="${escAttr(n)}">`).join('')}</datalist>
   <datalist id="am-staff">${names.map(n=>`<option value="${escAttr(n)}">`).join('')}</datalist>
   ${ban}
   <div class="am-card"><table class="am-table">
     <thead><tr><th class="am-c-item">Item</th><th class="am-c-num">Target qty</th><th class="am-c-num">Actual qty</th><th class="am-c-bal">Balance</th><th class="am-c-emp">Employee</th><th class="am-c-rem">Remarks</th><th class="am-c-del"></th></tr></thead>
     <tbody>
     ${d.rows.map(r=>`<tr data-am-row="${escAttr(r.id)}">
-      <td class="am-c-item" data-label="Item"><input class="am-in" id="am-i-${escAttr(r.id)}" ${dis} placeholder="Item name…" value="${escAttr(r.item||'')}" autocomplete="off"></td>
+      <td class="am-c-item" data-label="Item"><input class="am-in" id="am-i-${escAttr(r.id)}" ${dis} placeholder="Item name…" list="am-kits" value="${escAttr(r.item||'')}" autocomplete="off"></td>
       <td class="am-c-num" data-label="Target"><input class="am-in am-num" inputmode="numeric" id="am-t-${escAttr(r.id)}" ${dis} placeholder="0" value="${r.target==null?'':escAttr(String(r.target))}" autocomplete="off"></td>
       <td class="am-c-num" data-label="Actual"><input class="am-in am-num" inputmode="numeric" id="am-a-${escAttr(r.id)}" ${dis} placeholder="0" value="${r.actual==null?'':escAttr(String(r.actual))}" autocomplete="off"></td>
       <td class="am-c-bal" data-label="Balance"><span id="am-b-${escAttr(r.id)}">${amBalHtml(amNum(r.target), amNum(r.actual))}</span></td>
@@ -21406,6 +21416,76 @@ async function amenitySave(){
     logActivity(`Saved Amenity Count for ${d.date}`);
     showToast('Saved'); render();
   } finally { _amenSaving = false; }
+}
+
+// ---- Amenity kit names (owner, 2026-12-10: "add a button called amenity kits names ... saved once, suggest typing space") ----
+// DEFERRED app_data key `amenityKitNames` = [{id, name}] (shared). The Item boxes of the sheet use it as a datalist (`#am-kits`); with nothing saved yet the four starter kits are suggested.
+function amenityKitSuggestions(){
+  const saved = (state.amenityKitNames||[]).map(x=>(x&&x.name||'').trim()).filter(Boolean);
+  return saved.length ? saved : AMENITY_DEFAULT_ITEMS.slice();
+}
+function openAmenityNames(){
+  if(!canAmenity('names')) return;
+  amenitySyncFromDom();
+  const saved = (state.amenityKitNames||[]).map(x=>({id:x.id||uid('AMK'), name:x.name||''}));
+  state._amkDraft = {rows: saved.length ? saved : AMENITY_DEFAULT_ITEMS.map(n=>({id:uid('AMK'), name:n})), dirty:!saved.length};
+  openModal('amenitynames');
+}
+function amkSync(){
+  const d = state._amkDraft; if(!d) return;
+  d.rows.forEach(r=>{ const e = document.getElementById('amk-n-'+r.id); if(e) r.name = e.value; });
+}
+function amenityNamesModal(){
+  const d = state._amkDraft || (state._amkDraft = {rows:[], dirty:false});
+  const n = d.rows.filter(r=>(r.name||'').trim()).length;
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal" style="max-width:540px;max-height:90vh;overflow-y:auto;">
+      <h2>Amenity kit names</h2>
+      <p class="hint" style="margin:-4px 0 12px;">Save each kit name once. They are suggested when you type an item on the Amenity Count sheet.</p>
+      <form id="form-amenity-names" autocomplete="off">
+        <div class="amk-add"><input id="amk-new" maxlength="80" placeholder="Type a kit name, e.g. Comb - Frosted Pack"><button type="button" class="btn btn-primary" id="amk-add">Add</button></div>
+        <div class="amk-cnt"><span>Saved names</span><span id="amk-count">${n} name${n===1?'':'s'}</span></div>
+        <div class="amk-list">
+          ${d.rows.length ? d.rows.map((r,i)=>`<div class="amk-row"><span class="amk-n">${i+1}</span><input id="amk-n-${escAttr(r.id)}" maxlength="80" value="${escAttr(r.name||'')}" aria-label="Kit name ${i+1}"><button type="button" class="amk-x" data-amk-del="${escAttr(r.id)}" aria-label="Remove this name" title="Remove this name">×</button></div>`).join('') : `<div class="amk-empty">No names yet. Type one above and press Add.</div>`}
+        </div>
+        <div class="modal-actions" style="align-items:center;">
+          <span class="am-chip am-unsaved" id="amk-dirty" style="${d.dirty?'':'display:none'};margin-right:auto;">Unsaved changes</span>
+          <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save names</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+function amkAdd(){
+  const inp = document.getElementById('amk-new'); if(!inp) return;
+  amkSync(); const d = state._amkDraft; if(!d) return;
+  const name = inp.value.trim(); if(!name){ showToast('Type a kit name first'); inp.focus(); return; }
+  if(d.rows.some(r=>(r.name||'').trim().toLowerCase()===name.toLowerCase())){ showToast('"'+name+'" is already in the list'); inp.select(); return; }
+  d.rows.push({id:uid('AMK'), name}); d.dirty = true; inp.value = '';
+  render();
+  const e2 = document.getElementById('amk-new'); if(e2){ e2.value = ''; e2.focus({preventScroll:true}); }
+  const l = document.querySelector('.amk-list'); if(l) l.scrollTop = l.scrollHeight;
+}
+let _amkBusy = false;
+async function amkSave(e){
+  if(e) e.preventDefault();
+  if(!canAmenity('names') || _amkBusy) return;
+  amkSync(); const d = state._amkDraft; if(!d) return;
+  const pend = document.getElementById('amk-new');
+  if(pend && pend.value.trim()){ d.rows.push({id:uid('AMK'), name:pend.value.trim()}); pend.value=''; }   // a name typed but not "Added" is not lost
+  const seen = new Set(), rows = [];
+  d.rows.forEach(r=>{ const n = (r.name||'').trim().replace(/\s+/g,' '); if(!n || seen.has(n.toLowerCase())) return; seen.add(n.toLowerCase()); rows.push({id:r.id, name:n}); });
+  _amkBusy = true;
+  const before = state.amenityKitNames || [];
+  state.amenityKitNames = rows;
+  try{
+    const ok = await save('amenityKitNames');
+    if(ok === false){ state.amenityKitNames = before; render(); showToast('Could not save the names. Please try again.'); return; }
+    state._amkDraft = null; closeModal(); showToast('Kit names saved');
+    logActivity('Saved the Amenity kit names ('+rows.length+')');
+  } finally { _amkBusy = false; }
 }
 function amenityMarkDirty(){ const d = state._amen; if(!d) return; d.dirty = true; amenityRefreshNumbers(); }
 function amenityAddRow(){
@@ -30967,6 +31047,7 @@ function renderModal(){
   if(type==='gmplog') return gmpLogEntryModal(id, parts[2]==='new'?null:parts[2]);
   if(type==='gmpformedit') return gmpFormEditModal(id);
   if(type==='gmpsheet') return gmpSheetModal();
+  if(type==='amenitynames') return amenityNamesModal();
   if(type==='gmpcal') return calibrationInstrumentModal(id==='new'?null:id);
   if(type==='gmpmachine') return gmpMachineModal(id==='new'?null:id);
   if(type==='gmppestpoint') return gmpPestPointModal(id==='new'?null:id);
@@ -33685,6 +33766,14 @@ function attachShellHandlers(){
   }));
   document.querySelectorAll('[data-counts-sub]').forEach(b=>b.addEventListener('click', ()=>{ state._countsSub = b.dataset.countsSub || null; render(); }));
   document.querySelectorAll('.am-in').forEach(el=>el.addEventListener('input', ()=>{ if(!canAmenity('edit')) return; amenitySyncFromDom(); amenityMarkDirty(); }));
+  if(byIdEl('am-names')) byIdEl('am-names').onclick = openAmenityNames;
+  if(byIdEl('form-amenity-names')){
+    byIdEl('form-amenity-names').addEventListener('submit', amkSave);
+    byIdEl('amk-add').onclick = amkAdd;
+    byIdEl('amk-new').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); amkAdd(); } });
+    document.querySelectorAll('.amk-row input').forEach(i=>i.addEventListener('input', ()=>{ amkSync(); if(state._amkDraft){ state._amkDraft.dirty = true; const x = document.getElementById('amk-dirty'); if(x) x.style.display=''; } }));
+    document.querySelectorAll('[data-amk-del]').forEach(b=>b.addEventListener('click', ()=>{ amkSync(); const d = state._amkDraft; if(!d) return; d.rows = d.rows.filter(r=>r.id!==b.dataset.amkDel); d.dirty = true; render(); }));
+  }
   if(byIdEl('am-save')) byIdEl('am-save').onclick = amenitySave;
   if(byIdEl('am-add')) byIdEl('am-add').onclick = amenityAddRow;
   document.querySelectorAll('[data-am-del]').forEach(b=>b.addEventListener('click', ()=>amenityDeleteRow(b.dataset.amDel)));

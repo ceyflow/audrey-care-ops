@@ -9,7 +9,7 @@ try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=lo
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261210055851">
+<meta name="app-build" content="20261210062001">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -1086,6 +1086,19 @@ html{ visibility:hidden; }
   .gh-tabs-wrap.ov-l .gh-tabarrow.l,.gh-tabs-wrap.ov-r .gh-tabarrow.r{display:flex;align-items:center;}.gh-tabarrow:hover{color:#16213B;}
   @media (max-width:760px){ .gh-tabarrow{display:none !important;} }
   .gh-ctl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 18px;padding:12px 18px;}
+  /* Order inquiry filter bar (inside the Documents-style banner card) */
+  .gh-ctl:has(.oi-bar){display:block;padding:14px 18px 16px;}
+  .oi-bar{display:grid;grid-template-columns:1.2fr .9fr minmax(340px,2.3fr) .75fr .85fr auto;gap:12px;align-items:end;width:100%;}
+  .oi-f{min-width:0;}.oi-lab{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7490;margin:0 0 5px;}
+  .oi-in{height:40px;display:flex;align-items:center;gap:8px;padding:0 11px;border:1.5px solid #D9DFEC;border-radius:11px;background:#fff;color:#7d89a3;min-width:0;transition:border-color .15s,box-shadow .15s;}
+  .oi-in:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.15);}
+  .oi-in input,.oi-in select{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);padding:0;height:100%;}
+  .oi-in input::placeholder{color:#98a2b8;font-weight:500;}
+  .oi-dr{gap:7px;}.oi-dr input[type=date]{flex:1 1 0;min-width:0;width:0;font-size:13px;}.oi-dl{font-size:12px;font-weight:700;color:#98a2b8;}.oi-arrow{display:flex;color:#98a2b8;}
+  .oi-clear{height:40px;min-height:40px;padding:0 16px;border-radius:11px;color:#6b7490;}.oi-clear:disabled{opacity:.45;cursor:default;}
+  .oi-count{text-align:right;line-height:1.1;}.oi-count b{display:block;font-size:26px;font-weight:800;color:#1F46B8;}.oi-count span{font-size:12px;color:#3A5088;}
+  @media (max-width:1180px){.oi-bar{grid-template-columns:repeat(6,1fr);}.oi-f-cust{grid-column:span 3;}.oi-f-no{grid-column:span 3;}.oi-f-date{grid-column:span 6;}.oi-f-sp{grid-column:span 2;}.oi-f-ds{grid-column:span 2;}.oi-f-clr{grid-column:span 2;}.oi-clear{width:100%;}}
+  @media (max-width:760px){.gh-ctl:has(.oi-bar){padding:12px;}.oi-bar{grid-template-columns:1fr 1fr;gap:10px;}.oi-f-sp,.oi-f-ds{grid-column:span 1;}.oi-f-cust,.oi-f-no{grid-column:span 2;}.oi-dl{display:none;}.oi-dr input[type=date]{font-size:12.5px;}.oi-f-date{grid-column:span 2;}.oi-f-clr{grid-column:span 2;}.oi-count b{font-size:22px;}}
   @media (max-width:760px){ .gh-ban{padding:12px 12px 0;} .gh-title{font-size:19px;} .gh-ban-r{width:100%;padding-top:0;} .gh-ctl{padding:10px 12px;} .gh-ctl .gh-seg{flex:1;}.gh-ctl .gh-seg button{flex:1;} .gh-meta3{gap:6px 18px;} }
   /* Documents entry windows = "Form 1" (owner picked it from 5 previews, 2026-12-08): light-blue title band, two-column fields, Yes | No / Good | Bad switches with a progress line, pinned Cancel / Add entry */
   .modal.gf-modal{padding:0;}.gf-band{background:#BCD3F6;padding:16px 26px 14px;position:sticky;top:0;z-index:3;}
@@ -21979,6 +21992,23 @@ function fmtDayShort(key){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key||'');
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
+// Order inquiry filter bar = "Banner + filter bar underneath" (owner picked design 1 of 4 image previews, 2026-12-10: "Number 1"). The filters used to sit in a second header row INSIDE the table, with the From / To dates stacked one under the other. Now the same light-blue banner as Documents holds the title and the order count, and a white bar under it has labelled fields in ONE row: Customer, Order number, Order date (From -> To side by side), Sales person, Delivery status and Clear. Same ids and handlers as before (order-inquiry-filter-*), so nothing about the filtering changed.
+function oiBannerHtml(o){
+  const cal = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  const srch = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+  const arrow = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const count = o.anyFilter ? `${o.shown} of ${o.total}` : `${o.total}`;
+  const ctl = `<div class="oi-bar">
+    <div class="oi-f oi-f-cust"><label class="oi-lab" for="order-inquiry-filter-customer">Customer</label><div class="oi-in">${srch}<input id="order-inquiry-filter-customer" placeholder="Search customer…" value="${escAttr(o.q)}" autocomplete="off"></div></div>
+    <div class="oi-f oi-f-no"><label class="oi-lab" for="order-inquiry-filter-orderno">Order number</label><div class="oi-in">${srch}<input id="order-inquiry-filter-orderno" placeholder="Search…" value="${escAttr(o.orderNo)}" autocomplete="off"></div></div>
+    <div class="oi-f oi-f-date"><label class="oi-lab" for="order-inquiry-filter-date-from">Order date</label><div class="oi-in oi-dr">${cal}<span class="oi-dl">From</span><input type="date" id="order-inquiry-filter-date-from" value="${escAttr(o.dateFrom)}" ${o.dateTo?`max="${escAttr(o.dateTo)}"`:''}><span class="oi-arrow">${arrow}</span><span class="oi-dl">To</span><input type="date" id="order-inquiry-filter-date-to" value="${escAttr(o.dateTo)}" ${o.dateFrom?`min="${escAttr(o.dateFrom)}"`:''}></div></div>
+    <div class="oi-f oi-f-sp"><label class="oi-lab" for="order-inquiry-filter-salesman">Sales person</label><div class="oi-in"><select id="order-inquiry-filter-salesman"><option value="">All</option>${o.allSalesmen.map(x=>`<option value="${escAttr(x)}" ${x===o.salesmanF?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
+    <div class="oi-f oi-f-ds"><label class="oi-lab" for="order-inquiry-filter-deliverystatus">Delivery status</label><div class="oi-in"><select id="order-inquiry-filter-deliverystatus"><option value="">All</option><option value="On Hold" ${o.deliveryStatusF==='On Hold'?'selected':''}>On Hold</option><option value="Delivered" ${o.deliveryStatusF==='Delivered'?'selected':''}>Delivered</option></select></div></div>
+    <div class="oi-f oi-f-clr"><button type="button" class="btn oi-clear" id="order-inquiry-filter-clear" ${o.anyFilter?'':'disabled'}>Clear</button></div>
+  </div>`;
+  return gmpBanHtml({kick:'Customer Care', title:'Completed orders', sub:"Look up any order to answer a customer's question.",
+    right:`<div class="oi-count"><b>${count}</b><span>completed order${(o.anyFilter?o.shown:o.total)===1?'':'s'}</span></div>`, ctl});
+}
 function renderOrderInquiryPage(){
   const q = (state.filters.orderInquirySearch||'').toLowerCase();
   const orderNoF = (state.filters.orderInquiryOrderNoFilter||'').toLowerCase();
@@ -22021,35 +22051,13 @@ function renderOrderInquiryPage(){
     : (dateFrom ? `from ${fmtDayShort(dateFrom)} onward` : (dateTo ? `up to ${fmtDayShort(dateTo)}` : ''));
   return `
   ${rows.length===0 && !anyFilter ? `<div class="empty-state">Nothing here yet — orders show up 2 hours after being picked up by delivery.</div>` : `
+  ${oiBannerHtml({total: archivedOrders().length, shown: matches.length, anyFilter, q:state.filters.orderInquirySearch||'', orderNo:state.filters.orderInquiryOrderNoFilter||'', dateFrom, dateTo, salesmanF, deliveryStatusF, allSalesmen})}
   ${dateLabel ? `<div class="hint" id="order-inquiry-date-summary" style="margin:0 2px 8px;font-size:12.5px;">${matches.length} order${matches.length===1?'':'s'} issued ${dateLabel} <span style="opacity:.8;">(completed orders only)</span></div>` : ''}
   <div class="panel" style="padding:0;overflow-x:auto;">
     <table class="data-table">
       <thead>
         <tr>
           <th>Customer</th><th>Order number</th><th>Order date</th><th>Sales person</th><th>Delivery status</th><th>Actions</th>
-        </tr>
-        <tr class="col-filter-row">
-          <th><input class="col-filter-input" id="order-inquiry-filter-customer" placeholder="Search…" value="${escAttr(state.filters.orderInquirySearch||'')}"></th>
-          <th><input class="col-filter-input" id="order-inquiry-filter-orderno" placeholder="Search…" value="${escAttr(state.filters.orderInquiryOrderNoFilter||'')}"></th>
-          <th>
-            <div style="display:flex;flex-direction:column;gap:3px;min-width:132px;">
-              <label for="order-inquiry-filter-date-from" class="hint" style="margin:0;font-size:10.5px;font-weight:600;">From</label>
-              <input type="date" class="col-filter-input" id="order-inquiry-filter-date-from" value="${escAttr(dateFrom)}" ${dateTo?`max="${escAttr(dateTo)}"`:''}>
-              <label for="order-inquiry-filter-date-to" class="hint" style="margin:2px 0 0;font-size:10.5px;font-weight:600;">To</label>
-              <input type="date" class="col-filter-input" id="order-inquiry-filter-date-to" value="${escAttr(dateTo)}" ${dateFrom?`min="${escAttr(dateFrom)}"`:''}>
-              ${(dateFrom||dateTo) ? `<button type="button" class="btn-text" id="order-inquiry-filter-date-clear" style="font-size:11px;text-align:left;padding:2px 0;">Clear dates</button>` : ''}
-            </div>
-          </th>
-          <th><select class="col-filter-select" id="order-inquiry-filter-salesman">
-            <option value="">All</option>
-            ${allSalesmen.map(s=>`<option value="${escAttr(s)}" ${s===salesmanF?'selected':''}>${esc(s)}</option>`).join('')}
-          </select></th>
-          <th><select class="col-filter-select" id="order-inquiry-filter-deliverystatus">
-            <option value="">All</option>
-            <option value="On Hold" ${deliveryStatusF==='On Hold'?'selected':''}>On Hold</option>
-            <option value="Delivered" ${deliveryStatusF==='Delivered'?'selected':''}>Delivered</option>
-          </select></th>
-          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -33974,6 +33982,7 @@ function attachShellHandlers(){
   // From / To date range: 'change' (not 'input') so it applies once a whole valid date is chosen.
   if(byIdEl('order-inquiry-filter-date-from')) byIdEl('order-inquiry-filter-date-from').addEventListener('change', e=>{ state.filters.orderInquiryDateFrom = e.target.value; render(); });
   if(byIdEl('order-inquiry-filter-date-to')) byIdEl('order-inquiry-filter-date-to').addEventListener('change', e=>{ state.filters.orderInquiryDateTo = e.target.value; render(); });
+  if(byIdEl('order-inquiry-filter-clear')) byIdEl('order-inquiry-filter-clear').onclick = ()=>{ const f = state.filters; f.orderInquirySearch=''; f.orderInquiryOrderNoFilter=''; f.orderInquiryDateFrom=''; f.orderInquiryDateTo=''; f.orderInquirySalesman=''; f.orderInquiryDeliveryStatus=''; render(); };
   if(byIdEl('order-inquiry-filter-date-clear')) byIdEl('order-inquiry-filter-date-clear').onclick = ()=>{ state.filters.orderInquiryDateFrom = ''; state.filters.orderInquiryDateTo = ''; render(); };
   if(byIdEl('order-inquiry-filter-salesman')) byIdEl('order-inquiry-filter-salesman').addEventListener('change', e=>{ state.filters.orderInquirySalesman = e.target.value; render(); });
   if(byIdEl('order-inquiry-filter-deliverystatus')) byIdEl('order-inquiry-filter-deliverystatus').addEventListener('change', e=>{ state.filters.orderInquiryDeliveryStatus = e.target.value; render(); });

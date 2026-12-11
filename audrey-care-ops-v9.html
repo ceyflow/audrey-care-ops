@@ -4930,6 +4930,12 @@ html{ visibility:hidden; }
   .pdfr-x{border:0;background:none;min-height:44px;font:inherit;font-size:16px;color:var(--muted);}
   /* The off-screen sidebar (phone / small tablet, translateX(-100%)) still cast its blue shadow onto the left edge of the screen: a shady strip next to the header (owner, 2026-12-10: "header is shady has a gradient"). Only the OPEN menu gets a shadow now. */
   @media (max-width:880px){ .shell .sidebar:not(.open){box-shadow:none !important;} .shell .sidebar.open{box-shadow:8px 0 36px rgba(var(--shadow-rgb),.22);} }
+  /* Customer name suggestions while writing a note (noaSugBind) */
+  .noa-sug{position:fixed;z-index:2600;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:var(--sh-3);padding:6px;max-height:260px;overflow-y:auto;}
+  .noa-sug-h{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:4px 8px 6px;}
+  .noa-sug-i{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--ink);padding:10px 10px;min-height:40px;border-radius:10px;cursor:pointer;}
+  .noa-sug-i:hover,.noa-sug-i.on{background:rgba(var(--accent-rgb),.12);color:var(--accent-dark,#1E40AF);}
+  @media (max-width:760px){ .noa-sug-i{min-height:44px;font-size:15px;} }
   /* Customer notes -> popup on the Packing board (noaCheck) */
   .noa-modal{max-width:560px;width:100%;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:min(86vh,720px);}
   .noa-head{display:flex;gap:12px;align-items:flex-start;padding:18px 20px 14px;background:linear-gradient(180deg,rgba(var(--accent-rgb),.10),transparent);border-bottom:1px solid var(--border);}
@@ -15643,6 +15649,7 @@ function render(){
   mzAnimateModal();   // a window that was just opened grows out of the button that was pressed (desktop)
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
   ordersArchiveCheckNeeded();   // the archived orders are downloaded only when a screen that shows them is open
+  if(_noaSug && (!document.activeElement || document.activeElement.id!==_noaSug.id)) noaSugHide();   // the box was rebuilt / left: its suggestions go
   noaCheck();   // a note that names a customer whose order is now on the Packing board pops up once
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
@@ -19297,6 +19304,88 @@ function orderNotesModal(){
     }
     if(t.hasAttribute('data-noa-done')){ nwToggleDone(t.getAttribute('data-noa-done')); if(!noaGroups().length){ state._noa = null; closeModal(); } return; }
   });
+})();
+
+/* ===================== Customer name suggestions while writing a note (owner, 2026-12-11: "when note creating at least suggest customer name") =====================
+   While typing in any place a note is written (the phone note box `#note-compose-text`, the desktop quick popup `#nq-quick`, the workspace quick add `#nw-quick`, the editor title `#nw-title` and details `#nw-body`) a small list under the box offers the customer names that start like the last words typed
+   (`noaSugFind`: the last 1-3 words as the START of a customer name, or the last word as the start of ANY word of a name, so "wind" offers "Fort Windshire"; spaces ignored, so "fortwind" does too). Names come from the Customers list plus the customer names on the orders this device holds (a role without the Customers page still gets them
+   from the orders), A-Z, max 6. Picking one (tap / click, Tab = the first one, arrow keys + Enter) replaces the typed fragment with the full name and a space; Escape or leaving the box hides the list. Enter still adds the note when no suggestion was chosen with the arrow keys. A UI aid only: nothing is saved, no new switch (it lives under `notes_access`).
+   Together with the Packing-board popup above, the name written here is the name `noaMatch` looks for. */
+function noaCustomerNames(){
+  const seen = new Map();
+  [...(state.customers||[]).map(c=>c.name), ...(state.orders||[]).map(o=>o.customer)].forEach(n=>{
+    const t = String(n||'').replace(/\s+/g,' ').trim(); if(t.length<2) return;
+    const k = t.toLowerCase(); if(!seen.has(k)) seen.set(k, t);
+  });
+  return [...seen.values()].sort((a,b)=>a.localeCompare(b));
+}
+function noaSugFind(pre){
+  const names = noaCustomerNames(); if(!names.length) return null;
+  const nrm = x=>String(x).toLowerCase().replace(/[^a-z0-9඀-෿]+/g,' ').trim();
+  const nosp = x=>nrm(x).replace(/ /g,'');
+  for(let n=3; n>=1; n--){
+    const m = new RegExp('(?:\\S+\\s+){'+(n-1)+'}\\S+$').exec(pre); if(!m) continue;
+    const frag = m[0], f = nrm(frag), fs = f.replace(/ /g,''); if(fs.length<3) continue;
+    const hit = names.filter(nm=>{ const a = nrm(nm); return a!==f && (a.startsWith(f) || (fs.length>=4 && nosp(nm).startsWith(fs) && nosp(nm)!==fs)); });
+    if(hit.length) return {start:m.index, frag, list:hit.slice(0,6)};
+  }
+  const m1 = /\S+$/.exec(pre);
+  if(m1){
+    const f = nrm(m1[0]);
+    if(f.length>=3 && !f.includes(' ')){
+      const hit = names.filter(nm=>nrm(nm).split(' ').some((w,i)=>i>0 && w.startsWith(f)));
+      if(hit.length) return {start:m1.index, frag:m1[0], list:hit.slice(0,6)};
+    }
+  }
+  return null;
+}
+const NOA_SUG_IDS = ['note-compose-text','nq-quick','nw-quick','nw-title','nw-body'];
+let _noaSug = null;   // {id, start, end, list, idx, armed}
+function noaSugHide(){ _noaSug = null; const e = document.getElementById('noa-sug'); if(e) e.remove(); }
+function noaSugDraw(el){
+  let box = document.getElementById('noa-sug');
+  if(!_noaSug){ if(box) box.remove(); return; }
+  if(!box){ box = document.createElement('div'); box.id = 'noa-sug'; box.className = 'noa-sug'; box.setAttribute('role','listbox'); document.body.appendChild(box); }
+  const r = el.getBoundingClientRect(), w = Math.min(Math.max(r.width, 220), 360);
+  box.innerHTML = '<div class="noa-sug-h">Customers</div>' + _noaSug.list.map((nm,i)=>`<button type="button" role="option" class="noa-sug-i${i===_noaSug.idx?' on':''}" data-noa-sug="${i}">${esc(nm)}</button>`).join('');
+  box.style.width = w + 'px'; box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  const h = box.offsetHeight, below = window.innerHeight - r.bottom;
+  box.style.top = (below > h + 12 ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+}
+function noaSugUpdate(el){
+  if(!el || !NOA_SUG_IDS.includes(el.id) || el.disabled || el.readOnly){ noaSugHide(); return; }
+  const caret = el.selectionStart == null ? el.value.length : el.selectionStart;
+  const f = noaSugFind(el.value.slice(0, caret));
+  if(!f){ noaSugHide(); return; }
+  _noaSug = {id:el.id, start:f.start, end:caret, list:f.list, idx:-1};
+  noaSugDraw(el);
+}
+function noaSugPick(i){
+  const g = _noaSug; if(!g) return; const el = document.getElementById(g.id), name = g.list[i]; if(!el || !name){ noaSugHide(); return; }
+  const post = el.value.slice(g.end), ins = name + (/^\s/.test(post) ? '' : ' ');
+  el.value = el.value.slice(0, g.start) + ins + post;
+  const pos = g.start + ins.length; try{ el.focus({preventScroll:true}); el.setSelectionRange(pos, pos); }catch(e){}
+  noaSugHide();
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+}
+(function noaSugBind(){
+  if(window.__noaSugBound) return; window.__noaSugBound = true;
+  document.addEventListener('input', e=>{ if(e.target && NOA_SUG_IDS.includes(e.target.id) && !e.isComposing) noaSugUpdate(e.target); });
+  document.addEventListener('keydown', e=>{
+    if(!_noaSug) return;
+    const k = e.key;
+    if(k==='Escape'){ noaSugHide(); return; }
+    if(k==='ArrowDown'||k==='ArrowUp'){ e.preventDefault(); e.stopPropagation(); const n = _noaSug.list.length; _noaSug.idx = k==='ArrowDown' ? (_noaSug.idx+1)%n : (_noaSug.idx<=0 ? n-1 : _noaSug.idx-1); const el = document.getElementById(_noaSug.id); if(el) noaSugDraw(el); return; }
+    if(k==='Tab' && !e.shiftKey){ e.preventDefault(); e.stopPropagation(); noaSugPick(Math.max(0, _noaSug.idx)); return; }
+    if(k==='Enter' && _noaSug.idx>=0){ e.preventDefault(); e.stopPropagation(); noaSugPick(_noaSug.idx); }
+  }, true);
+  document.addEventListener('pointerdown', e=>{
+    const b = e.target.closest && e.target.closest('[data-noa-sug]');
+    if(b){ e.preventDefault(); noaSugPick(Number(b.getAttribute('data-noa-sug'))); return; }
+    if(_noaSug && !(e.target.id && e.target.id===_noaSug.id)) noaSugHide();
+  }, true);
+  document.addEventListener('focusout', e=>{ if(_noaSug && e.target && e.target.id===_noaSug.id) setTimeout(()=>{ if(_noaSug && document.activeElement && document.activeElement.id!==_noaSug.id) noaSugHide(); }, 120); });
+  window.addEventListener('resize', noaSugHide);
 })();
 // Every popup window opens like the Notes workspace (owner, 2026-12-04: "all popup panel should open with like note"): on a DESKTOP the window grows out of the button / row that was pressed (transform-origin = the press point, scale .06 -> 1,
 // corners relax from round, a quick spring), the dim fades in. Plays ONLY on the render that opens the window (`_mzFresh`, the same "fresh open" test as `.reopen-noanim`), so a redraw never replays it. Only transform / opacity / border-radius move,

@@ -23,6 +23,9 @@ for(const vp of [{n:'desk',w:1280,h:900},{n:'phone',w:390,h:844}]){
  const w=await pg.evaluate(()=>({rows:document.querySelectorAll('.gfe-row').length,tags:[...new Set([...document.querySelectorAll('.gfe-tag')].map(x=>x.innerText))],firstOrig:document.querySelector('.gfe-orig').innerText.replace(/\s+/g,' ').trim(),siPh:document.querySelector('#gfe-si-1')?document.querySelector('#gfe-si-1').placeholder:'',overflowX:document.querySelector('.gfe-modal').scrollWidth>document.querySelector('.gfe-modal').clientWidth+1,secNoSi:(()=>{const r=[...document.querySelectorAll('.gfe-row.gfe-sec')];return r.length>0&&r.every(x=>!x.querySelector('[data-gfe="si"]'));})()}));
  check(vp.n+': every label / question / heading has a row (>= 16) with its kind tag, no sideways scroll', w.rows>=16 && w.tags.length===3 && !w.overflowX, w);
  check(vp.n+': headings have no Sinhala box (English only), a label row shows the built-in Sinhala as the hint', w.secNoSi && /[඀-෿]/.test(w.siPh), w.siPh);
+ // owner, 2026-12-11: the boxes are PRE-FILLED with the words in use (not empty with a grey hint)
+ const pf=await pg.evaluate(()=>{const rows=[...document.querySelectorAll('.gfe-row')];return {allEn:rows.every(r=>{const o=r.querySelector('.gfe-orig span').innerText.trim();return r.querySelector('[data-gfe="en"]').value===o;}),siFilled:rows.filter(r=>r.querySelector('[data-gfe="si"]')).some(r=>/[඀-෿]/.test(r.querySelector('[data-gfe="si"]').value))};});
+ check(vp.n+': English boxes already hold the current word and the Sinhala boxes the current Sinhala', pf.allEn && pf.siFilled, pf);
  // type new words
  const idxQ=await pg.evaluate(()=>[...document.querySelectorAll('.gfe-orig')].findIndex(x=>/overall quality of the product/.test(x.innerText)));
  await pg.fill('#gfe-en-'+idxQ,'How happy are you with the overall quality?');await pg.fill('#gfe-si-'+idxQ,'ගුණාත්මකභාවය ගැන කොතරම් සතුටුද?');

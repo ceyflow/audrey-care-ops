@@ -25039,8 +25039,8 @@ function gmpFormEditModal(defId){
     const o = gmpTxtOv(it.orig, bi) || {}, builtSi = GMP_SI[it.orig] || '';
     return `<div class="gfe-row${it.kind==='section'?' gfe-sec':''}">
       <div class="gfe-orig"><i>${i+1}</i><span>${esc(it.orig)}</span><em class="gfe-tag gfe-t-${it.kind}">${kindName[it.kind]}</em></div>
-      <label class="gfe-f"><span>English</span><input id="gfe-en-${i}" data-gfe-i="${i}" data-gfe="en" value="${escAttr(o.en||'')}" placeholder="${escAttr(it.orig)}" autocomplete="off"></label>
-      ${it.kind==='section' ? '' : `<label class="gfe-f"><span>සිංහල</span><input id="gfe-si-${i}" data-gfe-i="${i}" data-gfe="si" value="${escAttr(o.si||'')}" placeholder="${escAttr(builtSi||'Sinhala')}" autocomplete="off" lang="si"></label>`}
+      <label class="gfe-f"><span>English</span><input id="gfe-en-${i}" data-gfe-i="${i}" data-gfe="en" value="${escAttr(o.en||it.orig)}" placeholder="${escAttr(it.orig)}" autocomplete="off"></label>
+      ${it.kind==='section' ? '' : `<label class="gfe-f"><span>සිංහල</span><input id="gfe-si-${i}" data-gfe-i="${i}" data-gfe="si" value="${escAttr(o.si||builtSi)}" placeholder="${escAttr(builtSi||'Sinhala')}" autocomplete="off" lang="si"></label>`}
     </div>`;
   }).join('');
   const changed = Object.keys(state.gmpFormTexts||{}).filter(k=>k.indexOf(bi+'|')===0).length;
@@ -25049,7 +25049,7 @@ function gmpFormEditModal(defId){
     <div class="modal gf-modal gfe-modal" style="max-width:760px;max-height:92vh;overflow-y:auto;">
       <div class="gf-band"><div class="gf-kick">Edit form</div><h2>${esc(def.name)}</h2></div>
       <form id="form-gmp-formedit" data-def="${defId}">
-        <p class="gfe-hint">Type your own words in the boxes. The grey text in a box is the word in use now; leave a box empty to keep it. Saved entries keep their answers; only the wording of the form (and its prints) changes.</p>
+        <p class="gfe-hint">Every box shows the word in use now: change the ones you want. A word you leave as it is (or clear) stays the built-in one. Saved entries keep their answers; only the wording of the form (and its prints) changes.</p>
         ${rows}
         <div class="modal-actions gf-foot">
           ${changed ? `<button type="button" class="btn btn-danger" id="btn-gmp-formedit-reset" style="margin-right:auto;">Reset all to the original words</button>` : ''}

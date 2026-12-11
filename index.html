@@ -4930,10 +4930,33 @@ html{ visibility:hidden; }
   .pdfr-x{border:0;background:none;min-height:44px;font:inherit;font-size:16px;color:var(--muted);}
   /* The off-screen sidebar (phone / small tablet, translateX(-100%)) still cast its blue shadow onto the left edge of the screen: a shady strip next to the header (owner, 2026-12-10: "header is shady has a gradient"). Only the OPEN menu gets a shadow now. */
   @media (max-width:880px){ .shell .sidebar:not(.open){box-shadow:none !important;} .shell .sidebar.open{box-shadow:8px 0 36px rgba(var(--shadow-rgb),.22);} }
+  /* Customer notes -> popup on the Packing board (noaCheck) */
+  .noa-modal{max-width:560px;width:100%;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:min(86vh,720px);}
+  .noa-head{display:flex;gap:12px;align-items:flex-start;padding:18px 20px 14px;background:linear-gradient(180deg,rgba(var(--accent-rgb),.10),transparent);border-bottom:1px solid var(--border);}
+  .noa-head h2{margin:0;font-size:17px;font-weight:800;line-height:1.25;}
+  .noa-head p{margin:3px 0 0;font-size:12.5px;color:var(--muted);}
+  .noa-bell{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-dark,#1E40AF);color:#fff;box-shadow:var(--sh-1);}
+  .noa-bell svg{width:22px;height:22px;}
+  .noa-list{overflow-y:auto;padding:14px 20px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain;}
+  .noa-order{border:1px solid var(--border);border-radius:16px;padding:12px;background:#fff;box-shadow:var(--sh-1);}
+  .noa-oh{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .noa-ot{min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .noa-ot b{font-size:15.5px;font-weight:800;}
+  .noa-ot span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .noa-note{border-left:4px solid var(--nc,var(--accent));background:rgba(var(--accent-rgb),.05);border-radius:10px;padding:10px 12px;margin-top:8px;}
+  .noa-nt{font-size:14.5px;font-weight:700;white-space:pre-wrap;word-break:break-word;}
+  .noa-nb{font-size:13.5px;margin-top:4px;white-space:pre-wrap;word-break:break-word;}
+  .noa-cl{margin:6px 0 0;padding-left:18px;font-size:13px;} .noa-cl li.d{text-decoration:line-through;color:var(--muted);}
+  .noa-nf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:11.5px;color:var(--muted);} .noa-sp{flex:1;}
+  .noa-btn{border:1px solid var(--border);background:#fff;color:var(--text,#1B2A55);border-radius:10px;padding:7px 12px;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;gap:5px;align-items:center;min-height:34px;}
+  .noa-btn svg{width:14px;height:14px;} .noa-btn.ok{background:#E6F6EE;border-color:#BFE6D1;color:#0A7A4B;} .noa-btn:not(.g):not(.ok){background:var(--accent-dark,#1E40AF);border-color:transparent;color:#fff;}
+  .noa-foot{padding:12px 20px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;}
+  .noa-empty{color:var(--muted);text-align:center;margin:12px 0;}
+  @media (max-width:760px){ .noa-modal{max-height:82vh;} .noa-head{padding:16px 16px 12px;} .noa-list{padding:12px 14px;} .noa-oh{flex-wrap:wrap;} }
   /* Phone home: search bar, "Go to" tiles, urgency banner. Hidden on a PC (the sidebar and the header cover this there). */
   .gs-bar,.gs-mid{display:none;}
   @media (max-width:760px){
-    .gs-bar{display:flex;align-items:center;gap:10px;width:100%;height:48px;margin:0 0 12px;padding:0 14px;border:1px solid rgba(var(--shadow-rgb),.08);border-radius:14px;background:#fff;color:#7A8499;font:inherit;font-size:15px;text-align:left;box-shadow:var(--sh-1);}
+  .gs-bar{display:flex;align-items:center;gap:10px;width:100%;height:48px;margin:0 0 12px;padding:0 14px;border:1px solid rgba(var(--shadow-rgb),.08);border-radius:14px;background:#fff;color:#7A8499;font:inherit;font-size:15px;text-align:left;box-shadow:var(--sh-1);}
     .gs-bar svg{width:21px;height:21px;flex:0 0 auto;stroke:currentColor;}
     .gs-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .gs-mid{display:block;min-width:0;max-width:100%;}   /* min-width:0: the tile row scrolls sideways INSIDE this box; without it a role with many pages made the whole grid column wider than the phone */
@@ -7262,6 +7285,7 @@ const PERMISSION_REGISTRY = [
   {dept:'notes', deptLabel:'Notes & reminders', id:'notes_access', label:'Can use the personal notes & reminders widget'},
   {dept:'notes', deptLabel:'Notes & reminders', id:'notes_assign', label:'Assign a note to a colleague'},
   {dept:'notes', deptLabel:'Notes & reminders', id:'notes_attach', label:'Add photos to a note'},
+  {dept:'notes', deptLabel:'Notes & reminders', id:'notes_order_alert', label:'Get a popup on the Packing board with my notes about a customer when that customer\'s order is there'},
 ];
 /* ===================== DEFAULTS for permissions added after a role was saved (owner, 2026-11-22: "add every possibility of setting feature to the settings ... so no need to ask from you") =====================
    A saved role never holds a key that did not exist when it was last saved, and "absent" used to mean OFF. Every permission that was SPLIT out of a bigger one, or that used to be hard-coded to Admin / Sub Admin, therefore has a DEFAULT used only while
@@ -7283,7 +7307,7 @@ const PERMISSION_DEFAULTS = {};
   roles(AS, ['gmp_sheets_manage','orders_announce','orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
   roles(AS, ['blending_move_stage','blending_approve_qc']);   // owner, 2026-12-09: only Admin + Sub Admin approve a QC stage and move a batch to another stage (switchable per role in User role permission)
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
-  inh('notes_access', ['notes_assign','notes_attach']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
+  inh('notes_access', ['notes_assign','notes_attach','notes_order_alert']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
   PERMISSION_DEFAULTS.amenity_view = {page:'orders'}; PERMISSION_DEFAULTS.amenity_edit = {page:'orders'}; PERMISSION_DEFAULTS.amenity_print = {page:'orders'}; PERMISSION_DEFAULTS.amenity_names = {inherit:'amenity_edit'};   // Counts -> Amenity Count (2026-12-10): whoever has the Packing board page (switchable per role)
   PERMISSION_DEFAULTS.gmp_print_reports = {page:'gmp'};   // whoever can open Documents can print the monthly reports (nobody loses anything)
@@ -15559,6 +15583,7 @@ function render(){
   mzAnimateModal();   // a window that was just opened grows out of the button that was pressed (desktop)
   navCommit();   // a new screen = a new browser history step (see navSnapshot)
   ordersArchiveCheckNeeded();   // the archived orders are downloaded only when a screen that shows them is open
+  noaCheck();   // a note that names a customer whose order is now on the Packing board pops up once
 }
 // Renders normally, unless the user currently has a text field focused inside an open modal or
 // drawer (e.g. typing in the order edit form) — a background update (a teammate moving a
@@ -19090,6 +19115,122 @@ function nwAlertAction(act){
   }
   else if(act==='order'){ const n = (state.personalNotes||[]).find(x=>x.id===id); render(); if(n && n.link && n.link.id) c2OpenOrder(n.link.id); }
 }
+
+/* ===================== Customer notes -> popup on the Packing board (owner, 2026-12-11: "we create notes mentioning a customer's name about their orders ... when that customer's order is received and we enter the Packing department, a popup should show the relevant note") =====================
+   WHEN: `noaCheck()` (end of every `render()`) looks at the OPEN orders (not archived, not yet picked up) and at MY open notes (`ownNotes()`: mine + shared with me, not done). While the person is on the Packing board (state.page 'orders', not the Archive / Counts views) and no other window is open,
+   every (note, order) pair that matches and was never shown on THIS device opens the window `ordernotes` (`orderNotesModal`) once. A pair is remembered in localStorage `audrey_note_order_seen` (`noaMarkSeen`), so a reload or a redraw never repeats it; a NEW order from the same customer is a new pair and pops up again.
+   MATCH (`noaMatch`): the note is linked to the order (`n.link.id`), or the note text / body / checklist names the customer as whole words: the full customer name, its first two words (>= 6 letters), the Customers list short name (>= 3 letters), or a one-word name (>= 4 letters). Case, punctuation and extra spaces are ignored.
+   The window is a viewer (NOT a form): an outside click closes it, Got it closes it. Per note: Open order, Open note, Note done (instant, `nwToggleDone`). PERMISSION `notes_order_alert` (Notes & reminders; default = whatever `notes_access` says, so nobody lost or gained anything and no live role write is needed). Nothing is saved to the shared data. */
+const NOA_KEY = 'audrey_note_order_seen';
+function noaSeen(){ try{ const m = JSON.parse(localStorage.getItem(NOA_KEY)||'{}'); return (m && typeof m==='object') ? m : {}; }catch(e){ return {}; } }
+function noaMarkSeen(pairs){
+  const m = noaSeen(), now = Date.now();
+  pairs.forEach(p=>{ m[p.noteId+'|'+p.orderId] = now; });
+  const keys = Object.keys(m);
+  if(keys.length > 500) keys.sort((a,b)=>m[a]-m[b]).slice(0, keys.length-400).forEach(k=>{ delete m[k]; });
+  try{ localStorage.setItem(NOA_KEY, JSON.stringify(m)); }catch(e){}
+}
+function noaNorm(x){ return ' ' + String(x||'').toLowerCase().replace(/<br\s*\/?>/g,' ').replace(/[^a-z0-9඀-෿]+/g,' ').trim() + ' '; }
+function noaNoteText(n){ return [n.text, ...nwList(n).map(c=>c.text)].join(' '); }
+function noaOrderKeys(o){
+  const keys = new Set(), nm = noaNorm(o.customer).trim();
+  if(!nm) return [];
+  keys.add(nm);
+  const w = nm.split(' ');
+  if(w.length>=2 && (w[0]+w[1]).length>=6) keys.add(w[0]+' '+w[1]);
+  if(w.length===1 && nm.length>=4) keys.add(nm);
+  const c = (state.customers||[]).find(x=>noaNorm(x.name).trim()===nm);
+  if(c && c.shortName){ const sn = noaNorm(c.shortName).trim(); if(sn.length>=3) keys.add(sn); }
+  return [...keys];
+}
+function noaMatch(n, o, keysCache){
+  if(n.link && n.link.id===o.id) return true;
+  const t = noaNorm(noaNoteText(n));
+  const keys = keysCache || noaOrderKeys(o);
+  return keys.some(k=>t.indexOf(' '+k+' ')>=0);
+}
+function noaPairs(onlyUnseen){
+  const notes = ownNotes().filter(n=>!n.done);
+  if(!notes.length) return [];
+  const seen = onlyUnseen ? noaSeen() : {}, out = [];
+  (state.orders||[]).forEach(o=>{
+    if(o.archived || o.stage>=STAGES.length-1) return;
+    const keys = noaOrderKeys(o);
+    notes.forEach(n=>{ if(!seen[n.id+'|'+o.id] && noaMatch(n, o, keys)) out.push({noteId:n.id, orderId:o.id}); });
+  });
+  return out;
+}
+let _noaTimer = 0;
+function noaCheck(){
+  if(_noaTimer || !state.session || state.modal || state.trackMode || state.page!=='orders') return;
+  if(state.ordersView==='archive' || state.ordersView==='counts') return;
+  if(!can('notes_access') || !can('notes_order_alert')) return;
+  if(!(state.personalNotes||[]).length || !(state.orders||[]).length) return;
+  if(!noaPairs(true).length) return;
+  _noaTimer = setTimeout(()=>{
+    _noaTimer = 0;
+    if(!state.session || state.modal || state.page!=='orders' || state.ordersView==='archive' || state.ordersView==='counts') return;
+    const pairs = noaPairs(true); if(!pairs.length) return;
+    noaMarkSeen(pairs);
+    state._noa = {pairs};
+    openModal('ordernotes');
+  }, 350);
+}
+function noaGroups(){
+  const a = state._noa; if(!a) return [];
+  const by = new Map();
+  a.pairs.forEach(p=>{
+    const o = (state.orders||[]).find(x=>x.id===p.orderId), n = (state.personalNotes||[]).find(x=>x.id===p.noteId);
+    if(!o || !n || n.done) return;
+    if(!by.has(o.id)) by.set(o.id, {o, notes:[]});
+    by.get(o.id).notes.push(n);
+  });
+  return [...by.values()];
+}
+function orderNotesModal(){
+  const groups = noaGroups(), me = state.session.name;
+  const nNotes = new Set(groups.flatMap(g=>g.notes.map(n=>n.id))).size;
+  const body = groups.map(g=>{
+    const o = g.o, prod = stripTags(o.product||'').split(/\n/)[0].trim();
+    return `<section class="noa-order">
+      <div class="noa-oh"><div class="noa-ot"><b>${esc(o.customer||'Customer')}</b><span>${o.orderNumber?'#'+esc(o.orderNumber)+' · ':''}${esc(orderStageLabel(o))}${prod?' · '+esc(prod.length>60?prod.slice(0,58)+'…':prod):''}</span></div>
+        <button type="button" class="noa-btn" data-noa-order="${escAttr(o.id)}">Open order</button></div>
+      ${g.notes.map(n=>{ const cl = nwList(n), title = nwTitle(n), rest = nwBody(n);
+        return `<div class="noa-note" style="--nc:${escAttr(nwBarColor(n))}">
+          <div class="noa-nt">${esc(title)||'(note)'}</div>
+          ${rest?`<div class="noa-nb">${esc(rest)}</div>`:''}
+          ${cl.length?`<ul class="noa-cl">${cl.map(c=>`<li class="${c.done?'d':''}">${esc(c.text)}</li>`).join('')}</ul>`:''}
+          <div class="noa-nf"><span>${n.ownerName===me?'Your note':'From '+esc(n.ownerName)} · ${esc(formatNoteWhen(n.createdAt))}</span><span class="noa-sp"></span>
+            <button type="button" class="noa-btn g" data-noa-note="${escAttr(n.id)}">Open note</button>
+            <button type="button" class="noa-btn ok" data-noa-done="${escAttr(n.id)}">${icon('check')} Note done</button></div>
+        </div>`; }).join('')}
+    </section>`;
+  }).join('');
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal noa-modal" role="dialog" aria-label="Notes about customers on the board">
+      <div class="noa-head"><span class="noa-bell">${icon('bell')}</span><div><h2>${nNotes===1?'A note about this order':nNotes+' notes about orders on the board'}</h2><p>${nNotes===1?'This note names':'These notes name'} ${groups.length===1?'a customer':'customers'} whose ${groups.length===1?'order is':'orders are'} in Packing now.</p></div></div>
+      <div class="noa-list">${body||'<p class="noa-empty">Nothing left to show.</p>'}</div>
+      <div class="noa-foot"><button type="button" class="btn btn-primary" data-noa-close>Got it</button></div>
+    </div>
+  </div>`;
+}
+(function noaBind(){
+  if(window.__noaBound) return; window.__noaBound = true;
+  document.addEventListener('click', e=>{
+    const t = e.target.closest && e.target.closest('[data-noa-close],[data-noa-order],[data-noa-note],[data-noa-done]');
+    if(!t) return;
+    if(t.hasAttribute('data-noa-close')){ state._noa = null; closeModal(); return; }
+    if(t.hasAttribute('data-noa-order')){ const id = t.getAttribute('data-noa-order'); state._noa = null; c2OpenOrder(id); return; }
+    if(t.hasAttribute('data-noa-note')){
+      const id = t.getAttribute('data-noa-note'); state._noa = null; state.modal = null;
+      if(nwDesktop()){ const s = nwS(); s.open = true; state._notesFabOpen = false; if(state._nq) state._nq.open = false; render(); nwOpenNote(id); }
+      else { state._notesFabOpen = true; state._notesFabFresh = true; render(); }
+      return;
+    }
+    if(t.hasAttribute('data-noa-done')){ nwToggleDone(t.getAttribute('data-noa-done')); if(!noaGroups().length){ state._noa = null; closeModal(); } return; }
+  });
+})();
 // Every popup window opens like the Notes workspace (owner, 2026-12-04: "all popup panel should open with like note"): on a DESKTOP the window grows out of the button / row that was pressed (transform-origin = the press point, scale .06 -> 1,
 // corners relax from round, a quick spring), the dim fades in. Plays ONLY on the render that opens the window (`_mzFresh`, the same "fresh open" test as `.reopen-noanim`), so a redraw never replays it. Only transform / opacity / border-radius move,
 // 0.5 s once; phones keep their bottom sheet, reduced motion = no animation. The press point comes from a capturing pointerdown / Enter / Space listener (`__mzPointer`, valid for 2 s).
@@ -31610,6 +31751,7 @@ function renderModal(){
   if(type==='boxcount') return boxCountModal();
   if(type==='announce') return announceModal();
   if(type==='gsearch') return gsearchModal();
+  if(type==='ordernotes') return orderNotesModal();
   if(type==='editattendance') return editAttendanceModal(id);
   if(type==='attendancecapture') return attendanceCaptureModal();
   if(type==='attabsent') return attendanceAbsentModal();

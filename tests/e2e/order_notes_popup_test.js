@@ -67,6 +67,11 @@ for(const [W,H,touch] of [[1280,800,false],[390,844,true]]){
  // archive view = no popup
  await pg.evaluate(()=>{state.userRoles[0].permissions.notes_order_alert=true;state.ordersView='archive';render();});await pg.waitForTimeout(900);
  check(`${W}: no popup in the Archive view`, await pg.evaluate(()=>state.modal===null));
+ // typed without the space / only the first word of a longer name (owner, 2026-12-11: note "Fortwindshire", customer "Fort Windshire")
+ const m=await pg.evaluate(()=>{const o=(c)=>({id:'X',customer:c,stage:0});const n=(t)=>({id:'Z',ownerName:'Nimal',text:t});
+   return {a:noaMatch(n('Fortwindshire needs 5 extra soaps'),o('Fort Windshire')), b:noaMatch(n('fort windshire: call first'),o('Fort Windshire')), c:noaMatch(n('Fortwindshire hotel note'),o('Fortwindshire Boutique Hotel')), d:noaMatch(n('Hotel order tomorrow'),o('Hotel Sunshine')), e:noaMatch(n('Fort Wellington'),o('Fort Windshire')), f:noaMatch(n('Private jobs'),o('Private Limited Co'))};});
+ check(`${W}: "Fortwindshire" (no space) matches the customer "Fort Windshire"`, m.a&&m.b, m);
+ check(`${W}: first word of a longer customer name matches, generic words and other names do not`, m.c&&!m.d&&!m.e&&!m.f, m);
  check(`${W}: no page errors`, errs.length===0, errs);
  await ctx.close();
 }

@@ -1570,6 +1570,32 @@ html{ visibility:hidden; }
   .nq-send{width:32px;height:32px;border:0;border-radius:50%;background:var(--nw-b);color:#fff;display:grid;place-items:center;padding:0;flex:none;}.nq-send:hover{filter:brightness(1.07);}.nq-send:active{transform:scale(.92);}
   .nq-chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;}.nq-chips::-webkit-scrollbar{display:none;}
   .nq-chips .nw-chip{flex:none;height:30px;}
+  /* Quick popup: Inbox rows + Up next card (nqItemHtml / nqFocusHtml) */
+  .nq-pop .nq-list{padding:4px 12px 8px;}
+  .nq-pop .nq-list .nw-sec{padding:12px 6px 4px;}
+  .nq-focus{background:linear-gradient(160deg,#F4F7FF,#E7EEFF);border:1px solid #D6E0FA;border-radius:18px;padding:14px;margin:8px 0 4px;cursor:pointer;}
+  .nq-focus small{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--nw-b);}
+  .nq-ft{font-size:17px;font-weight:800;margin-top:4px;line-height:1.25;letter-spacing:-.01em;word-break:break-word;}
+  .nq-fm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;}
+  .nq-facts{display:flex;gap:8px;margin-top:12px;}
+  .nq-fb{flex:1;min-height:42px;border:1px solid #D0DAF3;background:#fff;border-radius:12px;font-weight:700;font-size:13.5px;color:#3C4C75;display:inline-flex;gap:6px;align-items:center;justify-content:center;}
+  .nq-fb svg{width:15px;height:15px;}.nq-fb:hover{background:#F6F9FF;}.nq-fb.pri{background:var(--nw-b);border-color:var(--nw-b);color:#fff;}.nq-fb.pri:hover{filter:brightness(1.06);}
+  .nq-inb{border-bottom:1px solid #F0F3FA;cursor:pointer;border-radius:12px;}
+  .nq-inb:hover{background:#F8FAFE;}
+  .nq-inb-row{display:flex;align-items:center;gap:12px;padding:10px 6px;}
+  .nq-ic{width:38px;height:38px;border-radius:12px;background:var(--nw-bs);color:var(--nw-b);display:grid;place-items:center;flex:none;}.nq-ic svg{width:18px;height:18px;}
+  .nq-inb.o .nq-ic{background:var(--nw-rs);color:var(--nw-red);}.nq-inb.dn .nq-ic{background:var(--nw-gs);color:var(--nw-gr);}
+  .nq-tx{flex:1;min-width:0;}.nq-t{font-size:14px;font-weight:700;line-height:1.3;word-break:break-word;}.nq-inb.dn .nq-t{text-decoration:line-through;color:var(--nw-mu);}
+  .nq-s{font-size:12px;color:var(--nw-mu);margin-top:2px;}.nq-inb.o .nq-s{color:var(--nw-red);font-weight:600;}
+  .nq-hi{margin-left:6px;font-size:10.5px;font-weight:800;background:var(--nw-rs);color:var(--nw-red);padding:2px 7px;border-radius:99px;text-decoration:none;vertical-align:1px;}
+  .nq-ac{display:flex;gap:6px;flex:none;}
+  .nq-ab{width:36px;height:36px;border-radius:10px;border:1px solid #DCE3F2;background:#fff;color:#5A6A8C;display:grid;place-items:center;padding:0;}.nq-ab svg{width:16px;height:16px;}
+  .nq-ab:hover{background:#F3F6FD;}.nq-ab.on{background:#E7EEFF;border-color:#BFD0F7;color:var(--nw-b);}
+  .nq-ab.ok{background:var(--nw-gs);border-color:#BFE6D1;color:#0A7A4B;}.nq-ab.ok:hover{filter:brightness(.97);}
+  .nq-snz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 6px 10px 56px;}
+  .nq-focus .nq-snz{padding:10px 0 0;}
+  .nq-snz span{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--nw-mu);margin-right:2px;}
+  .nq-snz button{border:1px solid #D0DAF3;background:#fff;border-radius:99px;padding:7px 12px;font-weight:700;font-size:12.5px;color:#3C4C75;min-height:34px;}.nq-snz button:hover{background:#EEF3FF;border-color:#A9BFF2;}
   .nq-backdrop{position:fixed;inset:0;z-index:46;background:transparent;}
   @media (prefers-reduced-motion:no-preference){
     .nq-pop.nq-anim{animation:nq-in .26s cubic-bezier(.2,.8,.3,1) both;transform-origin:calc(100% - 28px) 100%;}
@@ -18602,12 +18628,45 @@ function nqTabLists(){
   return {overdue:b('overdue'), today:b('today'), tomorrow:b('tomorrow'), later:b('later'), none:b('none'),
           done:all.filter(n=>n.done).sort((x,y)=>String(y.doneAt||'').localeCompare(String(x.doneAt||'')))};
 }
+/* Quick popup look = "Inbox + actions" with the "Up next" card on top (owner picked designs 10 + 7 of 10 image previews, 2026-12-11: "No 10 design and this combine"): the next note to do is a big card with Done / Snooze, every other note is an inbox row (icon tile, title, one line of time, a Snooze and a Done button on the right). Snooze opens a small row of 10 min / 1 hour / Tomorrow 9 AM under the note (`state._nq.snoozeFor`). */
+const NQ_IC = {
+  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg>',
+  chk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg>',
+  zz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h6L5 14h6M13 12h6l-6 8h6"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg>'
+};
+function nqCanSnooze(n){ return !n.done && n.ownerName===state.session.name; }
+function nqSubText(n){
+  if(n.done) return 'Done' + (n.doneAt ? ' ' + new Date(n.doneAt).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}) : '');
+  const base = n.remindAt ? (nwBucket(n)==='overdue' ? nwWhenText(n) : formatNoteWhen(n.remindAt)) : 'No date';
+  return base + (n.repeat ? ' · ' + (NW_REPEAT[n.repeat]||'repeats').toLowerCase() : '') + (n.ownerName!==state.session.name ? ' · from ' + n.ownerName : '');
+}
+function nqSnoozeRow(n){
+  const q = nqS(); if(q.snoozeFor!==n.id || !nqCanSnooze(n)) return '';
+  return `<div class="nq-snz" role="group" aria-label="Snooze"><span>Snooze</span><button type="button" data-nq-snz="10" data-nq-id="${escAttr(n.id)}">10 min</button><button type="button" data-nq-snz="60" data-nq-id="${escAttr(n.id)}">1 hour</button><button type="button" data-nq-snz="tom" data-nq-id="${escAttr(n.id)}">Tomorrow 9 AM</button></div>`;
+}
 function nqItemHtml(n, fade){
-  return `<div class="nw-it ${n.done?'dn':''} ${fade?'nq-fade':''}" data-nq-open="${escAttr(n.id)}" role="button" tabindex="0">
-    <span class="nw-bar2" style="background:${nwBarColor(n)}"></span>
-    <button type="button" class="nw-chk ${n.done?'d':''}" data-nq-toggle="${escAttr(n.id)}" aria-label="${n.done?'Mark as not done':'Mark as done'}">${n.done?icon('check'):''}</button>
-    <div class="nw-it-tx"><div class="nw-t">${esc(nwTitle(n))||'(no title)'}</div><div class="nw-m">${nwPillsHtml(n)}</div></div>
-    ${n.pinned?`<span class="nw-pinmark" title="Pinned">${icon('pin')}</span>`:''}
+  const over = !n.done && nwBucket(n)==='overdue', ic = n.repeat ? NQ_IC.rep : (nwList(n).length ? NQ_IC.chk : NQ_IC.bell);
+  const sn = nqCanSnooze(n);
+  return `<div class="nq-inb ${over?'o':''} ${n.done?'dn':''} ${fade?'nq-fade':''}" data-nq-open="${escAttr(n.id)}" role="button" tabindex="0">
+    <div class="nq-inb-row">
+      <span class="nq-ic">${ic}</span>
+      <div class="nq-tx"><div class="nq-t">${esc(nwTitle(n))||'(no title)'}${n.priority==='high'&&!n.done?'<s class="nq-hi">High</s>':''}</div><div class="nq-s">${esc(nqSubText(n))}</div></div>
+      <div class="nq-ac">${sn?`<button type="button" class="nq-ab ${state._nq.snoozeFor===n.id?'on':''}" data-nq-snzopen="${escAttr(n.id)}" aria-label="Snooze" title="Snooze">${NQ_IC.zz}</button>`:''}
+        <button type="button" class="nq-ab ok" data-nq-toggle="${escAttr(n.id)}" aria-label="${n.done?'Mark as not done':'Mark as done'}" title="${n.done?'Reopen':'Done'}">${n.done?NQ_IC.undo:NQ_IC.ok}</button></div>
+    </div>${nqSnoozeRow(n)}
+  </div>`;
+}
+function nqFocusHtml(n, kicker){
+  const sn = nqCanSnooze(n);
+  return `<div class="nq-focus" data-nq-open="${escAttr(n.id)}" role="button" tabindex="0">
+    <small>${esc(kicker)}</small>
+    <div class="nq-ft">${esc(nwTitle(n))||'(no title)'}</div>
+    <div class="nq-fm">${nwPillsHtml(n)}</div>
+    <div class="nq-facts"><button type="button" class="nq-fb pri" data-nq-toggle="${escAttr(n.id)}">${NQ_IC.ok} Done</button>${sn?`<button type="button" class="nq-fb" data-nq-snzopen="${escAttr(n.id)}">${NQ_IC.zz} Snooze</button>`:''}</div>
+    ${nqSnoozeRow(n)}
   </div>`;
 }
 function renderNotesQuick(){
@@ -18626,7 +18685,9 @@ function renderNotesQuick(){
     body = sec('Tomorrow', L.tomorrow) + sec('Later', L.later) + sec('No date', L.none);
     if(!body) body = `<div class="nw-empty">${icon('calendar')}<div>Nothing coming up. Add a note below.</div></div>`;
   } else {
-    body = sec('Overdue', L.overdue, 'red') + sec('Today', L.today) + sec('Tomorrow', L.tomorrow.slice(0,3), '', true);
+    const focus = L.today[0] || L.overdue[0] || null;
+    const focusHtml = focus ? nqFocusHtml(focus, 'UP NEXT · ' + (L.today[0] ? 'TODAY' : 'OVERDUE')) : '';
+    body = focusHtml + sec('Overdue', L.overdue.filter(x=>x!==focus), 'red') + sec('Today', L.today.filter(x=>x!==focus)) + sec('Tomorrow', L.tomorrow.slice(0,3), '', true);
     if(!cToday && !L.tomorrow.length) body = `<div class="nw-empty">${icon('check')}<div>All caught up. Add a note below.</div></div>`;
     else if(!cToday) body = `<div class="nw-empty" style="padding:26px 30px 14px">${icon('check')}<div>Nothing due today.</div></div>` + body;
   }
@@ -18692,12 +18753,14 @@ function nqAttach(){
   const q = state._nq; if(!q || !q.open || !document.getElementById('nq-pop')) return;
   const g = id=>document.getElementById(id), root = g('nq-pop');
   const on = (sel, ev, fn)=>root.querySelectorAll(sel).forEach(el=>el.addEventListener(ev, fn));
-  if(g('nq-close')) g('nq-close').onclick = ()=>{ q.quickText = (g('nq-quick')||{}).value || q.quickText; q.open = false; render(); };
+  if(g('nq-close')) g('nq-close').onclick = ()=>{ q.quickText = (g('nq-quick')||{}).value || q.quickText; q.open = false; q.snoozeFor = null; render(); };
   if(g('nq-open-ws')) g('nq-open-ws').onclick = e=>{ q.quickText = (g('nq-quick')||{}).value || ''; nqOpenWorkspace(e); };
-  on('[data-nq-tab]','click', e=>{ q.quickText = (g('nq-quick')||{}).value || ''; q.tab = e.currentTarget.dataset.nqTab; render(); });
+  on('[data-nq-tab]','click', e=>{ q.quickText = (g('nq-quick')||{}).value || ''; q.tab = e.currentTarget.dataset.nqTab; q.snoozeFor = null; render(); });
   on('[data-nq-more]','click', ()=>{ q.showAllDone = true; render(); });
-  on('[data-nq-open]','click', e=>{ if(e.target.closest('[data-nq-toggle]')) return; nqOpenWorkspace({currentTarget:g('nq-open-ws')}, e.currentTarget.dataset.nqOpen); });
+  on('[data-nq-open]','click', e=>{ if(e.target.closest('[data-nq-toggle],[data-nq-snzopen],[data-nq-snz]')) return; nqOpenWorkspace({currentTarget:g('nq-open-ws')}, e.currentTarget.dataset.nqOpen); });
   on('[data-nq-open]','keydown', e=>{ if(e.key==='Enter' && !e.target.closest('input,button')) nqOpenWorkspace({currentTarget:g('nq-open-ws')}, e.currentTarget.dataset.nqOpen); });
+  on('[data-nq-snzopen]','click', e=>{ e.stopPropagation(); q.quickText = (g('nq-quick')||{}).value || ''; const id = e.currentTarget.dataset.nqSnzopen; q.snoozeFor = q.snoozeFor===id ? null : id; render(); });
+  on('[data-nq-snz]','click', e=>{ e.stopPropagation(); q.quickText = (g('nq-quick')||{}).value || ''; const id = e.currentTarget.dataset.nqId, k = e.currentTarget.dataset.nqSnz; q.snoozeFor = null; nwSnooze(id, k); });
   on('[data-nq-toggle]','click', e=>{ e.stopPropagation(); q.quickText = (g('nq-quick')||{}).value || ''; nwToggleDone(e.currentTarget.dataset.nqToggle); });
   if(g('nq-quick')){
     g('nq-quick').addEventListener('input', e=>{ q.quickText = e.target.value; });

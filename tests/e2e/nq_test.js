@@ -30,13 +30,19 @@ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerL
  check('desktop bell opens the small popup first (not the workspace)',r0.pop&&!r0.ws&&!r0.oldPop,r0);
  check('header: title, Open workspace, X',r0.title==='Notes & Reminders'&&r0.ow&&r0.x,r0);
  check('tabs Today 2 (overdue+today) / Upcoming 2 / Done 1',/Today\s*2/.test(r0.tabs[0])&&/Upcoming\s*2/.test(r0.tabs[1])&&/Done\s*1/.test(r0.tabs[2]),r0.tabs);
- check('Overdue + Today + faded Tomorrow groups on Today tab',/overdue/i.test(r0.secs.join("|"))&&/today/i.test(r0.secs.join("|"))&&/tomorrow/i.test(r0.secs.join("|")),r0.secs);
+ check('Overdue + faded Tomorrow groups on Today tab, the next Today note is the Up next card',/overdue/i.test(r0.secs.join("|"))&&/tomorrow/i.test(r0.secs.join("|"))&&await q(()=>{const f=document.querySelector('#nq-pop .nq-focus');return !!f&&/UP NEXT/.test(f.innerText)&&f.dataset.nqOpen==='N2'&&!document.querySelector('#nq-pop .nq-inb[data-nq-open="N2"]')}),r0.secs);
  check('quick add chips Today / Tomorrow / Time / Priority / List',r0.chips.join('|').match(/Today.*Tomorrow.*Time.*Priority.*List/s),r0.chips);
  await pg.screenshot({path:'nqout/1-popup.png'});
  // entrance only once
  const a1=await q(()=>document.getElementById('nq-pop').classList.contains('nq-anim'));
  await q(()=>render());const a2=await q(()=>document.getElementById('nq-pop').classList.contains('nq-anim'));
  check('entrance animation only on the opening render',a1===true&&a2===false,[a1,a2]);
+ check('Up next card has Done and Snooze; inbox rows have a Snooze and a Done button',await q(()=>{const f=document.querySelector('#nq-pop .nq-focus');const r=document.querySelector('#nq-pop .nq-inb[data-nq-open="N1"]');return /Done/.test(f.innerText)&&/Snooze/.test(f.innerText)&&!!r.querySelector('[data-nq-snzopen]')&&!!r.querySelector('[data-nq-toggle]')&&!!r.querySelector('.nq-ic')}));
+ await q(()=>document.querySelector('#nq-pop .nq-inb[data-nq-open="N1"] [data-nq-snzopen]').click());await pg.waitForTimeout(150);
+ check('Snooze opens 10 min / 1 hour / Tomorrow 9 AM under that note (and does not open the workspace)',await q(()=>{const b=[...document.querySelectorAll('#nq-pop .nq-inb[data-nq-open="N1"] [data-nq-snz]')].map(x=>x.innerText);return b.join('|')==='10 min|1 hour|Tomorrow 9 AM'&&!document.getElementById('notes-ws')}));
+ const before=await q(()=>state.personalNotes.find(n=>n.id==='N1').remindAt);
+ await q(()=>document.querySelector('#nq-pop [data-nq-snz="60"]').click());await pg.waitForTimeout(300);
+ check('Snooze 1 hour moves the reminder to about an hour from now',await q(()=>{const n=state.personalNotes.find(x=>x.id==='N1');const d=new Date(n.remindAt).getTime()-Date.now();return d>55*60e3&&d<65*60e3&&n.fired===false&&!document.querySelector('#nq-pop [data-nq-snz]')}),before);
  // outside click keeps it open (Panel closing Rule) and typed text kept
  await q(()=>{const e=document.getElementById('nq-quick');e.value='Half typed';e.dispatchEvent(new Event('input',{bubbles:true}))});
  await pg.mouse.click(10,10);await pg.waitForTimeout(150);
@@ -50,11 +56,11 @@ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerL
  check('tick marks done instantly, saves, stays in the popup, counts update',t.done&&t.saves>s0&&t.gone&&t.pop&&/Today\s*1/.test(t.tab),t);
  // done tab
  await q(()=>document.querySelector('[data-nq-tab="done"]').click());await pg.waitForTimeout(100);
- check('Done tab lists finished notes',await q(()=>document.querySelectorAll('#nq-pop .nw-it.dn').length===2));
+ check('Done tab lists finished notes',await q(()=>document.querySelectorAll('#nq-pop .nq-inb.dn').length===2));
  await q(()=>document.querySelector('#nq-pop [data-nq-open="N2"] [data-nq-toggle]').click());await pg.waitForTimeout(150);
  check('un-tick reopens it',await q(()=>!state.personalNotes.find(n=>n.id==='N2').done));
  await q(()=>document.querySelector('[data-nq-tab="upcoming"]').click());await pg.waitForTimeout(100);
- check('Upcoming tab: Tomorrow / Later / No date',await q(()=>{const s=[...document.querySelectorAll('#nq-pop .nw-sec')].map(x=>x.innerText);return s.length>=2&&document.querySelectorAll("#nq-pop .nw-it").length===2}));
+ check('Upcoming tab: Tomorrow / Later / No date',await q(()=>{const s=[...document.querySelectorAll('#nq-pop .nw-sec')].map(x=>x.innerText);return s.length>=2&&document.querySelectorAll("#nq-pop .nq-inb").length===2}));
  // quick add smart + chips
  await q(()=>{document.querySelector('[data-nq-tab="today"]').click()});await pg.waitForTimeout(80);
  await q(()=>{const e=document.getElementById('nq-quick');e.value='call Kamal tomorrow 3pm';e.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('nq-add').click()});await pg.waitForTimeout(250);

@@ -21,39 +21,31 @@ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerL
 await pg.waitForTimeout(300);
 const btn=w>500?'#btn-rnd-att-print':'#btn-rnd-att-print-m';
 check(name+': Print button is on the Attendance tab',await pg.locator(btn).isVisible());
+check(name+': every month heading has Print month',(await pg.locator('[data-rnd-att-print-month]:visible').count())===2);
+check(name+': no custom preview window exists any more',!(await pg.evaluate(()=>typeof rndAttPrintModal!=='undefined')));
+const grab=()=>pg.evaluate(()=>({printed:window.__printed,text:document.getElementById('print-area').innerText,sheets:document.querySelectorAll('#print-area .gmp-rep').length,style:(document.getElementById('gmp-report-page')||{}).textContent||'',rows:[...document.querySelectorAll('#print-area .gmp-rep')].map(s=>s.querySelectorAll('thead + tbody tr').length)}));
 await pg.click(btn);await pg.waitForTimeout(400);
-check(name+': preview window opens',await pg.locator('.rap-paper').isVisible());
-let t=await pg.locator('.rap-paper').innerText();
-check(name+': starts on the newest month (December), 3 visits',/December 2026/.test(t)&&!/November 2026/.test(t)&&/3\s*\n?\s*VISITS/i.test(t),t.slice(0,300));
-check(name+': sheet has the headings, times and a logout dash',/Chemist attendance/i.test(t)&&/Login/.test(t)&&/1:46 PM/.test(t)&&/No logout/.test(t)&&/2 h 30 min/.test(t));
-check(name+': sign-off lines present',/Checked by/.test(t)&&/Approved by/.test(t));
-await pg.selectOption('#rap-month','');await pg.waitForTimeout(250);
-t=await pg.locator('.rap-paper').innerText();
-check(name+': All months shows both months and a per-chemist summary',/December 2026/.test(t)&&/November 2026/.test(t)&&/Visits per chemist/.test(t)&&/5\s*\n?\s*VISITS/i.test(t));
-await pg.selectOption('#rap-chemist','C2');await pg.waitForTimeout(250);
-t=await pg.locator('.rap-paper').innerText();
-check(name+': one chemist filters the sheet (Nimali only, 2 visits, no Sudath)',/Nimali/.test(t)&&!/Sudath/.test(t)&&/2\s*\n?\s*VISITS/i.test(t)&&!/Visits per chemist/.test(t));
-await pg.selectOption('#rap-month','2026-10').catch(()=>{});
-// an empty choice: Sudath in a month with nothing is not selectable, so test the empty state directly
-await pg.evaluate(()=>{state._rap={chemist:'C1',month:'2026-11'};});
-await pg.selectOption('#rap-chemist','C2');await pg.waitForTimeout(150);
-await pg.evaluate(()=>{state._rap={chemist:'C2',month:'2026-12'};state._rap.chemist='C2';render();});
-await pg.evaluate(()=>{state.rndAttendance=state.rndAttendance.filter(a=>a.chemistId!=='C2'||a.date<'2026-12');render();});await pg.waitForTimeout(200);
-check(name+': nothing for the choice = friendly line and Print disabled',/No attendance recorded/.test(await pg.locator('.rap-paper').innerText())&&await pg.locator('#btn-rap-print').isDisabled());
-await pg.evaluate(()=>{state._rap={chemist:'',month:'2026-12'};render();});await pg.waitForTimeout(200);
-check(name+': preview fits the window (no page sideways scroll)',!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)));
-if(w>500) await pg.screenshot({path:'/tmp/rap_desktop.png'}); else await pg.screenshot({path:'/tmp/rap_phone.png'});
-await pg.click('#btn-rap-print');await pg.waitForTimeout(500);
-const pr=await pg.evaluate(()=>({printed:window.__printed,html:document.getElementById('print-area').innerText,style:(document.getElementById('gmp-report-page')||{}).textContent||''}));
-check(name+': Print fills the print area, A4 portrait, and calls print',pr.printed===1&&/Chemist attendance/.test(pr.html)&&/portrait/.test(pr.style),{printed:pr.printed,style:pr.style.slice(0,40)});
-check(name+': window stays open after Print, outside click closes it (viewer)',await pg.locator('.rap-paper').isVisible());
-await pg.mouse.click(4,4);await pg.waitForTimeout(250);
-check(name+': outside click closed the viewer',!(await pg.locator('.rap-paper').count()));
-await pg.click(btn);await pg.waitForTimeout(300);await pg.click('#btn-rap-close');await pg.waitForTimeout(250);
-check(name+': Close works',!(await pg.locator('.rap-paper').count()));
+let r=await grab();
+check(name+': Print opens the browser print window for the newest month (December): 2 sheets, one per chemist',r.printed===1&&r.sheets===2&&/December/.test(r.text)&&!/November/.test(r.text),{printed:r.printed,sheets:r.sheets});
+check(name+': the sheet looks like the staff attendance sheet (company, title - year, Name, Month, In Time / Out Time, 31 rows, Authorised by)',/Audrey Care/.test(r.text)&&/R&D chemist attendance/i.test(r.text)&&/Name/.test(r.text)&&/Month/.test(r.text)&&/In Time/.test(r.text)&&/Out Time/.test(r.text)&&r.rows.every(x=>x===31)&&/Authorised by/i.test(r.text),r.rows);
+check(name+': Nimali Dec 3 (9:00 AM - 11:30 AM, 2 h 30 min) and Sudath Dec 10 with no logout are on the sheets',/9:00 AM/.test(r.text)&&/11:30 AM/.test(r.text)&&/2 h 30 min/.test(r.text)&&/1:46 PM/.test(r.text)&&/No out time/i.test(r.text)&&/Days present/.test(r.text));
+check(name+': A4 portrait, a page per sheet',/portrait/.test(r.style)&&/page-break-after:always/.test(r.style));
+// a selected month
+await pg.evaluate(()=>{window.__printed=0;});
+await pg.locator('[data-rnd-att-print-month="2026-11"]:visible').first().click();await pg.waitForTimeout(400);
+r=await grab();
+check(name+': Print month on the November heading prints November only',r.printed===1&&/November/.test(r.text)&&!/December/.test(r.text)&&r.sheets===2,{printed:r.printed,sheets:r.sheets});
+// real PDF page count (print CSS applied)
+if(w>500){
+  const pdf=await pg.pdf({format:'A4',margin:{top:'10mm',bottom:'10mm',left:'10mm',right:'10mm'},preferCSSPageSize:true});
+  const pages=(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)||[]).length;
+  check(name+': the 2 sheets print as exactly 2 A4 pages',pages===2,pages);
+}
 // permission
 await pg.evaluate(()=>{state.session={name:'V',role:'Viewer',staffName:'V'};render();});await pg.waitForTimeout(250);
-check(name+': a role with the switch off has no Print button',(await pg.locator(btn).count())===0);
+check(name+': a role with the switch off has no Print or Print month button',(await pg.locator(btn).count())===0&&(await pg.locator('[data-rnd-att-print-month]').count())===0);
+await pg.evaluate(()=>{window.__printed=0;printRndAttendance();});
+check(name+': and the function refuses without the switch',(await pg.evaluate(()=>window.__printed))===0);
 await pg.evaluate(()=>{state.session={name:'R',role:'Reader',staffName:'R'};render();});await pg.waitForTimeout(250);
 check(name+': a role with the R&D page and no saved value keeps it (default)',await pg.locator(btn).isVisible());
 check(name+': no JS errors',errs.length===0,errs);

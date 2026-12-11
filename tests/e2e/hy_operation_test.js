@@ -1,0 +1,32 @@
+// Employee Health & Hygiene: only Operation staff are on the roster (owner, 2026-12-11: "should show staff operation employees only").
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'}[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+ const ctx=await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','gmp'],permissions:{}}];state.session={name:'V',role:'Admin',staffName:'V'};state.loaded=true;state._navReplace=true;
+  state.staff=[{id:'S1',name:'Chamalka',category:'operation'},{id:'S2',name:'Dushan',category:'sales'},{id:'S3',name:'Manoj',category:'Management'},{id:'S4',name:'Daham',category:'operation'},{id:'S5',name:'Nocat'}];
+  const today=todayStr();
+  state.gmpHygieneRoster=[{id:'R1',date:today,entries:{S3:{name:'Manoj',checks:{0:true,1:true},remarks:''},S9:{name:'Left Person',checks:{0:true},remarks:''}},checkedBy:'',approvedBy:''}];
+  ['gmpHygieneRoster'].forEach(k=>{state._deferredLoaded[k]=true;});
+  state.page='gmp';state.filters.docsTab='gmp';state.filters.gmpSection='inspections';state.filters.gmpInspectionId='employeeHygiene';render();});
+ await pg.waitForSelector('.hy-grid');await pg.waitForTimeout(500);
+ const rows=()=>pg.evaluate(()=>[...document.querySelectorAll('.hy-grid tbody tr')].map(r=>({n:(r.querySelector('.hy-nm b')||{}).textContent,tag:(r.querySelector('small.gone')||{}).textContent||''})));
+ let r=await rows();
+ check('the roster lists the Operation people', r.some(x=>x.n==='Chamalka')&&r.some(x=>x.n==='Daham'), r);
+ check('Sales, Management and people with no category are NOT listed', !r.some(x=>['Dushan','Nocat'].includes(x.n)), r);
+ check('a non-Operation person already checked on this day stays, tagged', r.some(x=>x.n==='Manoj'&&/Operation/.test(x.tag)), r);
+ check('a person no longer on the Staff list who was checked stays, tagged', r.some(x=>x.n==='Left Person'&&/Staff list/.test(x.tag)), r);
+ // Mark everyone satisfied touches only the live Operation people
+ await pg.evaluate(()=>{window.confirm=()=>true;});
+ await pg.click('[data-gmp-hygiene-allday]').catch(()=>{});await pg.waitForTimeout(500);
+ const ticks=await pg.evaluate(()=>{const r=state.gmpHygieneRoster[0].entries;const c=id=>r[id]?Object.values(r[id].checks).filter(Boolean).length:0;return {S1:c('S1'),S4:c('S4'),S2:c('S2'),S5:c('S5'),S3:c('S3')};});
+ check('Mark everyone satisfied ticks only the Operation people (others untouched)', ticks.S1===10&&ticks.S4===10&&ticks.S2===0&&ticks.S5===0&&ticks.S3===2, ticks);
+ await pg.evaluate(()=>{state.staff=state.staff.filter(x=>x.category!=='operation');state.gmpHygieneRoster=[];render();});await pg.waitForTimeout(400);
+ check('no Operation staff = a clear empty message', await pg.evaluate(()=>/No Operation staff yet/.test(document.body.innerText)));
+ check('no page errors', errs.length===0, errs);
+ console.log('\n'+pass+' passed, '+fail+' failed');await b.close();server.close();process.exit(fail?1:0);})();

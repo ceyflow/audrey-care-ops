@@ -8805,10 +8805,13 @@ async function updateGmpHygieneRemarks(date, staffId, remarks, name){
 }
 
 // WHO IS ON THE ROSTER (owner, 2026-12-05: "only show existing staff members, when we add a new one in staff, will appear here, connect both"): the list is the LIVE Staff list (Documents -> Staff -> Team Members, `state.staff`), read every time the page is drawn, so a person added there appears here at once and a removed one disappears. A removed person who WAS checked on the chosen day (the entry stores the name) stays visible on THAT day only, marked "no longer on the Staff list", so an old record is never hidden.
+const GMP_HYGIENE_CATEGORY = 'operation';   // owner, 2026-12-11: "should show staff operation employees only": only people whose Staff category is Operation are on the roster
 function gmpHygienePeople(date, roster){
-  const live = (state.staff||[]).filter(x=>x && x.id && (x.name||'').trim()).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'', undefined, {sensitivity:'base'}));
-  const ids = new Set(live.map(x=>x.id));
-  const gone = roster ? Object.entries(roster.entries||{}).filter(([id,e])=>!ids.has(id) && e && e.name && (Object.values(e.checks||{}).some(Boolean) || e.remarks)).map(([id,e])=>({id, name:e.name, gone:true})) : [];
+  const named = (state.staff||[]).filter(x=>x && x.id && (x.name||'').trim());
+  const live = named.filter(x=>x.category===GMP_HYGIENE_CATEGORY).sort((a,b)=>(a.name||'').localeCompare(b.name||'', undefined, {sensitivity:'base'}));
+  const inLive = new Set(live.map(x=>x.id)), inStaff = new Set(named.map(x=>x.id));
+  // an old record is never hidden: someone checked on this day who is no longer Operation / no longer on the Staff list stays on THAT day, tagged
+  const gone = roster ? Object.entries(roster.entries||{}).filter(([id,e])=>!inLive.has(id) && e && e.name && (Object.values(e.checks||{}).some(Boolean) || e.remarks)).map(([id,e])=>({id, name:e.name, gone:true, why: inStaff.has(id) ? 'not in the Operation category now' : 'no longer on the Staff list'})) : [];
   return [...live, ...gone];
 }
 function gmpHygieneEntry(r, id, name){ if(!r.entries[id]) r.entries[id] = {checks:{}, remarks:'', name:name||''}; else if(name && !r.entries[id].name) r.entries[id].name = name; return r.entries[id]; }
@@ -24803,8 +24806,8 @@ function renderGmpHygieneRoster(ban){
       <input type="date" id="gmp-hygiene-date" value="${escAttr(date)}" class="hy-date" aria-label="Pick a date">
       ${isToday ? '' : `<button type="button" class="btn btn-sm" id="btn-gmp-hygiene-today">Today</button>`}</div>`,
     right: `<span class="hy-sum${people.length && full===people.length ? ' ok' : ''}"><b>${full}</b> of ${people.length} fully checked</span>${people.length ? gmpPrintBtn('id="btn-gmp-hygiene-print"', 'Print day') : ''}${people.length ? `<button type="button" class="btn btn-primary btn-sm" data-gmp-hygiene-allday>Mark everyone satisfied</button>` : ''}`}))}
-  <div class="gh-hint">Each person is checked for the ${N} items below before entering the production area. Tap a box to tick it, or <b>All</b> to tick the whole row. The list is your <b>Staff</b> page: add or remove someone there and it changes here. Changes save automatically.</div>
-  ${people.length===0 ? `<div class="empty-state">No staff yet. Add people on the Staff page (Team Members) and they will appear here.</div>` : `
+  <div class="gh-hint">Each person is checked for the ${N} items below before entering the production area. Tap a box to tick it, or <b>All</b> to tick the whole row. The list is the <b>Operation</b> people on your <b>Staff</b> page: add or remove someone there (category Operation) and it changes here. Changes save automatically.</div>
+  ${people.length===0 ? `<div class="empty-state">No Operation staff yet. Add people on the Staff page (Team Members) with the category Operation and they will appear here.</div>` : `
   ${people.length>8 ? `<div class="hy-search"><input type="search" id="hy-search" placeholder="Find a person" value="${escAttr(state._hySearch||'')}" autocomplete="off"></div>` : ''}
   <div class="hy-card">
   <div class="hy-key" aria-label="What each number means">${GMP_HYGIENE_CHECKS.map((c,i)=>`<span><span class="hy-num">${i+1}</span>${esc(c)}</span>`).join('')}</div>
@@ -24817,7 +24820,7 @@ function renderGmpHygieneRoster(ban){
           const n = doneOf(pp.id), st = n===N ? 'full' : n ? 'part' : '';
           return `
         <tr data-hy-name="${escAttr((pp.name||'').toLowerCase())}">
-          <td class="hy-name"><div class="hy-who">${staffAvatarHtml(pp.name, 30, true)}<div class="hy-nm"><b>${esc(pp.name)}</b>${pp.gone ? `<small class="gone">no longer on the Staff list</small>` : ''}</div><span class="hy-prog ${st}">${n}/${N}</span></div></td>
+          <td class="hy-name"><div class="hy-who">${staffAvatarHtml(pp.name, 30, true)}<div class="hy-nm"><b>${esc(pp.name)}</b>${pp.gone ? `<small class="gone">${esc(pp.why||'no longer on the Staff list')}</small>` : ''}</div><span class="hy-prog ${st}">${n}/${N}</span></div></td>
           ${GMP_HYGIENE_CHECKS.map((c,i)=>{
             const ok = !!e.checks[i];
             return `<td class="hy-cell"><button type="button" class="hy-c${ok?' on':''}" role="checkbox" aria-checked="${ok}" aria-label="${escAttr(pp.name+': '+c)}" title="${escAttr((i+1)+'. '+c)}" data-gmp-hygiene-cell="${escAttr(pp.id)}|${i}" data-hy-name="${escAttr(pp.name)}">${ok?'✓':''}</button></td>`;

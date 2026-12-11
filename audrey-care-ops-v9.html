@@ -2032,6 +2032,12 @@ html{ visibility:hidden; }
   .rap-stage{background:#E3E8F1;border-radius:14px;padding:16px;max-height:58vh;overflow:auto;margin:6px 0 12px;}
   .rap-paper{background:#fff;color:#16213B;width:210mm;min-height:120mm;margin:0 auto;padding:10mm;box-sizing:border-box;box-shadow:var(--sh-2);font-family:'Inter',system-ui,sans-serif;}
   @media (max-width:760px){ .rap-pick{grid-template-columns:1fr;} .rap-stage{padding:8px;max-height:50vh;} .rap-paper{zoom:.44;margin:0;} }
+  /* R&D attendance: change a login / logout time (Admin) */
+  .rae-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--border);}
+  .rae-row:first-of-type{margin-top:8px;}
+  .rae-l span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);}
+  .rae-l b{font-size:15px;}
+  .rae-b{display:flex;gap:6px;flex-wrap:wrap;}
   .rnd-mobile-stats{display:flex;gap:8px;margin-bottom:12px;}
   .rnd-stat-tile{flex:1;min-width:0;border:none;border-radius:12px;background:var(--bg);color:var(--muted);padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;}
   .rnd-stat-tile-num{font-size:17px;font-weight:800;line-height:1;}
@@ -7313,6 +7319,7 @@ const PERMISSION_REGISTRY = [
   {dept:'rnd', deptLabel:'R&D', id:'rnd_edit_chemists', label:'Edit a chemist\'s details'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_mark_attendance', label:'Mark a chemist\'s attendance (Attendance button)'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_view_locations', label:'See where chemists logged in and out (location column and map links)'},
+  {dept:'rnd', deptLabel:'R&D', id:'rnd_edit_attendance_time', label:'Change the date and time of a chemist\'s login / logout (Recent attendance -> Edit time)'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_print_attendance', label:'Print the chemist attendance sheet (with print preview)'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_delete', label:'Delete a project, a chemist or an attendance line'},
   // Complaints
@@ -7403,7 +7410,8 @@ const PERMISSION_DEFAULTS = {};
   inh('colorsheets_view', ['colorsheets_print']);
   inh('colorsheets_edit', ['colorsheets_add','colorsheets_delete']);
   roles(['Admin'], ['blending_delete_batch','guide_delete_batch','costing_delete_products','costing_delete_versions','costing_delete_rows','gmp_delete','settings_login_activity_delete']);
-  roles(['Admin'], ['gmp_edit_forms']);   // owner, 2026-12-09: "only for admin" (switchable per role in User role permission)
+  roles(['Admin'], ['gmp_edit_forms']);
+  roles(['Admin'], ['rnd_edit_attendance_time']);   // owner, 2026-12-11: "admin should be able to change the R&D attendance time" (switchable per role)   // owner, 2026-12-09: "only for admin" (switchable per role in User role permission)
   roles(AS, ['gmp_sheets_manage','orders_announce','orders_color_tags','boxcount_edit_any','boxcount_delete','boxcount_alert','attendance_view_all','attendance_approve_requests','attendance_delete_entries','attendance_print','attendance_mark_absent','rnd_edit_chemists','rnd_view_locations']);
   roles(AS, ['blending_move_stage','blending_approve_qc']);   // owner, 2026-12-09: only Admin + Sub Admin approve a QC stage and move a batch to another stage (switchable per role in User role permission)
   roles(AS, ['orders_boxcount_history']);   // previous days' box counts used to be hard-coded to Admin + Sub Admin (other roles had the switch); a role with a saved value keeps it
@@ -8348,6 +8356,7 @@ function canAddRndChemist(){ return !!state.session && roleCan(state.session.rol
 function canEditRndChemist(){ return !!state.session && roleCan(state.session.role, 'rnd_edit_chemists'); }
 function canMarkRndAttendance(){ return !!state.session && roleCan(state.session.role, 'rnd_mark_attendance'); }
 function canViewRndLocations(){ return !!state.session && roleCan(state.session.role, 'rnd_view_locations'); }
+function canEditRndAttTime(){ return !!state.session && roleCan(state.session.role, 'rnd_edit_attendance_time'); }
 function canPrintRndAttendance(){ return !!state.session && roleCan(state.session.role, 'rnd_print_attendance'); }
 function canAdvanceRnd(stageIdx){ return canMoveRnd() && stageIdx < RND_STAGES.length-1; }
 
@@ -11087,7 +11096,7 @@ function performGoTo(page){
 }
 function toggleSidebar(){ state.sidebarOpen = !state.sidebarOpen; state._sidebarFresh = state.sidebarOpen; render(); }
 function openModal(m){ state.modal = m; render(); }
-function closeModal(){ state.modal = null; state._bcRows = null; state._bcQuery = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; state._bwOpen = null; render(); }
+function closeModal(){ state.modal = null; state._bcRows = null; state._rndAttEdit = null; state._bcQuery = null; state._blendQcChecks = null; state._deliveryLinesDraft = null; state._staffCategoriesDraft = null; state._complaintReasonsDraft = null; state._complaintPrioritiesDraft = null; state._bulkSmsTemplateForm = null; state._lineBlock = null; state._outstandingTemplateDraft = null; state.pendingSmsConfirm = null; state._confirmAction = null; state._promptAction = null; state._alertInfo = null; state._rndAttCal = null; state._salesPersonColorsDraft = null; state._attCaptureType = null; state._boxCountEditId = null; state._boxCountSelected = []; state._bcDate = null; state._activityLogRows = null; state._blendStagesDraft = null; state._blendStageBlock = null; state._blendVarDraft = null; state._bwOpen = null; render(); }
 
 /* ===================== Orders logic ===================== */
 async function createOrder(e){
@@ -15530,7 +15539,7 @@ let _headerMenuOutsideClickBound = false;
 // Windows that hold a FORM (typed work): an outside click, a tap on the dim background and a swipe-down on the sheet must never close them (Panel closing Rule).
 function modalIsFormWindow(){
   const m = state.modal;
-  return !!(m && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit') || state.modal==='amenitynames'));
+  return !!(m && (state.modal.startsWith('gmplog:') || state.modal.startsWith('order:new') || state.modal.startsWith('colorsheetnew') || state.modal.startsWith('complaint:') || state.modal.startsWith('driverstop:') || state.modal.startsWith('profiledetails') || state.modal.startsWith('customer:') || state.modal.startsWith('blend:new') || state.modal.startsWith('attabsent') || state.modal.startsWith('gmpsheet') || state.modal.startsWith('gmpformedit') || state.modal.startsWith('rndatted:') || state.modal==='amenitynames'));
 }
 
 /* ===================== iOS native layer: runtime (phone only, see the "iOS NATIVE LAYER" CSS) =====================
@@ -18485,7 +18494,7 @@ function renderNoteShareControl(draft){
 // roles) so an Admin can turn it off per role; Orders Process never gets the permission at all
 // since that role has no personal session to hang notes off of (see LEGACY_ROLE_PERMISSIONS).
 function renderNotesFab(){
-  if(!state.session || !roleCan(state.session.role, 'notes_access')) return '';
+  if(!state.session || !roleCan(state.session.role, 'notes_access')) return (state._noteDtPicker && state._rndAttEdit && state._rndAttEdit.which) ? renderNoteDateTimePicker() : '';
   const notes = ownNotes().filter(x=>!x.done).slice().sort((a,b)=>{
     const ar = a.remindAt ? new Date(a.remindAt).getTime() : Infinity;
     const br = b.remindAt ? new Date(b.remindAt).getTime() : Infinity;
@@ -19228,7 +19237,7 @@ function nwDtDone(){
   if(tgt){ tgt.date = c.date; tgt.time = c.time; }
   s.dtTarget = null; state._noteComposeDraft = null; return true;
 }
-function nwDtCancel(){ const s = state._nw; if(s && s.dtTarget){ s.dtTarget = null; state._noteComposeDraft = null; } }
+function nwDtCancel(){ if(state._rndAttEdit && state._rndAttEdit.which){ state._rndAttEdit.which = null; state._noteComposeDraft = null; } const s = state._nw; if(s && s.dtTarget){ s.dtTarget = null; state._noteComposeDraft = null; } }
 /* ---------- the reminder alert (replaces the old "Got it" box) ---------- */
 function renderDueNoteAlert(){
   const a = state._dueNoteAlert; if(!a) return '';
@@ -24256,7 +24265,7 @@ function renderRndChemistsTab(){
                   ${a.logoutLat ? `<a href="${rndMapsLink(a.logoutLat,a.logoutLng)}" target="_blank" rel="noopener" class="rnd-loc-link">${locPinIcon()}Out</a>` : ''}
                   ${!a.loginLat && !a.logoutLat ? '<span class="hint">—</span>' : ''}
                 </td>` : '';
-                return `<tr><td>${esc(a.date)}</td><td>${esc(a.chemistName)}</td><td>${inAt?fmtTimeOnly(inAt):'—'}</td><td>${a.logoutAt?fmtTimeOnly(a.logoutAt):'—'}</td>${locCell}<td style="text-align:right;">${canDeleteAtt ? `<button type="button" class="btn btn-sm btn-danger" data-delete-rnd-attendance="${a.id}">Delete</button>` : ''}</td></tr>`;
+                return `<tr><td>${esc(a.date)}</td><td>${esc(a.chemistName)}</td><td>${inAt?fmtTimeOnly(inAt):'—'}</td><td>${a.logoutAt?fmtTimeOnly(a.logoutAt):'—'}</td>${locCell}<td style="text-align:right;white-space:nowrap;">${canEditRndAttTime() ? `<button type="button" class="btn btn-sm" data-edit-rnd-att-time="${a.id}">Edit time</button> ` : ''}${canDeleteAtt ? `<button type="button" class="btn btn-sm btn-danger" data-delete-rnd-attendance="${a.id}">Delete</button>` : ''}</td></tr>`;
               }).join('')}
             </tbody>
           </table>
@@ -24271,7 +24280,7 @@ function renderRndChemistsTab(){
                     <div class="rnd-att-card-date">${esc(a.date)}</div>
                     <div class="rnd-att-card-chemist">${esc(a.chemistName)}</div>
                   </div>
-                  ${canDeleteAtt ? `<button type="button" class="btn-text" data-delete-rnd-attendance="${a.id}" style="color:#C15B4E;">🗑</button>` : ''}
+                  <span style="display:flex;gap:10px;align-items:center;">${canEditRndAttTime() ? `<button type="button" class="btn-text" data-edit-rnd-att-time="${a.id}" style="font-weight:700;">Edit time</button>` : ''}${canDeleteAtt ? `<button type="button" class="btn-text" data-delete-rnd-attendance="${a.id}" style="color:#C15B4E;">🗑</button>` : ''}</span>
                 </div>
                 <div style="display:flex;gap:6px;">
                   <span class="rnd-att-pill rnd-att-pill-in">In ${inAt?fmtTimeOnly(inAt):'—'}</span>
@@ -32088,6 +32097,7 @@ function renderModal(){
   }
   if(type==='rndchemist') return rndChemistFormModal(id==='new'?null:id);
   if(type==='rndattendance') return rndAttendanceModal(id);
+  if(type==='rndatted') return rndAttEditModal(id);
   if(type==='rndcheckin') return rndCheckinModal(parts[1], parts[2], parts[3]);
   if(type==='attendancecheckin') return attendanceCheckinModal();
   if(type==='colorsheetnew') return colorSheetNewModal();
@@ -33503,6 +33513,75 @@ function rndShiftMonth(ym, delta){
   if(m<1){ m=12; y--; } else if(m>12){ m=1; y++; }
   return y+'-'+String(m).padStart(2,'0');
 }
+/* ===================== R&D attendance: an Admin can change the date / time of a login or logout (owner, 2026-12-11: "admin should be able to change the R&D attendance time. when changing time ask like this date and time") =====================
+   Recent attendance -> **Edit time** (switch `rnd_edit_attendance_time`, Admin by default) opens the window `rndatted:<record id>` (`rndAttEditModal`): the chemist, a Login and a Logout row, each a button that opens the SAME calendar + clock picker the Notes use
+   (`state._noteDtPicker`, bridged through `state._rndAttEdit.which`: the picker's OK calls `rndAttPickDone`, Cancel / outside click `nwDtCancel`). Draft = `state._rndAttEdit = {id, loginAt, logoutAt, which}` (ISO texts); Save (`rndAttEditSave`) writes loginAt / logoutAt / date
+   (= the day of the login), `editedBy` / `editedAt`, with rollback when the save fails, and logs the old and new times. Refused: a time in the future, a logout before the login, a day on which that chemist already has another record. A FORM window for the Panel closing Rule (`rndatted` is in `modalIsFormWindow`). */
+function rndAttEditOpen(id){
+  if(!canEditRndAttTime()) return;
+  const a = state.rndAttendance.find(x=>x.id===id); if(!a) return;
+  state._rndAttEdit = {id, loginAt: rndAttLoginAt(a) || '', logoutAt: a.logoutAt || '', which: null};
+  openModal('rndatted:'+id);
+}
+function rndAttEditPick(which){
+  const d = state._rndAttEdit; if(!d) return;
+  d.which = which;
+  const iso = which==='in' ? d.loginAt : d.logoutAt, base = iso ? new Date(iso) : new Date();
+  const pad = n=>String(n).padStart(2,'0');
+  state._noteComposeDraft = {text:'', color:NOTE_COLOR_PALETTE[0], date: base.getFullYear()+'-'+pad(base.getMonth()+1)+'-'+pad(base.getDate()), time: pad(base.getHours())+':'+pad(base.getMinutes()), sharedWith:[]};
+  openNoteDateTimePicker(); render();
+}
+// Called by the picker's OK: hands the chosen date + time back to the R&D edit window.
+function rndAttPickDone(){
+  const d = state._rndAttEdit, c = state._noteComposeDraft; if(!d || !d.which || !c) return false;
+  const dt = new Date(c.date+'T'+c.time+':00');
+  if(isNaN(dt.getTime())){ d.which = null; return true; }
+  if(dt.getTime() > Date.now()+60000){ showToast("That date and time is in the future."); d.which = null; state._noteComposeDraft = null; return true; }
+  if(d.which==='in') d.loginAt = dt.toISOString(); else d.logoutAt = dt.toISOString();
+  d.which = null; state._noteComposeDraft = null; return true;
+}
+function rndAttEditModal(id){
+  const a = state.rndAttendance.find(x=>x.id===id), d = state._rndAttEdit;
+  if(!a || !d || d.id!==id || !canEditRndAttTime()) return '';
+  const row = (label, iso, which, clearable) => `
+    <div class="rae-row">
+      <div class="rae-l"><span>${label}</span><b>${iso ? esc(fmtDate(iso)) + ' · ' + esc(fmtTimeOnly(iso)) : '—'}</b></div>
+      <div class="rae-b"><button type="button" class="btn btn-sm btn-primary" data-rae-pick="${which}">${iso?'Change':'Set'} date &amp; time</button>${clearable && iso ? `<button type="button" class="btn btn-sm" data-rae-clear="out">No logout</button>` : ''}</div>
+    </div>`;
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal" style="max-width:460px;">
+      <h2>Change attendance time</h2>
+      <div class="sub">${esc(a.chemistName)} · pressing a button asks for the date and the time.</div>
+      ${row('Login', d.loginAt, 'in', false)}
+      ${row('Logout', d.logoutAt, 'out', true)}
+      <div class="hint" style="margin-top:8px;">The record's day follows the login date. Locations stay as they were.</div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-cancel-modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-rae-save">Save</button>
+      </div>
+    </div>
+  </div>`;
+}
+let _raeBusy = false;
+async function rndAttEditSave(){
+  if(!canEditRndAttTime() || _raeBusy) return;
+  const d = state._rndAttEdit; if(!d) return;
+  const a = state.rndAttendance.find(x=>x.id===d.id); if(!a) return;
+  if(!d.loginAt){ showToast('Set the login date and time'); return; }
+  const inD = new Date(d.loginAt), outD = d.logoutAt ? new Date(d.logoutAt) : null;
+  if(outD && outD <= inD){ showToast('The logout must be after the login'); return; }
+  const day = localDateKey(inD);
+  if(state.rndAttendance.some(x=>x.id!==a.id && x.chemistId===a.chemistId && x.date===day)){ showToast(a.chemistName+' already has an attendance record on '+day); return; }
+  const before = {date:a.date, loginAt:a.loginAt, at:a.at, logoutAt:a.logoutAt, editedBy:a.editedBy, editedAt:a.editedAt};
+  const was = fmtDateTime(rndAttLoginAt(a)) + ' - ' + (a.logoutAt ? fmtDateTime(a.logoutAt) : 'no logout');
+  a.date = day; a.loginAt = d.loginAt; a.logoutAt = d.logoutAt || ''; a.editedBy = state.session.name; a.editedAt = new Date().toISOString();
+  _raeBusy = true; closeModal();
+  const ok = await save('rndAttendance'); _raeBusy = false;
+  if(ok === false){ Object.assign(a, before); render(); showToast('Could not save the new time. It was put back.', 4500); return; }
+  logActivity('Changed the attendance of '+a.chemistName+' from '+was+' to '+fmtDateTime(d.loginAt)+' - '+(d.logoutAt ? fmtDateTime(d.logoutAt) : 'no logout'));
+  showToast('Attendance time updated');
+}
 function rndAttendanceModal(chemistId){
   const c = byId(state.rndChemists, chemistId); if(!c) return '';
   if(!state._rndAttCal || state._rndAttCal.chemistId!==chemistId){
@@ -34378,6 +34457,7 @@ function attachShellHandlers(){
     state._noteComposeDraft.time = `${pad(h24)}:${pad(p.minute)}`;
     state._noteDtPicker = null;
     nwDtDone();   // the Notes workspace borrows this picker: hand the chosen date / time back to it
+    rndAttPickDone();   // the R&D attendance edit window borrows it too
     render();
   };
   document.querySelectorAll('[data-dt-view]').forEach(b=>b.addEventListener('click', ()=>{
@@ -35366,6 +35446,10 @@ function attachShellHandlers(){
   if(byIdEl('btn-new-rnd-chemist')) byIdEl('btn-new-rnd-chemist').onclick = ()=>openModal('rndchemist:new');
   if(byIdEl('btn-new-rnd-chemist-2')) byIdEl('btn-new-rnd-chemist-2').onclick = ()=>openModal('rndchemist:new');
   if(byIdEl('btn-new-rnd-chemist-m')) byIdEl('btn-new-rnd-chemist-m').onclick = ()=>openModal('rndchemist:new');
+  document.querySelectorAll('[data-edit-rnd-att-time]').forEach(b=>b.addEventListener('click', ()=>rndAttEditOpen(b.dataset.editRndAttTime)));
+  document.querySelectorAll('[data-rae-pick]').forEach(b=>b.addEventListener('click', ()=>rndAttEditPick(b.dataset.raePick)));
+  document.querySelectorAll('[data-rae-clear]').forEach(b=>b.addEventListener('click', ()=>{ if(state._rndAttEdit){ state._rndAttEdit.logoutAt = ''; render(); } }));
+  if(byIdEl('btn-rae-save')) byIdEl('btn-rae-save').onclick = rndAttEditSave;
   if(byIdEl('btn-rnd-att-print')) byIdEl('btn-rnd-att-print').onclick = openRndAttPrint;
   if(byIdEl('btn-rnd-att-print-m')) byIdEl('btn-rnd-att-print-m').onclick = openRndAttPrint;
   if(byIdEl('btn-rap-close')) byIdEl('btn-rap-close').onclick = closeModal;

@@ -1,0 +1,30 @@
+// Checklist items typed one after another must stay separate (owner, 2026-12-11: "Sign BoardsPlastic Palletes"), Enter and Shift+Enter.
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=path.resolve(__dirname,'..','..');
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'}[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+ const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+ await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+  state.userRoles=[{name:'Packing',status:'Active',pages:['dashboard','orders'],permissions:{notes_access:true}}];state.session={name:'Nimal',role:'Packing',staffName:'Nimal'};state.loaded=true;state._navReplace=true;
+  state.customers=[];state.orders=[];state.personalNotes=[];state.page='dashboard';nwS().open=true;render();});
+ await pg.waitForSelector('#nw-new');await pg.click('#nw-new');await pg.waitForSelector('#nw-ci-new');
+ const items=()=>pg.evaluate(()=>[...document.querySelectorAll('[data-nw-ci]')].map(i=>i.value));
+ await pg.click('#nw-ci-new');await pg.keyboard.type('Sign Boards');await pg.keyboard.press('Enter');await pg.waitForTimeout(250);
+ await pg.keyboard.type('Plastic Palletes');await pg.keyboard.press('Enter');await pg.waitForTimeout(250);
+ await pg.keyboard.type('Tapes');await pg.keyboard.press('Shift+Enter');await pg.waitForTimeout(250);
+ let it=await items();
+ check('items typed one after another stay separate (Enter and Shift+Enter)', JSON.stringify(it)===JSON.stringify(['Sign Boards','Plastic Palletes','Tapes']), it);
+ check('the add-item box is empty and focused after each add', await pg.evaluate(()=>{const e=document.getElementById('nw-ci-new');return e.value===''&&document.activeElement===e;}));
+ // quick add in checklist mode: Shift+Enter starts the next item
+ await pg.click('#nw-new');await pg.waitForTimeout(200);
+ await pg.click('[data-nw-qa="list"]');await pg.waitForSelector('#nw-quick');
+ await pg.click('#nw-quick');await pg.keyboard.type('Pack list');await pg.keyboard.press('Shift+Enter');await pg.keyboard.type('Boxes');await pg.keyboard.press('Shift+Enter');await pg.keyboard.type('Tape');await pg.waitForTimeout(100);
+ check('quick add: Shift+Enter adds a separator and does not save yet', await pg.evaluate(()=>document.getElementById('nw-quick').value==='Pack list; Boxes; Tape' && !state.personalNotes.some(n=>n.text==='Pack list')), await pg.evaluate(()=>document.getElementById('nw-quick').value));
+ await pg.keyboard.press('Enter');await pg.waitForTimeout(400);
+ const n=await pg.evaluate(()=>{const x=state.personalNotes.find(n=>n.text==='Pack list');return x&&x.checklist.map(c=>c.text);});
+ check('quick add: Enter saves the title and the separate items', JSON.stringify(n)===JSON.stringify(['Boxes','Tape']), n);
+ check('no page errors', errs.length===0, errs);
+ console.log('\n'+pass+' passed, '+fail+' failed');await b.close();server.close();process.exit(fail?1:0);})();

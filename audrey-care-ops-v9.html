@@ -18892,7 +18892,7 @@ function nwQuickHtml(){
       ${chip(qa.pri?'on':'', 'data-nw-qa="pri"', qa.pri?('! '+NW_PRI[qa.pri].t):'! Priority')}
       ${chip(qa.list?'on':'', 'data-nw-qa="list"', icon('list')+'Checklist')}
     </div>
-    <div class="nw-qin"><input type="text" id="nw-quick" autocomplete="off" value="${escAttr(s.quickText||'')}" placeholder="${qa.list?'Title, then one item per line (Shift+Enter for a new line)…':'Add a note… try “call Kamal tomorrow 3pm”'}"><span class="nw-detpill" id="nw-det" style="display:none"></span>
+    <div class="nw-qin"><input type="text" id="nw-quick" autocomplete="off" value="${escAttr(s.quickText||'')}" placeholder="${qa.list?'Title; item; item … (Shift+Enter adds the next item)':'Add a note… try “call Kamal tomorrow 3pm”'}"><span class="nw-detpill" id="nw-det" style="display:none"></span>
       <button type="button" class="nw-mic ${s.listening?'live':''}" id="nw-mic" title="Speak a note" aria-label="Speak a note">${icon('mic')}</button><button type="button" class="nw-btn" id="nw-quick-add">Add</button></div>
   </div>`;
 }
@@ -19484,7 +19484,14 @@ function nwAttach(){
   // quick add
   if(g('nw-quick')){
     g('nw-quick').addEventListener('input', e=>{ s.quickText = e.target.value; nwQuickDetect(); });
-    g('nw-quick').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); nwQuickAdd(); } });
+    g('nw-quick').addEventListener('keydown', e=>{
+      if(e.key!=='Enter') return; e.preventDefault();
+      if(e.shiftKey && s.qa.list){   // checklist mode: Shift+Enter starts the next item (items are split at ";" or a new line)
+        const t = e.target, a = t.selectionStart==null ? t.value.length : t.selectionStart, b2 = t.selectionEnd==null ? a : t.selectionEnd, ins = '; ';
+        t.value = t.value.slice(0, a) + ins + t.value.slice(b2); t.setSelectionRange(a+ins.length, a+ins.length); s.quickText = t.value; nwQuickDetect(); return;
+      }
+      nwQuickAdd();
+    });
     nwQuickDetect();
   }
   if(g('nw-quick-add')) g('nw-quick-add').onclick = nwQuickAdd;
@@ -19501,7 +19508,12 @@ function nwAttach(){
   });
   // editor
   if(g('nw-ci-new')) g('nw-ci-new').addEventListener('keydown', e=>{
-    if(e.key==='Enter'){ e.preventDefault(); const v = e.target.value.trim(); if(!v) return; nwCapture(); s.draft.checklist.push({id:uid('CI'), text:v, done:false}); render(); const el = g('nw-ci-new'); if(el) el.focus(); }
+    if(e.key==='Enter'){   // Enter and Shift+Enter both add the item
+      e.preventDefault(); const v = e.target.value.trim(); if(!v) return;
+      e.target.value = '';   // empty the box BEFORE the capture + redraw: render() puts every typed box back to its old text, which glued the next item onto the previous one ("Sign BoardsPlastic Palletes", owner 2026-12-11)
+      nwCapture(); s.draft.checklist.push({id:uid('CI'), text:v, done:false}); render();
+      const el = g('nw-ci-new'); if(el){ el.value = ''; el.focus(); }
+    }
   });
   on('[data-nw-ci]','keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); const el = g('nw-ci-new'); if(el) el.focus(); } });
   on('[data-nw-ci-del]','click', e=>{ nwCapture(); s.draft.checklist = s.draft.checklist.filter(c=>c.id!==e.currentTarget.dataset.nwCiDel); render(); });

@@ -2025,6 +2025,13 @@ html{ visibility:hidden; }
   }
   .rnd-mobile-row1{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;}
   .rnd-mobile-fab-inline{width:32px;height:32px;flex:none;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:18px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;}
+  /* R&D attendance print preview (viewer window) */
+  .rap-modal{max-width:920px;width:100%;}
+  .rap-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 4px;}
+  .rap-pick .field{margin:0;}
+  .rap-stage{background:#E3E8F1;border-radius:14px;padding:16px;max-height:58vh;overflow:auto;margin:6px 0 12px;}
+  .rap-paper{background:#fff;color:#16213B;width:210mm;min-height:120mm;margin:0 auto;padding:10mm;box-sizing:border-box;box-shadow:var(--sh-2);font-family:'Inter',system-ui,sans-serif;}
+  @media (max-width:760px){ .rap-pick{grid-template-columns:1fr;} .rap-stage{padding:8px;max-height:50vh;} .rap-paper{zoom:.44;margin:0;} }
   .rnd-mobile-stats{display:flex;gap:8px;margin-bottom:12px;}
   .rnd-stat-tile{flex:1;min-width:0;border:none;border-radius:12px;background:var(--bg);color:var(--muted);padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;}
   .rnd-stat-tile-num{font-size:17px;font-weight:800;line-height:1;}
@@ -7306,6 +7313,7 @@ const PERMISSION_REGISTRY = [
   {dept:'rnd', deptLabel:'R&D', id:'rnd_edit_chemists', label:'Edit a chemist\'s details'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_mark_attendance', label:'Mark a chemist\'s attendance (Attendance button)'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_view_locations', label:'See where chemists logged in and out (location column and map links)'},
+  {dept:'rnd', deptLabel:'R&D', id:'rnd_print_attendance', label:'Print the chemist attendance sheet (with print preview)'},
   {dept:'rnd', deptLabel:'R&D', id:'rnd_delete', label:'Delete a project, a chemist or an attendance line'},
   // Complaints
   {dept:'complaints', deptLabel:'Complaints', id:'complaints_view_ongoing', label:'See ongoing complaints only (read only: no archive, no logging, no editing)'},
@@ -7402,6 +7410,7 @@ const PERMISSION_DEFAULTS = {};
   inh('notes_access', ['notes_assign','notes_attach','notes_order_alert']);   // Notes workspace (2026-12-02): whoever could use Notes keeps both, a saved value on a role still wins
   PERMISSION_DEFAULTS.boxcount_use = {page:'orders'};
   PERMISSION_DEFAULTS.amenity_view = {page:'orders'}; PERMISSION_DEFAULTS.amenity_edit = {page:'orders'}; PERMISSION_DEFAULTS.amenity_print = {page:'orders'}; PERMISSION_DEFAULTS.amenity_names = {inherit:'amenity_edit'};   // Counts -> Amenity Count (2026-12-10): whoever has the Packing board page (switchable per role)
+  PERMISSION_DEFAULTS.rnd_print_attendance = {page:'rnd'};   // R&D attendance print (2026-12-11): whoever can open R&D (and so see the Attendance tab) can print it; a saved value on a role still wins
   PERMISSION_DEFAULTS.gmp_print_reports = {page:'gmp'};   // whoever can open Documents can print the monthly reports (nobody loses anything)
   PERMISSION_DEFAULTS.blending_view_archive = {page:'blending'};   // everyone who can open Mixing and Filling can look at its archive
   roles(AS, ['blending_archive_now','blending_restore_archived']);
@@ -8339,6 +8348,7 @@ function canAddRndChemist(){ return !!state.session && roleCan(state.session.rol
 function canEditRndChemist(){ return !!state.session && roleCan(state.session.role, 'rnd_edit_chemists'); }
 function canMarkRndAttendance(){ return !!state.session && roleCan(state.session.role, 'rnd_mark_attendance'); }
 function canViewRndLocations(){ return !!state.session && roleCan(state.session.role, 'rnd_view_locations'); }
+function canPrintRndAttendance(){ return !!state.session && roleCan(state.session.role, 'rnd_print_attendance'); }
 function canAdvanceRnd(stageIdx){ return canMoveRnd() && stageIdx < RND_STAGES.length-1; }
 
 /* ===================== GMP checklists ===================== */
@@ -24023,7 +24033,10 @@ function renderRndPage(){
       <button type="button" class="tab rnd-tab-attendance ${view==='chemists'?'active':''}" data-rnd-view-mode="chemists">${icon('clock')}Attendance</button>
     </div>
     ${view==='chemists'
-      ? (canAddRndChemist() ? `<button class="btn btn-primary" id="btn-new-rnd-chemist" style="margin-left:auto;">+ Add chemist</button>` : '')
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+          ${canPrintRndAttendance() ? `<button type="button" class="btn" id="btn-rnd-att-print">${GMP_PRINT_ICON}Print</button>` : ''}
+          ${canAddRndChemist() ? `<button class="btn btn-primary" id="btn-new-rnd-chemist">+ Add chemist</button>` : ''}
+        </div>`
       : `
       <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;">
         <button type="button" class="rnd-outcome-label rnd-outcome-all${inOutcome&&ok==='all'?' on':''}" data-rnd-outcome-view="all">Completed · ${completedCount}</button>
@@ -24041,7 +24054,10 @@ function renderRndPage(){
         <button type="button" class="tab rnd-tab-attendance ${view==='chemists'?'active':''}" data-rnd-view-mode="chemists">${icon('clock')}Attendance</button>
       </div>
       ${view==='chemists'
-        ? (canAddRndChemist() ? `<button type="button" class="rnd-mobile-fab-inline" id="btn-new-rnd-chemist-m" aria-label="Add chemist">+</button>` : '')
+        ? `<span style="display:flex;align-items:center;gap:8px;">
+            ${canPrintRndAttendance() ? `<button type="button" class="btn btn-sm" id="btn-rnd-att-print-m" aria-label="Print attendance">${GMP_PRINT_ICON}Print</button>` : ''}
+            ${canAddRndChemist() ? `<button type="button" class="rnd-mobile-fab-inline" id="btn-new-rnd-chemist-m" aria-label="Add chemist">+</button>` : ''}
+          </span>`
         : (canCreateRndProject() ? `<button type="button" class="rnd-mobile-fab-inline" id="btn-new-rnd-m" aria-label="Add product">+</button>` : '')}
     </div>
     ${view!=='chemists' ? `
@@ -24274,6 +24290,99 @@ function renderRndChemistsTab(){
     })()}
   </div>
   `;
+}
+
+/* ===================== R&D chemist attendance: PRINT with a preview (owner, 2026-12-11: "need to add print button ... give me preview in print too") =====================
+   Attendance tab -> Print opens the window `rndattprint` (a VIEWER, not a form: two pickers only, an outside click closes it): a paper preview of the sheet that follows the
+   Chemist / Month pickers, then Print writes the SAME html into #print-area (A4 portrait, temporary @page rule, appPrint()). Switch: `rnd_print_attendance` (default = whoever has the R&D page).
+   `state._rap = {chemist:'' | id, month:'' (all) | 'YYYY-MM'}` is view state only, nothing is saved. */
+function rndAttPrintMonths(){
+  return [...new Set(state.rndAttendance.map(a=>String(a.date||'').slice(0,7)).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+}
+function openRndAttPrint(){
+  if(!canPrintRndAttendance()) return;
+  const months = rndAttPrintMonths();
+  state._rap = {chemist:'', month: months[0] || ''};   // starts on the newest month that has visits: a one-month sheet is what is usually printed
+  openModal('rndattprint');
+}
+function rndAttPrintRows(chemistId, ym){
+  return state.rndAttendance.filter(a=>(!chemistId || a.chemistId===chemistId) && (!ym || String(a.date||'').startsWith(ym)))
+    .slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)) || String(a.chemistName||'').localeCompare(String(b.chemistName||'')));
+}
+function rndAttMinutes(a){
+  const i = rndAttLoginAt(a), o = a.logoutAt; if(!i || !o) return null;
+  const m = Math.round((new Date(o) - new Date(i)) / 60000);
+  return m >= 0 && isFinite(m) ? m : null;
+}
+function rndAttendancePrintHtml(chemistId, ym){
+  const rows = rndAttPrintRows(chemistId, ym);
+  const ch = chemistId ? byId(state.rndChemists, chemistId) : null;
+  const who = ch ? ch.name : 'All chemists', period = ym ? fmtMonthLabel(ym) : 'All months';
+  const byMonth = {}; rows.forEach(a=>{ (byMonth[String(a.date).slice(0,7)] = byMonth[String(a.date).slice(0,7)] || []).push(a); });
+  const months = Object.keys(byMonth).sort();
+  const TD = GMP_TD, TH = GMP_TH;
+  const dayName = d => { const p = String(d).split('-').map(Number); return p.length===3 && !p.some(isNaN) ? GMP_WEEKDAYS[new Date(p[0], p[1]-1, p[2]).getDay()] : ''; };
+  const withOut = rows.filter(a=>a.logoutAt).length;
+  const totalMin = rows.reduce((s,a)=>s+(rndAttMinutes(a)||0), 0);
+  const perChem = {}; rows.forEach(a=>{ const k = a.chemistName || '—'; perChem[k] = (perChem[k]||0) + 1; });
+  const stat = (v, l) => `<div style="flex:1;border:.3pt solid #9AA3B5;padding:1.5mm 2.5mm;"><div style="font-size:13pt;font-weight:800;">${esc(v)}</div><div style="font-size:7pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6B7690;">${esc(l)}</div></div>`;
+  let n = 0;
+  const body = rows.length ? months.map(m=>`
+    <div style="font-size:9pt;font-weight:800;margin:4mm 0 1.2mm;">${esc(fmtMonthLabel(m))} <span style="font-weight:600;color:#56627C;">· ${byMonth[m].length} visit${byMonth[m].length===1?'':'s'}</span></div>
+    <table style="width:100%;border-collapse:collapse;">
+      <thead><tr><th style="${TH}width:9mm;">#</th><th style="${TH}">Date</th><th style="${TH}width:12mm;">Day</th><th style="${TH}">Chemist</th><th style="${TH}">Login</th><th style="${TH}">Logout</th><th style="${TH}">Time on site</th></tr></thead>
+      <tbody>${byMonth[m].map(a=>{ const i = rndAttLoginAt(a), mn = rndAttMinutes(a); n++;
+        return `<tr><td style="${TD}">${n}</td><td style="${TD}">${esc(a.date)}</td><td style="${TD}">${esc(dayName(a.date))}</td><td style="${TD}font-weight:600;">${esc(a.chemistName||'')}</td><td style="${TD}">${i?esc(fmtTimeOnly(i)):'—'}</td><td style="${TD}">${a.logoutAt?esc(fmtTimeOnly(a.logoutAt)):'<span style="color:#A32A24;">No logout</span>'}</td><td style="${TD}">${mn==null?'—':esc(fmtHm(mn))}</td></tr>`; }).join('')}</tbody>
+    </table>`).join('')
+    : `<div style="margin:8mm 0;padding:8mm;border:.3mm dashed #9AA3B5;text-align:center;font-size:10pt;color:#56627C;">No attendance recorded for this choice.</div>`;
+  const summary = !chemistId && Object.keys(perChem).length > 1 ? `
+    <div style="font-size:9pt;font-weight:800;margin:5mm 0 1.2mm;">Visits per chemist</div>
+    <table style="width:60%;border-collapse:collapse;"><thead><tr><th style="${TH}">Chemist</th><th style="${TH}width:22mm;text-align:right;">Visits</th></tr></thead><tbody>${Object.keys(perChem).sort().map(k=>`<tr><td style="${TD}">${esc(k)}</td><td style="${TD}text-align:right;">${perChem[k]}</td></tr>`).join('')}</tbody></table>` : '';
+  return gmpRepHead('R&D department', 'Chemist attendance', who+' · '+period)
+    + `<div style="display:flex;gap:3mm;margin:2mm 0 1mm;">${stat(String(rows.length), 'Visits')}${stat(String(Object.keys(perChem).length), 'Chemists')}${stat(String(withOut), 'With a logout')}${stat(totalMin ? fmtHm(totalMin) : '—', 'Time on site')}</div>`
+    + body + summary
+    + gmpSignLines([['Checked by (name, signature)',''],['Approved by (name, signature)',''],['Date','']])
+    + gmpRepFoot();
+}
+function rndAttPrintModal(){
+  if(!canPrintRndAttendance()) return '';
+  const rap = state._rap || (state._rap = {chemist:'', month:''});
+  const months = rndAttPrintMonths();
+  const html = rndAttendancePrintHtml(rap.chemist, rap.month);
+  const count = rndAttPrintRows(rap.chemist, rap.month).length;
+  return `
+  <div class="overlay" id="overlay">
+    <div class="modal rap-modal">
+      <h2>Print attendance</h2>
+      <div class="sub">Check the sheet below, then press Print. It prints on A4 portrait.</div>
+      <div class="rap-pick">
+        <div class="field"><label for="rap-chemist">Chemist</label>
+          <select id="rap-chemist"><option value="">All chemists</option>${state.rndChemists.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(c=>`<option value="${escAttr(c.id)}" ${rap.chemist===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="rap-month">Month</label>
+          <select id="rap-month"><option value="">All months</option>${months.map(m=>`<option value="${escAttr(m)}" ${rap.month===m?'selected':''}>${esc(fmtMonthLabel(m))}</option>`).join('')}</select></div>
+      </div>
+      <div class="rap-stage"><div class="rap-paper" aria-label="Print preview">${html}</div></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btn-rap-close">Close</button>
+        <button type="button" class="btn btn-primary" id="btn-rap-print" ${count?'':'disabled'}>${GMP_PRINT_ICON}Print${count?' ('+count+' visit'+(count===1?'':'s')+')':''}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function printRndAttendance(){
+  if(!canPrintRndAttendance()) return;
+  const rap = state._rap || {chemist:'', month:''};
+  const area = document.getElementById('print-area'); if(!area) return;
+  area.innerHTML = `<section class="gmp-rep" style="font-family:'Inter',system-ui,sans-serif;color:#16213B;">${rndAttendancePrintHtml(rap.chemist, rap.month)}</section>`;
+  let st = document.getElementById('gmp-report-page'); if(st) st.remove();
+  st = document.createElement('style'); st.id = 'gmp-report-page';
+  st.textContent = '@page{size:A4 portrait;margin:10mm}@media print{.gmp-rep tr{break-inside:avoid;page-break-inside:avoid}.gmp-rep thead{display:table-header-group}}';
+  document.head.appendChild(st);
+  const clean = ()=>{ const e = document.getElementById('gmp-report-page'); if(e) e.remove(); window.removeEventListener('afterprint', clean); };
+  window.addEventListener('afterprint', clean);
+  const ch = rap.chemist ? byId(state.rndChemists, rap.chemist) : null;
+  logActivity('Printed the R&D attendance sheet ('+(ch ? ch.name : 'all chemists')+', '+(rap.month ? fmtMonthLabel(rap.month) : 'all months')+')');
+  waitForPrintAreaImages(area).then(()=>appPrint());
 }
 
 /* ===================== Customers page ===================== */
@@ -32047,6 +32156,7 @@ function renderModal(){
   if(type==='lineblocked') return lineBlockedModal();
   if(type==='manageblendstages') return manageBlendStagesModal();
   if(type==='vesselsticker') return vesselStickerModal(id, parts[2]||'');
+  if(type==='rndattprint') return rndAttPrintModal();
   if(type==='blendstageblocked') return blendStageBlockedModal();
   if(type==='activitylog') return activityLogModal();
   return '';
@@ -35256,6 +35366,12 @@ function attachShellHandlers(){
   if(byIdEl('btn-new-rnd-chemist')) byIdEl('btn-new-rnd-chemist').onclick = ()=>openModal('rndchemist:new');
   if(byIdEl('btn-new-rnd-chemist-2')) byIdEl('btn-new-rnd-chemist-2').onclick = ()=>openModal('rndchemist:new');
   if(byIdEl('btn-new-rnd-chemist-m')) byIdEl('btn-new-rnd-chemist-m').onclick = ()=>openModal('rndchemist:new');
+  if(byIdEl('btn-rnd-att-print')) byIdEl('btn-rnd-att-print').onclick = openRndAttPrint;
+  if(byIdEl('btn-rnd-att-print-m')) byIdEl('btn-rnd-att-print-m').onclick = openRndAttPrint;
+  if(byIdEl('btn-rap-close')) byIdEl('btn-rap-close').onclick = closeModal;
+  if(byIdEl('btn-rap-print')) byIdEl('btn-rap-print').onclick = printRndAttendance;
+  if(byIdEl('rap-chemist')) byIdEl('rap-chemist').onchange = e=>{ (state._rap = state._rap||{}).chemist = e.target.value; render(); };
+  if(byIdEl('rap-month')) byIdEl('rap-month').onchange = e=>{ (state._rap = state._rap||{}).month = e.target.value; render(); };
   document.querySelectorAll('[data-edit-rnd-chemist]').forEach(b=>b.addEventListener('click', ()=>openModal('rndchemist:'+b.dataset.editRndChemist)));
   document.querySelectorAll('[data-open-rnd-attendance]').forEach(b=>b.addEventListener('click', ()=>{
     state._rndAttCal = {chemistId: b.dataset.openRndAttendance, month: todayStr().slice(0,7), selectedDate: null};

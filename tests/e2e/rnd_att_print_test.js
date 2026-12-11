@@ -1,0 +1,61 @@
+// R&D chemist attendance: Print button + print preview window (owner, 2026-12-11).
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const ROOT=require('path').resolve(__dirname,'..','..');
+const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.png':'image/png'};
+const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
+(async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
+for(const [w,h,name] of [[1280,900,'desktop'],[390,844,'phone']]){
+const ctx=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500,isMobile:w<500});const pg=await ctx.newPage();const errs=[];
+pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR|favicon/i.test(m.text()))errs.push(m.text())});
+await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
+await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(600);
+await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;
+ window.__printed=0;window.print=()=>{window.__printed++;};
+ state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','rnd'],permissions:{}},{name:'Viewer',status:'Active',pages:['dashboard','rnd'],permissions:{rnd_print_attendance:false}},{name:'Reader',status:'Active',pages:['dashboard','rnd'],permissions:{}}];
+ state.session={name:'Vihanga',role:'Admin',staffName:'Vihanga'};state.loaded=true;state._navReplace=true;
+ state.rndChemists=[{id:'C1',name:'Sudath'},{id:'C2',name:'Nimali'}];
+ const rec=(id,c,n,date,i,o)=>({id,chemistId:c,chemistName:n,date,loginAt:date+'T'+i+':00',logoutAt:o?date+'T'+o+':00':null});
+ state.rndAttendance=[rec('A1','C1','Sudath','2026-12-10','13:46'),rec('A2','C1','Sudath','2026-12-03','15:45'),rec('A3','C2','Nimali','2026-12-03','09:00','11:30'),rec('A4','C1','Sudath','2026-11-17','10:03','17:05'),rec('A5','C2','Nimali','2026-11-12','14:05','16:00')];
+ state.filters.rndView='chemists';state.page='rnd';render();});
+await pg.waitForTimeout(300);
+const btn=w>500?'#btn-rnd-att-print':'#btn-rnd-att-print-m';
+check(name+': Print button is on the Attendance tab',await pg.locator(btn).isVisible());
+await pg.click(btn);await pg.waitForTimeout(400);
+check(name+': preview window opens',await pg.locator('.rap-paper').isVisible());
+let t=await pg.locator('.rap-paper').innerText();
+check(name+': starts on the newest month (December), 3 visits',/December 2026/.test(t)&&!/November 2026/.test(t)&&/3\s*\n?\s*VISITS/i.test(t),t.slice(0,300));
+check(name+': sheet has the headings, times and a logout dash',/Chemist attendance/i.test(t)&&/Login/.test(t)&&/1:46 PM/.test(t)&&/No logout/.test(t)&&/2 h 30 min/.test(t));
+check(name+': sign-off lines present',/Checked by/.test(t)&&/Approved by/.test(t));
+await pg.selectOption('#rap-month','');await pg.waitForTimeout(250);
+t=await pg.locator('.rap-paper').innerText();
+check(name+': All months shows both months and a per-chemist summary',/December 2026/.test(t)&&/November 2026/.test(t)&&/Visits per chemist/.test(t)&&/5\s*\n?\s*VISITS/i.test(t));
+await pg.selectOption('#rap-chemist','C2');await pg.waitForTimeout(250);
+t=await pg.locator('.rap-paper').innerText();
+check(name+': one chemist filters the sheet (Nimali only, 2 visits, no Sudath)',/Nimali/.test(t)&&!/Sudath/.test(t)&&/2\s*\n?\s*VISITS/i.test(t)&&!/Visits per chemist/.test(t));
+await pg.selectOption('#rap-month','2026-10').catch(()=>{});
+// an empty choice: Sudath in a month with nothing is not selectable, so test the empty state directly
+await pg.evaluate(()=>{state._rap={chemist:'C1',month:'2026-11'};});
+await pg.selectOption('#rap-chemist','C2');await pg.waitForTimeout(150);
+await pg.evaluate(()=>{state._rap={chemist:'C2',month:'2026-12'};state._rap.chemist='C2';render();});
+await pg.evaluate(()=>{state.rndAttendance=state.rndAttendance.filter(a=>a.chemistId!=='C2'||a.date<'2026-12');render();});await pg.waitForTimeout(200);
+check(name+': nothing for the choice = friendly line and Print disabled',/No attendance recorded/.test(await pg.locator('.rap-paper').innerText())&&await pg.locator('#btn-rap-print').isDisabled());
+await pg.evaluate(()=>{state._rap={chemist:'',month:'2026-12'};render();});await pg.waitForTimeout(200);
+check(name+': preview fits the window (no page sideways scroll)',!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)));
+if(w>500) await pg.screenshot({path:'/tmp/rap_desktop.png'}); else await pg.screenshot({path:'/tmp/rap_phone.png'});
+await pg.click('#btn-rap-print');await pg.waitForTimeout(500);
+const pr=await pg.evaluate(()=>({printed:window.__printed,html:document.getElementById('print-area').innerText,style:(document.getElementById('gmp-report-page')||{}).textContent||''}));
+check(name+': Print fills the print area, A4 portrait, and calls print',pr.printed===1&&/Chemist attendance/.test(pr.html)&&/portrait/.test(pr.style),{printed:pr.printed,style:pr.style.slice(0,40)});
+check(name+': window stays open after Print, outside click closes it (viewer)',await pg.locator('.rap-paper').isVisible());
+await pg.mouse.click(4,4);await pg.waitForTimeout(250);
+check(name+': outside click closed the viewer',!(await pg.locator('.rap-paper').count()));
+await pg.click(btn);await pg.waitForTimeout(300);await pg.click('#btn-rap-close');await pg.waitForTimeout(250);
+check(name+': Close works',!(await pg.locator('.rap-paper').count()));
+// permission
+await pg.evaluate(()=>{state.session={name:'V',role:'Viewer',staffName:'V'};render();});await pg.waitForTimeout(250);
+check(name+': a role with the switch off has no Print button',(await pg.locator(btn).count())===0);
+await pg.evaluate(()=>{state.session={name:'R',role:'Reader',staffName:'R'};render();});await pg.waitForTimeout(250);
+check(name+': a role with the R&D page and no saved value keeps it (default)',await pg.locator(btn).isVisible());
+check(name+': no JS errors',errs.length===0,errs);
+await ctx.close();}
+console.log(`\n${pass} passed, ${fail} failed`);await b.close();server.close();})();

@@ -10,7 +10,7 @@ if(!/[?&]pcui=0\b/.test(location.search)&&localStorage.getItem('audrey_pc_ui')!=
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261212170636">
+<meta name="app-build" content="20261212202008">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -16147,9 +16147,17 @@ function trackStatusCopy(o, key){
      delivered: the truck rolls up, the parcel drops at the hotel door with a tick, then it rests (the confetti replays now and then).
    With prefers-reduced-motion the scene is ONE still picture of that stage. The scene time is `t` in seconds on a 12 s story line, five stages of 2.4 s. */
 // ===== PC sign-in scene source =====
+// v2 (owner, 2026-12-12: "major improvements ... fingers, proper uniforms, start from our factory ... sign boards: blending, packing, dispatch ... lorry outside picks up the boxes ... 5L match exactly to reference ... line light green").
+// ONE function draw(t) returns the whole scene as an svg string for second t of a 33 s story: the factory seen from the yard (lorry arrives, staff walk in) -> the staff entrance -> BLENDING AREA (valve, control panel, quality check)
+// -> FILLING LINE (filler, capper, labeler, check arch, a faulty can lifted out) -> PACKING AREA (cans into a carton, flaps, tape, pallet) -> DISPATCH AREA (a loader carries the carton out through the roller door to the lorry parked OUTSIDE, which drives off).
+// Characters = worker() / walker(): GMP uniform (hair net cap, safety glasses, mask, knee-length coat with badge, nitrile gloves, white boots), colour-coded per department; hand() draws five fingers (two joints each) in poses (POSE).
+// The 5 L can (can()) is drawn from the real Dallin Aloe vera photo. Everything is time-driven with NO state, so any frame can be drawn alone. Edit station1..3 / exterior() for the story, never add CSS animations.
 const LoginScene=(function(){
 const W=640,H=360,GY=300;
-const C={pu:'#2B5BEB',pu2:'#5B82F0',pu3:'#1E40AF',lav:'#93ABEA',lav2:'#D6E2FB',lav3:'#6C88D6',or:'#F4664F',or2:'#F98C78',ye:'#F9B91A',ye2:'#FCD464',wh:'#fff',be:'#E9E7E2',be2:'#D6D3CC',skin:'#F3B9A3',net:'#A9CDE0',ink:'#1F2A4D',card:'#F7B64C',card2:'#E49A2E',gn:'#2FB67C',rd:'#E5484D',glove:'#CFE3F2',lq:'#6CC653',lq2:'#9ADB84',lq3:'#49A83A'};
+const C={pu:'#2B5BEB',pu2:'#5B82F0',pu3:'#1E40AF',lav:'#93ABEA',lav2:'#D6E2FB',lav3:'#6C88D6',or:'#F4664F',ye:'#F9B91A',ye2:'#FCD464',gn:'#2FB67C',rd:'#E5484D',ink:'#1F2A4D',
+ skin:'#F3B9A3',skin2:'#C98E6E',skin3:'#E0A98C',coat:'#F6F9FF',coatSh:'#C9D5EC',coatLn:'#8FA0C6',glove:'#4C8DF0',gloveEd:'#2F66C4',mask:'#CFE6F6',maskLn:'#8FB8D8',lq:'#6CC653',lq2:'#9ADB84',lq3:'#49A83A',
+ steel:'#DCE6F5',steel2:'#B8C7E0',steel3:'#8EA3C6',card:'#F7B64C',card2:'#E49A2E'};
+const SH='#1F2A4D';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
 const lerp=(a,b,u)=>a+(b-a)*u;
@@ -16161,507 +16169,689 @@ const n1=v=>Math.round(v*10)/10;
 const R=(x,y,w,h,f,rx=0,x2='')=>{if(typeof rx==='string'){x2=rx;rx=0}return `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="${rx}" fill="${f}" ${x2}/>`};
 const Ci=(x,y,r,f,x2='')=>`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${f}" ${x2}/>`;
 const P=(d,f,x2='')=>`<path d="${d}" fill="${f}" ${x2}/>`;
-const SH='#1F2A4D';
-
-// ---------- timeline
-const Pd=1.0, MV=.35, TS0=-5.75, BELT0=560, SL=64;
-const PANS=[[2.9,3.8],[7.2,8.1],[11.9,12.8]],PD=[650,590,620];
-const camAt=t=>{let c=0;PANS.forEach(([a,b],i)=>{c+=PD[i]*eIO(seg(t,a,b))-5*Math.sin(Math.PI*seg(t,a-.3,a))});return c};
-const slotPos=tau=>{ // continuous slot position of a bottle `tau` seconds after spawn
-  if(tau<0) return -1; const n=Math.floor(tau/Pd), fr=tau-n*Pd; return n+eBack(seg(fr,0,MV));};
-const tauSlot=k=>(k-1)*Pd+MV; // time (after spawn) a bottle reaches integer slot k
-const DEFECT=3;
-const beltPhase=t=>slotPos(t-TS0+8*Pd)*SL; // belt marks follow the same stop-and-go
-
-// ---------- limbs
-function ik(sx,sy,hx,hy,l1,l2,side){
-  let dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy);const mx=l1+l2-1;
-  if(d>mx){hx=sx+dx*mx/d;hy=sy+dy*mx/d;dx=hx-sx;dy=hy-sy;d=mx;}
-  if(d<10){d=10;}
-  const a=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-a*a));
-  const bx=sx+dx*a/d,by=sy+dy*a/d;
-  const c1=[bx+h*(-dy/d),by+h*(dx/d)],c2=[bx-h*(-dy/d),by-h*(dx/d)];
-  const sc=c=>(c[1]-by)+.5*side*(c[0]-bx);
-  const e=sc(c1)>=sc(c2)?c1:c2;
-  return {ex:e[0],ey:e[1],hx,hy};
-}
-const shade=(hex,k)=>{if(hex.length===4)hex='#'+hex[1]+hex[1]+hex[2]+hex[2]+hex[3]+hex[3];const n=parseInt(hex.slice(1),16),r=Math.round((n>>16)*k),g=Math.round(((n>>8)&255)*k),b=Math.round((n&255)*k);return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)};
-const eHand=x=>{const c1=.9,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
-function armPath(sh,k,coat,trim){return `<path d="M${n1(sh[0])} ${n1(sh[1])} L${n1(k.ex)} ${n1(k.ey)} L${n1(k.hx)} ${n1(k.hy)}" fill="none" stroke="${shade(coat,.72)}" stroke-width="15.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M${n1(sh[0])} ${n1(sh[1])} L${n1(k.ex)} ${n1(k.ey)} L${n1(k.hx)} ${n1(k.hy)}" fill="none" stroke="${coat}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M${n1(sh[0])} ${n1(sh[1])} L${n1(k.ex)} ${n1(k.ey)} L${n1(k.hx)} ${n1(k.hy)}" fill="none" stroke="${trim}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>${Ci(k.ex,k.ey,6.8,coat)}${Ci(k.hx,k.hy,6,C.glove)}${Ci(k.hx-1.5,k.hy-1.5,2,'#fff')}`}
-// front-facing person (feet at x,y). o: look(-1..1) tilt(deg) brow(0..1) hl/hr hand targets, walk, lean, scale
-function person(t,x,y,o={}){
-  const coat=o.coat||C.lav2,pants=o.pants||C.or,skin=o.skin||C.skin,hat=o.hat||C.net,shoe=o.shoe||C.pu,trim=o.trim||C.lav;
-  const rad=(o.lean||0)*Math.PI/180;
-  const bob=o.walk!==undefined?Math.abs(Math.sin(o.walk))*3:0, yb=y-bob;
-  const rot=(lx,ly)=>{const dx=lx,dy=ly+72;return [x+dx*Math.cos(rad)-dy*Math.sin(rad),yb-72+dx*Math.sin(rad)+dy*Math.cos(rad)]};
-  const sd=o.seed||0,blink=((t*.8+sd)%4)<.12;
-  const breath=1+.012*Math.sin(t*2.1+sd*2);
-  const look=o.look||0,tilt=(o.tilt||0)+Math.sin(t*.9+sd)*.8,brow=o.brow||0;
-  let legs;
-  if(o.walk!==undefined){const a=Math.sin(o.walk)*26;legs=[a,-a].map((d,i)=>`<g transform="translate(${i?8:-8},-72) rotate(${n1(d)})">${R(-6,0,12,62,pants,4)}${R(-9,58,19,10,shoe,4)}</g>`).join('')}
-  else legs=R(-14,-72,12,60,pants,4)+R(2,-72,12,60,pants,4)+R(-18,-14,18,9,shoe,4)+R(0,-14,18,9,shoe,4);
-  const eye=(ex)=>`<ellipse cx="${n1(ex+look*1.8)}" cy="-161" rx="1.8" ry="${blink?.4:1.8}" fill="${C.ink}"/>`;
-  const vest=o.vest?P('M-22 -138 L-8 -141 L-6 -72 L-24 -72Z M22 -138 L8 -141 L6 -72 L24 -72Z',C.ye)+R(-24,-110,19,3,'#fff',1,'opacity=".85"')+R(5,-110,19,3,'#fff',1,'opacity=".85"'):'';
-  const bunLag=-tilt*1.6+Math.sin(t*2.6+sd)*1.2;
-  const head=`<g transform="rotate(${n1(tilt)},0,-146)">`+R(-6,-146,12,10,skin,3)+
-    `<g transform="rotate(${n1(bunLag)},0,-160)">${Ci(-12,-176,5.5,hat)}</g>`+Ci(0,-158,13,skin)+P('M-14 -160 Q-14 -176 0 -176 Q14 -176 14 -160Z',hat)+R(-13,-162,4,9,'#6B4A3A',2,'opacity=".55"')+R(9,-162,4,9,'#6B4A3A',2,'opacity=".55"')+
-    eye(-5)+eye(5)+R(-8,-166-brow*3,6,1.5,C.ink,1,`opacity=".6" transform="rotate(${n1(-brow*10)},-5,-166)"`)+R(2,-166-brow*3,6,1.5,C.ink,1,`opacity=".6" transform="rotate(${n1(brow*10)},5,-166)"`)+R(-11,-157,22,10,'#fff',4)+R(-14,-158,4,1.6,'#fff',1)+R(10,-158,4,1.6,'#fff',1)+`</g>`;
-  const body=`<g transform="translate(${n1(x)},${n1(yb)})"><ellipse cx="2" cy="${bob}" rx="30" ry="4" fill="${SH}" opacity=".13"/>${legs}<g transform="rotate(${o.lean||0},0,-72)"><g transform="translate(0,-72) scale(1,${n1(breath*1000)/1000}) translate(0,72)">`+
-   P('M-24 -68 L-27 -124 Q-27 -139 -12 -141 L12 -141 Q27 -139 27 -124 L24 -68Z',coat,`stroke="${shade(coat,.78)}" stroke-width="1.6" stroke-linejoin="round"`)+R(-1.2,-130,2.4,60,trim,1,'opacity=".7"')+P('M9 -140 L27 -124 L24 -68 L6 -68Z',trim,'opacity=".3"')+vest+R(10,-110,10,12,trim,2,'opacity=".6"')+R(-20,-128,11,8,'#fff',2,`stroke="${trim}" stroke-width="1.2"`)+R(-18,-125,6,1.6,C.pu,1)+R(-24,-76,48,4,trim,2,'opacity=".6"')+`</g>`+head+`</g></g>`;
-  const shL=rot(-22,-130+(1-breath)*-60),shR=rot(22,-130+(1-breath)*-60);
-  const sway=Math.sin(t*1.7+sd*3)*2.5;
-  const arm=(sh,tg,side)=>{
-    const tt=tg||[sh[0]+side*5+sway*side,sh[1]+74+sway];
-    const k=ik(sh[0],sh[1],tt[0],tt[1],38,38,side);
-    return {k,svg:armPath(sh,k,coat,trim)};
-  };
-  const L=arm(shL,o.hl,-1),Rr=arm(shR,o.hr,1);
-  return {body,arms:L.svg+Rr.svg,hl:[L.k.hx,L.k.hy],hr:[Rr.k.hx,Rr.k.hy],shL,shR};
-}
-// side-view walker. dir=+1 faces right. ph = walk cycles (undefined = standing). hn/hf = near/far hand targets (world) or null
-function walker(t,x,y,o={}){
-  const d=o.dir||1,coat=o.coat||C.lav2,pants=o.pants||C.or,skin=o.skin||C.skin,hat=o.hat||C.net,shoe=o.shoe||C.pu,trim=o.trim||C.lav,sd=o.seed||0;
-  const walking=o.ph!==undefined,S=17;
-  const bobUp=walking?2.4*Math.abs(Math.sin(o.ph*Math.PI*2)):0.6*Math.sin(t*2.1+sd);
-  const lean=(o.lean||0)*Math.PI/180,hipY=y-72-bobUp;
-  const W=(lx,ly)=>[x+d*lx,y+ly];             // local -> world (no lean, no bob)
-  const rotL=(lx,ly)=>{const dx=lx,dy=ly+72;return W(dx*Math.cos(lean)-dy*Math.sin(lean),-72-bobUp+dx*Math.sin(lean)+dy*Math.cos(lean))};
-  // legs
-  const leg=(k,col)=>{const u=((walking?o.ph:0)+k*.5)%1;let fx,fy;
-    if(!walking){fx=k?-5:7;fy=0;}else if(u<.55){fx=S-2*S*(u/.55);fy=0;}else{const e=eIO((u-.55)/.45);fx=-S+2*S*e;fy=-14*Math.sin(Math.PI*(u-.55)/.45);}
-    const h=W(0,-72-bobUp),f=W(fx,fy-4);const kn=ik2(h[0],h[1],f[0],f[1],40,40,c=>d*c[0]);
-    return `<path d="M${n1(h[0])} ${n1(h[1])} L${n1(kn.ex)} ${n1(kn.ey)} L${n1(kn.hx)} ${n1(kn.hy)}" fill="none" stroke="${col}" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/>`+`<g transform="translate(${n1(kn.hx)},${n1(kn.hy+4)}) scale(${d},1)">${R(-6,-5,21,10,shoe,4.5)}</g>`};
-  const farLeg=leg(1,shade(pants,.82)),nearLeg=leg(0,pants);
-  // torso (rounded polygon)
-  const pts=[[-13,-134],[14,-134],[12,-72],[-12,-72]].map(p=>rotL(p[0],p[1]));
-  const torso=`<path d="M${pts.map(p=>n1(p[0])+' '+n1(p[1])).join(' L')}Z" fill="${coat}" stroke="${shade(coat,.78)}" stroke-width="11" stroke-linejoin="round"/><path d="M${pts.map(p=>n1(p[0])+' '+n1(p[1])).join(' L')}Z" fill="${coat}" stroke="${coat}" stroke-width="8.4" stroke-linejoin="round"/>`+(o.vest?`<path d="M${pts[0][0]} ${pts[0][1]} L${pts[3][0]} ${pts[3][1]}" stroke="${C.ye}" stroke-width="13" stroke-linecap="round" opacity=".95" transform="translate(${d*7},0)"/>`:'')+
-    `<path d="M${n1(pts[0][0])} ${n1(pts[0][1]+22)} L${n1(pts[1][0])} ${n1(pts[1][1]+22)}" stroke="${o.vest?'#fff':trim}" stroke-width="3" opacity=".7"/>`;
-  const hd=rotL(3+Math.sin(t*2.3)*.3,-158+(walking?-Math.abs(Math.sin(o.ph*Math.PI*2))*1.2:0));
-  const hx=hd[0],hy=hd[1];
-  const head=`<g transform="translate(${n1(hx)},${n1(hy)}) scale(${d},1)">`+Ci(-9,-17,5.5,hat)+Ci(0,0,13,skin)+P('M-13 -2 Q-13 -17 0 -17 Q13 -17 13 -2Z',hat)+R(-4,-4,9,9,'#6B4A3A',3,'opacity=".5"')+Ci(6.5,-3,1.8,C.ink)+R(3,-8,6,1.5,C.ink,1,'opacity=".6"')+P('M4 1 H15 Q16 1 16 4 V9 Q16 11 13 11 H4 Z','#fff')+R(-6,3,12,1.4,'#fff',1,'opacity=".8"')+`</g>`;
-  const neck=(()=>{const a=rotL(2,-142);return Ci(a[0],a[1],6,skin)})();
-  // arms
-  const shN=rotL(2,-126),shF=rotL(-2,-126);
-  const swing=walking?Math.sin(o.ph*Math.PI*2)*18:Math.sin(t*1.7+sd)*2;
-  const tN=o.hn||[shN[0]+d*swing,shN[1]+72],tF=o.hf||[shF[0]-d*swing,shF[1]+72];
-  const kN=ik2(shN[0],shN[1],tN[0],tN[1],38,38,c=>-d*c[0]*.5+c[1]*.6),kF=ik2(shF[0],shF[1],tF[0],tF[1],38,38,c=>-d*c[0]*.5+c[1]*.6);
-  const farArm=armPath(shF,kF,shade(coat,.84),trim);
-  const body=`<g><ellipse cx="${n1(x+d*2)}" cy="${n1(y)}" rx="${walking?30:24}" ry="4" fill="${SH}" opacity=".13"/>${farArm}${farLeg}${nearLeg}${torso}${neck}${head}</g>`;
-  return {body,arms:armPath(shN,kN,coat,trim),hn:[kN.hx,kN.hy],hf:[kF.hx,kF.hy],shN,shF};
-}
-function ik2(sx,sy,hx,hy,l1,l2,score){
+const shade=(hex,k)=>{if(hex.length===4)hex='#'+hex[1]+hex[1]+hex[2]+hex[2]+hex[3]+hex[3];const n=parseInt(hex.slice(1),16),r=Math.min(255,Math.round((n>>16)*k)),g=Math.min(255,Math.round(((n>>8)&255)*k)),b=Math.min(255,Math.round((n&255)*k));return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)};
+function ik(sx,sy,hx,hy,l1,l2,score){
   let dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy);const mx=l1+l2-1;
   if(d>mx){hx=sx+dx*mx/d;hy=sy+dy*mx/d;dx=hx-sx;dy=hy-sy;d=mx;} if(d<10)d=10;
   const a=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-a*a)),bx=sx+dx*a/d,by=sy+dy*a/d;
   const c1=[bx+h*(-dy/d),by+h*(dx/d)],c2=[bx-h*(-dy/d),by-h*(dx/d)];
   const e=score(c1)>=score(c2)?c1:c2;return {ex:e[0],ey:e[1],hx,hy};
 }
-// ---------- items
-function bottle(x,y,o={}){   // a 5 L CAN (white jerrycan, white cap, green liquid, Dallin label) - kept under the old name so every caller still works
-  const f=o.fill||0,rip=o.ripple||0;let s=`<g transform="translate(${n1(x)},${n1(y)}) scale(${o.sx||1},${o.sy||1})">`;
-  if(!o.noShadow) s+=`<ellipse cx="2" cy="1" rx="19" ry="3" fill="${SH}" opacity=".15"/>`;
-  // handle (top right) and neck (top left)
-  s+=R(1,-45,15,14,'#F4F8F2',4.5,`stroke="#DDE8D9" stroke-width="1.4"`)+R(5,-41.5,7,6,'#F6F9FE',2.5);
-  s+=R(-10.5,-42,9,11,'#F4F8F2',2,`stroke="#DDE8D9" stroke-width="1.4"`);
-  // body
-  s+=R(-16,-34,32,34,'#F4F8F2',6,`stroke="#DDE8D9" stroke-width="1.5"`);
-  if(f>0){const hh=31*f,yy=-1.5-hh;s+=R(-14.5,yy,29,hh,C.lq,4.5)+`<path d="M-14.5 ${n1(yy+1)} q7 ${n1(-1.6-rip*1.4)} 14.5 0 t14.5 0 v2.6 h-29z" fill="${C.lq2}"/>`+R(-14.5,-1.5-hh*.5,29,hh*.5,C.lq3,4.5,'opacity=".22"');
-    if(f>0.15)s+=Ci(-5+rip*3,yy+6+(1-f)*2,1.3,'#fff','opacity=".55"');}
-  s+=R(-12.5,-30,3,24,'#fff',1.5,'opacity=".55"');
-  // label with the real Dallin wordmark
-  if(o.label>0){s+=`<g transform="translate(-11,-27) scale(${o.label},1)">${R(0,0,22,19,'#fff',1.2)}${R(0,13,22,3.4,C.lq3)}${R(0,0,3,13,'#8BD05B')}<image href="assets/brand/dallin-logo.png" x="5" y="1.4" width="15" height="5.7" preserveAspectRatio="xMidYMid meet"/>${R(5,9,14,1.5,'#9BA3A8',.7)}${R(5,11.4,9,1.2,'#9BA3A8',.6)}</g>`}
-  // cap (white, ridged)
-  if(o.cap>0){const cy=-52-(1-o.cap)*22;s+=R(-11.5,cy,11,8,'#fff',2,`stroke="#CBD5E1" stroke-width="1"`)+R(-9.5,cy+1,1.2,6,'#D7DFEA',0.6)+R(-6.5,cy+1,1.2,6,'#D7DFEA',0.6)+R(-3.5,cy+1,1.2,6,'#D7DFEA',0.6);}
-  return s+'</g>';
+// ---------- HANDS: palm + thumb + four fingers, each finger two bones, curl 0 (straight) .. 1 (fist)
+// pose = [thumb,index,middle,ring,pinky]
+const POSE={open:[.05,.05,.05,.08,.12],relaxed:[.35,.4,.45,.5,.55],fist:[.7,1,1,1,1],grip:[.5,.78,.85,.9,.92],point:[.55,0,1,1,1],press:[.5,.22,1,1,1],pinch:[.3,.55,.35,.9,.95],flat:[0,.02,.02,.04,.06],thumbs:[0,1,1,1,1],hold:[.4,.62,.7,.76,.82],wave:[.1,.04,.02,.05,.08],scoop:[.2,.35,.35,.4,.45]};
+const pmix=(a,b,u)=>a.map((v,i)=>v+(b[i]-v)*u);
+const pose=(n)=>typeof n==='string'?POSE[n]:n;
+// hand at wrist (x,y), pointing along angle `ang` (radians). flip mirrors it (left hand). col = glove colour
+function hand(x,y,ang,p,o={}){
+  p=pose(p);const col=o.col||C.glove,ed=shade(col,.7),hi=shade(col,1.25),k=o.s||1.0,fl=o.flip?-1:1,sp=o.spread===undefined?.16:o.spread;
+  const base=8.2,ys=[-3.9,-1.3,1.3,3.9],L=[[5.6,4.6],[6.3,5],[6.5,5.2],[5.4,4.3]];
+  const fing=(i)=>{const c=p[i+1],a1=c*1.18+(i-1.5)*sp*(1-c),a2=a1+c*1.38,y0=ys[i],j1=[base+L[i][0]*Math.cos(a1),y0+L[i][0]*Math.sin(a1)],j2=[j1[0]+L[i][1]*Math.cos(a2),j1[1]+L[i][1]*Math.sin(a2)];
+    const d=`M${n1(base)} ${y0} L${n1(j1[0])} ${n1(j1[1])} L${n1(j2[0])} ${n1(j2[1])}`;
+    return `<path d="${d}" fill="none" stroke="${ed}" stroke-width="4.7" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>`};
+  const tc=p[0],ta=-.75+tc*1.15,tb=ta+tc*.5-.12,t0=[2.5,-4.6],t1=[t0[0]+5.2*Math.cos(ta),t0[1]+5.2*Math.sin(ta)],t2=[t1[0]+4.6*Math.cos(tb),t1[1]+4.6*Math.sin(tb)];
+  const td=`M${t0[0]} ${t0[1]} L${n1(t1[0])} ${n1(t1[1])} L${n1(t2[0])} ${n1(t2[1])}`;
+  const thumb=`<path d="${td}" fill="none" stroke="${ed}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="${td}" fill="none" stroke="${col}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  // finger order: back (pinky, ring) first so index and thumb overlap them
+  const fingers=[3,2,1,0].map(fing).join('');
+  const palm=`<rect x="-3.2" y="-5.6" width="12.4" height="11.2" rx="4.6" fill="${col}" stroke="${ed}" stroke-width="1.1"/><path d="M-1 -3.5 Q3 -5 7 -3.6" fill="none" stroke="${hi}" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>`;
+  return `<g transform="translate(${n1(x)},${n1(y)}) rotate(${n1(ang*180/Math.PI)}) scale(${k},${n1(fl*k)})">${fingers}${palm}${thumb}</g>`;
 }
-// carton: cx,base y (bottom), w,h ; open 0..1 flap openness (1 open), tape 0..1, inner bottles drawn by caller via items(inner)
-function cartonBack(cx,by,w,h){const d=12,x0=cx-w/2,yt=by-h;
-  return P(`M${x0} ${yt} L${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+d} ${yt-7}Z`,'#C98A2A')+R(x0+d,yt-7,w,4,'#D99B35',0)}
-function cartonFront(cx,by,w,h,o={}){
-  const d=12,x0=cx-w/2,yt=by-h,op=o.open===undefined?0:o.open;
-  let s=P(`M${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+w+d} ${by-7} L${x0+w} ${by}Z`,C.card2)+R(x0,yt,w,h,C.card,2)+R(x0,yt,w,5,C.card2,1.5)+R(cx-3,yt,6,h,C.ye2,0,'opacity=".7"')+R(x0+w*.14,yt+h*.42,w*.3,h*.4,'#fff',1.5,'opacity=".92"')+R(x0+w*.18,yt+h*.52,w*.2,2,C.lav3,1)+R(x0+w*.18,yt+h*.64,w*.14,2,C.lav3,1)+R(x0,yt,w*.1,h,'#fff',2,'opacity=".14"');
-  // flaps
-  const fl=w*.52,th=op;
-  const flap=(px,py,dir)=>{const a=th*118*Math.PI/180,ex=px+dir*fl*Math.cos(a),ey=py-fl*Math.sin(a)*.7;return `<path d="M${px} ${py} L${n1(ex)} ${n1(ey)}" stroke="${C.card2}" stroke-width="7" stroke-linecap="round"/><path d="M${px} ${py} L${n1(ex)} ${n1(ey)}" stroke="#F0B24E" stroke-width="3" stroke-linecap="round"/>`};
-  if(op>0.02||o.flapsAlways){s+=flap(x0+1,yt-1,1)+flap(x0+w+d-1,yt-8,-1);}
-  if(op<=0.02){ // closed lid + tape
-    s+=P(`M${x0} ${yt} L${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+d} ${yt-7}Z`,'#F3C25E')+R(x0+d,yt-7,0,0,'none');
-    const tp=o.tape||0;if(tp>0){s+=P(`M${cx-4} ${yt+1} L${cx-4+(w/2+14)*0} ${yt+1}Z`,'none')+R(x0+3,yt-3.5,(w-6)*tp,4,'#C9A15B',1,'opacity=".9"')}
-  }
-  return s;
+// arm: sleeve + cuff + glove + hand; target tg; elbow bends away from body (side)
+function armDraw(sh,tg,o){
+  const coat=o.coat||C.coat,trim=o.trim||C.lav2,side=o.side||1,gcol=o.glove||C.glove;
+  const k=ik(sh[0],sh[1],tg[0],tg[1],o.l1||36,o.l2||34,c=>(c[1]-(sh[1]+tg[1])/2)*.4+side*(c[0]-(sh[0]+tg[0])/2)*.7);
+  const d=`M${n1(sh[0])} ${n1(sh[1])} L${n1(k.ex)} ${n1(k.ey)} L${n1(k.hx)} ${n1(k.hy)}`;
+  const ang=Math.atan2(k.hy-k.ey,k.hx-k.ex)+(o.rot||0);
+  const cx=k.hx-Math.cos(ang)*5,cy=k.hy-Math.sin(ang)*5;
+  const sleeve=`<path d="${d}" fill="none" stroke="${C.coatLn}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${coat}" stroke-width="12.6" stroke-linecap="round" stroke-linejoin="round"/>`+
+    `<path d="M${n1(sh[0])} ${n1(sh[1])} L${n1(k.ex)} ${n1(k.ey)}" fill="none" stroke="${C.coatSh}" stroke-width="4" stroke-linecap="round" opacity=".6" transform="translate(${side*2.2},1)"/>`;
+  const cuff=`<g transform="translate(${n1(cx)},${n1(cy)}) rotate(${n1(ang*180/Math.PI)})">${R(-3.5,-6.6,7,13.2,trim,2.4,`stroke="${C.coatLn}" stroke-width="1"`)}</g>`;
+  // glove wrist (a short glove sleeve between cuff and hand)
+  const wrist=`<g transform="translate(${n1(k.hx)},${n1(k.hy)}) rotate(${n1(ang*180/Math.PI)})">${R(-6,-5,8,10,gcol,3,`stroke="${shade(gcol,.7)}" stroke-width="1"`)}</g>`;
+  const h=hand(k.hx,k.hy,ang,o.pose||'relaxed',{col:gcol,flip:o.flip,s:o.hs,spread:o.spread});
+  return {svg:sleeve+cuff+wrist+h,k,ang};
 }
-function emote(x,y,u,kind){const s=u<.2?eBack(u/.2):1,a=u>.75?1-(u-.75)/.25:1,col=kind==='heart'?'#F4668A':C.ye;return `<g transform="translate(${n1(x)},${n1(y-u*14)}) scale(${n1(s)})" opacity="${n1(a)}"><circle r="11" fill="#fff" stroke="${C.lav}" stroke-width="1.5"/><path d="M0 5 C-8 -1 -6 -7 0 -3 C6 -7 8 -1 0 5Z" fill="${col}"/></g>`}
-function sparkle(x,y,s,a){return `<g transform="translate(${n1(x)},${n1(y)}) scale(${n1(s)}) rotate(${n1(a)})" opacity="${n1(clamp(1.4-s*0.9,0,1))}"><path d="M0 -9 Q1 -1 9 0 Q1 1 0 9 Q-1 1 -9 0 Q-1 -1 0 -9Z" fill="${C.ye}"/></g>`}
-function tickPop(x,y,u){if(u<=0||u>=1)return'';const s=u<.25?eBack(u/.25):1,a=u>.7?1-(u-.7)/.3:1;return `<g transform="translate(${n1(x)},${n1(y-u*10)}) scale(${n1(s)})" opacity="${n1(a)}"><circle r="12" fill="${C.gn}"/><path d="M-5.5 0l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`}
-function crossPop(x,y,u){if(u<=0||u>=1)return'';const s=u<.25?eBack(u/.25):1,a=u>.75?1-(u-.75)/.25:1;return `<g transform="translate(${n1(x)},${n1(y-u*8)}) scale(${n1(s)})" opacity="${n1(a)}"><circle r="12" fill="${C.rd}"/><path d="M-5 -5l10 10M5 -5l-10 10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>`}
-function puff(x,y,age,r0,col){return age<=0||age>=1?'':`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r0+age*9)}" fill="${col||'#E8EEFC'}" opacity="${n1((1-age)*.75)}" stroke="${C.lav2}" stroke-width="1"/>`}
-function pathUpTo(pts,Lm){let s='',rem=Lm;for(let i=0;i<pts.length-1&&rem>0;i++){const [a,b]=pts[i],[c,d]=pts[i+1],l=Math.hypot(c-a,d-b);if(i===0)s+=`M${a} ${b}`;const k=Math.min(1,rem/l);s+=` L${n1(a+(c-a)*k)} ${n1(b+(d-b)*k)}`;rem-=l;}return s}
+// ---------- FRONT-FACING WORKER, full uniform. feet at (x,y).
+// role: {cap,trim,coat,glove,skin,vest,apron,sole}
+function worker(t,x,y,o={}){
+  const cap=o.cap||'#FFFFFF',trim=o.trim||C.pu,coat=o.coat||C.coat,skin=o.skin||C.skin,sd=o.seed||0;
+  const bob=o.walk!==undefined?Math.abs(Math.sin(o.walk))*2.6:0,yb=y-bob,breath=1+.012*Math.sin(t*2.1+sd*2);
+  const blink=((t*.8+sd)%4)<.12,look=o.look||0,tilt=(o.tilt||0)+Math.sin(t*.9+sd)*.8,brow=o.brow||0,lean=o.lean||0;
+  let legs;
+  if(o.walk!==undefined){const a=Math.sin(o.walk)*24;legs=[a,-a].map((d,i)=>`<g transform="translate(${i?8:-8},-66) rotate(${n1(d)})">${R(-6,0,12,52,'#F2F6FD',4,`stroke="${C.coatLn}" stroke-width="1"`)}${R(-7.5,44,17,16,'#fff',5,`stroke="${C.coatLn}" stroke-width="1.2"`)}${R(-8.5,56,19,5,o.sole||C.pu,2.5)}</g>`).join('')}
+  else legs=[-1,1].map(s=>R(s<0?-15:3,-66,12,52,'#F2F6FD',4,`stroke="${C.coatLn}" stroke-width="1"`)+R(s<0?-18:2,-20,17,14,'#fff',5,`stroke="${C.coatLn}" stroke-width="1.2"`)+R(s<0?-19:1,-7,19,6,o.sole||C.pu,2.6)).join('')+R(-16,-26,32,3,C.lav2,1.5,'opacity=".0"');
+  const eye=ex=>`<ellipse cx="${n1(ex+look*1.8)}" cy="-160" rx="1.7" ry="${blink?.4:1.7}" fill="${C.ink}"/>`;
+  // head
+  const bunLag=-tilt*1.2+Math.sin(t*2.6+sd)*.8;
+  const head=`<g transform="rotate(${n1(tilt)},0,-146)">`+R(-5.5,-148,11,11,skin,3)+
+    // ears + hair under cap
+    Ci(-13.2,-157,3,skin)+Ci(13.2,-157,3,skin)+(o.hair?P('M-13 -158 Q-14 -150 -11 -147 L-9 -152Z',o.hair)+P('M13 -158 Q14 -150 11 -147 L9 -152Z',o.hair):'')+
+    Ci(0,-158,13,skin)+
+    // eyebrows + eyes
+    R(-9,-166.5-brow*3,6.4,1.5,'#5C4636',1,`transform="rotate(${n1(-brow*10)},-6,-166)" opacity=".8"`)+R(2.6,-166.5-brow*3,6.4,1.5,'#5C4636',1,`transform="rotate(${n1(brow*10)},6,-166)" opacity=".8"`)+
+    eye(-5)+eye(5)+
+    // safety glasses (clear lens, thin frame, glint)
+    `<rect x="-11.5" y="-164.5" width="10.2" height="8.4" rx="3.4" fill="#E9F5FF" fill-opacity=".38" stroke="#6E86B6" stroke-width="1.1"/><rect x="1.3" y="-164.5" width="10.2" height="8.4" rx="3.4" fill="#E9F5FF" fill-opacity=".38" stroke="#6E86B6" stroke-width="1.1"/><path d="M-1.3 -161 Q0 -162 1.3 -161" stroke="#6E86B6" stroke-width="1.1" fill="none"/><path d="M-9.4 -163.4 L-6.6 -163.4" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".85"/><path d="M3.4 -163.4 L6.2 -163.4" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`+
+    // face mask with pleats and ear loops
+    `<path d="M-12.4 -157 Q-15 -154 -13 -150" stroke="#9DB8CF" stroke-width="1" fill="none"/><path d="M12.4 -157 Q15 -154 13 -150" stroke="#9DB8CF" stroke-width="1" fill="none"/>`+
+    P('M-12 -158.5 Q0 -155 12 -158.5 L11 -146.5 Q0 -142.5 -11 -146.5Z',C.mask,`stroke="${C.maskLn}" stroke-width="1"`)+`<path d="M-10.5 -154.5 Q0 -151.5 10.5 -154.5 M-10.2 -151 Q0 -148 10.2 -151" stroke="${C.maskLn}" stroke-width=".9" fill="none" opacity=".8"/>`+
+    // bouffant hairnet cap: puffy dome + elastic band + net dots
+    `<g transform="rotate(${n1(bunLag)},0,-162)">`+P('M-16.5 -160 Q-18 -181 0 -182 Q18 -181 16.5 -160 Q10 -165.5 0 -165.5 Q-10 -165.5 -16.5 -160Z',cap,`stroke="${shade(cap==='#FFFFFF'?'#DDE6F6':cap,.82)}" stroke-width="1.2"`)+
+    `<path d="M-16 -161 Q0 -168.5 16 -161" fill="none" stroke="${o.band||trim}" stroke-width="2.4" stroke-linecap="round"/>`+
+    [[-9,-171],[-3,-174],[4,-173],[10,-169],[-12,-166],[0,-169],[7,-176],[-7,-178]].map(p=>Ci(p[0],p[1],.7,shade(cap==='#FFFFFF'?'#C9D5EC':cap,.8))).join('')+`</g>`+`</g>`;
+  // body: knee-length lab coat
+  const badge=o.badge===false?'':`<g><path d="M-10 -141 L-8 -128" stroke="#6E86B6" stroke-width="1"/>${R(-13,-129,10,14,'#fff',1.6,`stroke="${C.coatLn}" stroke-width="1"`)}${R(-13,-129,10,4,trim,1.4)}${Ci(-8,-121.5,2.6,C.lav2)}${R(-11.5,-116.8,7,1.2,C.lav,.6)}</g>`;
+  const apron=o.apron?P('M-17 -128 L17 -128 L21 -62 L-21 -62Z','#DDF0FF',`opacity=".55" stroke="#9CC4E4" stroke-width="1"`):'';
+  const vest=o.vest?P('M-22 -138 L-8 -141 L-6 -64 L-24 -64Z M22 -138 L8 -141 L6 -64 L24 -64Z',C.ye)+R(-24,-104,19,3,'#fff',1,'opacity=".9"')+R(5,-104,19,3,'#fff',1,'opacity=".9"'):'';
+  const body=`<g transform="translate(${n1(x)},${n1(yb)})"><ellipse cx="2" cy="${bob}" rx="30" ry="4" fill="${SH}" opacity=".14"/>${legs}<g transform="rotate(${lean},0,-66)"><g transform="translate(0,-66) scale(1,${n1(breath*1000)/1000}) translate(0,66)">`+
+    P('M-23 -60 L-27 -124 Q-27 -139 -12 -141 L12 -141 Q27 -139 27 -124 L24 -60Z',coat,`stroke="${C.coatLn}" stroke-width="1.4" stroke-linejoin="round"`)+
+    P('M-27 -124 Q-27 -139 -12 -141 L-7 -100 L-24 -60 L-23 -60Z',C.coatSh,'opacity=".35"')+
+    R(-1,-133,2,72,C.coatLn,1,'opacity=".55"')+[-124,-110,-96,-82].map(v=>Ci(2.6,v,1.5,'#fff',`stroke="${C.coatLn}" stroke-width=".8"`)).join('')+
+    // collar (mandarin style), trim colour = department
+    P('M-9 -141 L-1 -134 L-1 -128 L-12 -138Z M9 -141 L1 -134 L1 -128 L12 -138Z',trim,`stroke="${shade(trim,.75)}" stroke-width=".8"`)+
+    R(10,-112,13,12,'#EEF3FC',2,`stroke="${C.coatLn}" stroke-width="1"`)+R(11,-112,3,5,'#fff',1)+R(-21,-90,11,10,'#EEF3FC',2,`stroke="${C.coatLn}" stroke-width="1"`)+R(11,-90,11,10,'#EEF3FC',2,`stroke="${C.coatLn}" stroke-width="1"`)+
+    R(-24,-66,47,3,trim,1.5,'opacity=".9"')+vest+apron+badge+`</g>`+head+`</g></g>`;
+  const brk=1-breath;
+  const sy=-130+brk*-60,shL=[x-21,yb+sy+0],shR=[x+21,yb+sy+0];
+  // arms: caller targets, default hang
+  const sway=Math.sin(t*1.7+sd*3)*2;
+  const dflt=(s)=>[x+s*27+sway*s,yb-56+sway];
+  const aL=armDraw(shL,o.hl||dflt(-1),{coat,trim:C.lav2,side:-1,pose:o.pl||'relaxed',flip:true,glove:o.glove,rot:o.rl});
+  const aR=armDraw(shR,o.hr||dflt(1),{coat,trim:C.lav2,side:1,pose:o.pr||'relaxed',glove:o.glove,rot:o.rr});
+  return {body,arms:aL.svg+aR.svg,hl:[aL.k.hx,aL.k.hy],hr:[aR.k.hx,aR.k.hy],al:aL.ang,ar:aR.ang,shL,shR};
+}
+// ---------- SIDE-VIEW WALKER (same uniform), dir=+1 faces right, ph = walk cycles
+function walker(t,x,y,o={}){
+  const d=o.dir||1,cap=o.cap||'#fff',trim=o.trim||C.pu,coat=o.coat||C.coat,skin=o.skin||C.skin,sd=o.seed||0,walking=o.ph!==undefined,S=17;
+  const bobUp=walking?2.2*Math.abs(Math.sin(o.ph*Math.PI*2)):.6*Math.sin(t*2.1+sd),lean=(o.lean||0)*Math.PI/180;
+  const W_=(lx,ly)=>[x+d*lx,y+ly];
+  const rotL=(lx,ly)=>{const dx=lx,dy=ly+66;return W_(dx*Math.cos(lean)-dy*Math.sin(lean),-66-bobUp+dx*Math.sin(lean)+dy*Math.cos(lean))};
+  const leg=(k,col)=>{const u=((walking?o.ph:0)+k*.5)%1;let fx,fy;
+    if(!walking){fx=k?-5:7;fy=0}else if(u<.55){fx=S-2*S*(u/.55);fy=0}else{const e=eIO((u-.55)/.45);fx=-S+2*S*e;fy=-13*Math.sin(Math.PI*(u-.55)/.45)}
+    const h=W_(0,-66-bobUp),f=W_(fx,fy-5),kn=ik(h[0],h[1],f[0],f[1],33.5,33.5,c=>d*c[0]);
+    return `<path d="M${n1(h[0])} ${n1(h[1])} L${n1(kn.ex)} ${n1(kn.ey)} L${n1(kn.hx)} ${n1(kn.hy)}" fill="none" stroke="${C.coatLn}" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M${n1(h[0])} ${n1(h[1])} L${n1(kn.ex)} ${n1(kn.ey)} L${n1(kn.hx)} ${n1(kn.hy)}" fill="none" stroke="${col}" stroke-width="11.6" stroke-linecap="round" stroke-linejoin="round"/>`+
+      `<g transform="translate(${n1(kn.hx)},${n1(kn.hy+3)}) scale(${d},1)">${R(-6,-6,20,12,o.civ?(o.shoe||'#2A2420'):'#fff',5,`stroke="${C.coatLn}" stroke-width="1.2"`)}${R(-6,3,20,4,o.civ?'#fff':(o.sole||C.pu),2)}</g>`};
+  const farLeg=leg(1,o.civ?shade(o.pants||'#46578A',.82):'#E3EAF8'),nearLeg=leg(0,o.civ?(o.pants||'#46578A'):'#F5F8FE');
+  const pts=[[-12,-134],[13,-134],[12,-62],[-12,-62]].map(p=>rotL(p[0],p[1]));
+  const tp=pts.map(p=>n1(p[0])+' '+n1(p[1])).join(' L');
+  const torso=`<path d="M${tp}Z" fill="${coat}" stroke="${C.coatLn}" stroke-width="10.4" stroke-linejoin="round"/><path d="M${tp}Z" fill="${coat}" stroke="${coat}" stroke-width="8.6" stroke-linejoin="round"/>`+
+    `<path d="M${n1(pts[0][0])} ${n1(pts[0][1]+24)} L${n1(pts[1][0])} ${n1(pts[1][1]+24)}" stroke="${C.coatLn}" stroke-width="1.2" opacity=".5"/><path d="M${n1(pts[3][0])} ${n1(pts[3][1]-1)} L${n1(pts[2][0])} ${n1(pts[2][1]-1)}" stroke="${trim}" stroke-width="3.4" stroke-linecap="round"/>`+
+    (o.vest?`<path d="M${n1(pts[0][0])} ${n1(pts[0][1])} L${n1(pts[3][0])} ${n1(pts[3][1])}" stroke="${C.ye}" stroke-width="12" stroke-linecap="round" transform="translate(${d*7},0)" opacity=".95"/>`:'')+
+    (()=>{const a=rotL(d*0+4,-108),b=rotL(4,-100);return R(a[0]-5,a[1],10,11,'#fff',1.6,`stroke="${C.coatLn}" stroke-width="1" transform="translate(${d*8},0)"`)})();
+  const hd=rotL(3+Math.sin(t*2.3)*.3,-156-(walking?Math.abs(Math.sin(o.ph*Math.PI*2))*1.1:0));
+  const head=`<g transform="translate(${n1(hd[0])},${n1(hd[1])}) scale(${d},1)">`+R(-4,10,8,8,skin,3)+Ci(0,0,13,skin)+Ci(-4,.5,2.8,shade(skin,.9))+
+    // glasses, eye, brow
+    (o.civ?"":`<path d="M2 -5 H13 V4 H4 Q2 4 2 1Z" fill="#E9F5FF" fill-opacity=".4" stroke="#6E86B6" stroke-width="1.1"/><path d="M2 -3 L-9 -4" stroke="#6E86B6" stroke-width="1.1"/>`)+Ci(7.5,-1,1.6,C.ink)+R(5,-8.2,7,1.5,'#5C4636',1,'opacity=".8"')+
+    // mask
+    (o.civ?`<path d="M4.6 6.2 Q7.6 8.6 10.2 5.8" stroke="#A8604A" stroke-width="1.2" fill="none" stroke-linecap="round"/>`:P('M3.5 3.5 H15 Q16.4 3.5 16.4 6 V9.8 Q16.4 11.4 14 11.4 H0.5 Q-2 8 -2 5Z',C.mask,`stroke="${C.maskLn}" stroke-width="1"`)+`<path d="M-2 6 L-9 3" stroke="${C.maskLn}" stroke-width=".9"/><path d="M3 6.5 H15 M2 8.8 H15" stroke="${C.maskLn}" stroke-width=".8" opacity=".8"/>`)+
+    // cap (bouffant) with band
+    (o.civ?P('M-14 -2 Q-16 -18 -1 -19 Q15 -18 13.5 -3 Q8 -9 0 -9 Q-9 -9 -14 -2Z',cap):P('M-15 -1 Q-17.5 -19 -1 -20 Q16 -19 14 -3 Q8 -8 -2 -8 Q-10 -8 -15 -1Z',cap,`stroke="#C9D5EC" stroke-width="1.2"`)+`<path d="M-14 -2 Q0 -9 14 -3" fill="none" stroke="${o.band||trim}" stroke-width="2.4" stroke-linecap="round"/>`)+`</g>`;
+  const shN=rotL(2,-124),shF=rotL(-2,-124),swing=walking?Math.sin(o.ph*Math.PI*2)*17:Math.sin(t*1.7+sd)*2;
+  const tN=o.hn||[shN[0]+d*swing,shN[1]+66],tF=o.hf||[shF[0]-d*swing,shF[1]+66];
+  const sc=c=>-d*c[0]*.5+c[1]*.6;
+  const mk=(sh,tg,shadeK,pz,fl)=>{const kk=ik(sh[0],sh[1],tg[0],tg[1],36,34,sc),dd=`M${n1(sh[0])} ${n1(sh[1])} L${n1(kk.ex)} ${n1(kk.ey)} L${n1(kk.hx)} ${n1(kk.hy)}`,ang=Math.atan2(kk.hy-kk.ey,kk.hx-kk.ex);
+    const c2=shade(coat,shadeK);
+    return [`<path d="${dd}" fill="none" stroke="${C.coatLn}" stroke-width="14.4" stroke-linecap="round" stroke-linejoin="round"/><path d="${dd}" fill="none" stroke="${c2}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`+
+     `<g transform="translate(${n1(kk.hx-Math.cos(ang)*5)},${n1(kk.hy-Math.sin(ang)*5)}) rotate(${n1(ang*180/Math.PI)})">${R(-3.5,-6.4,7,12.8,o.civ?c2:C.lav2,2.4,`stroke="${C.coatLn}" stroke-width="1"`)}</g>`+
+     `<g transform="translate(${n1(kk.hx)},${n1(kk.hy)}) rotate(${n1(ang*180/Math.PI)})">${R(-6,-5,8,10,o.civ?(o.skin||C.skin):(o.glove||C.glove),3)}</g>`+hand(kk.hx,kk.hy,ang,pz,{col:o.civ?(o.skin||C.skin):o.glove,flip:fl,s:1.0}),kk]};
+  const far=mk(shF,tF,.88,o.pf||'relaxed',true),near=mk(shN,tN,1,o.pn||'relaxed',false);
+  const body=`<g><ellipse cx="${n1(x+d*2)}" cy="${n1(y)}" rx="${walking?30:24}" ry="4" fill="${SH}" opacity=".14"/>${far[0]}${farLeg}${nearLeg}${torso}${head}</g>`;
+  return {body,arms:near[0],hn:[near[1].hx,near[1].hy],hf:[far[1].hx,far[1].hy],shN,shF,head:hd};
+}
 
-// ---------- background (screen space, parallax)
-function bgLayer(cam){
-  let s=R(0,0,W,GY,'url(#lsWall)')+R(0,0,W,24,'#B9CBF0')+R(0,20,W,6,'#A5BAE8');
-  const pc=cam*.5;
-  s+=R(0,28,W,12,'#C4D3F3',6);
-  for(let k=Math.floor(pc/24)-1;k<Math.floor((pc+W)/24)+2;k++)s+=R(k*24-pc,28,2,12,'#AFC2EC',1);
-  // distant machines (parallax .8): tanks, cabinets and a gantry silhouette, so the hall has depth
+const DEFS=`<defs>
+<linearGradient id="lsWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C5D5F5"/><stop offset=".6" stop-color="#DCE7FA"/><stop offset="1" stop-color="#E9F1FC"/></linearGradient>
+<linearGradient id="lsFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B3C5EC"/><stop offset="1" stop-color="#D6E1F6"/></linearGradient>
+<linearGradient id="lsSteel" x1="0" x2="1"><stop offset="0" stop-color="#9FB2D4"/><stop offset=".22" stop-color="#E9F0FB"/><stop offset=".5" stop-color="#C6D3EA"/><stop offset=".78" stop-color="#F4F8FE"/><stop offset="1" stop-color="#8FA4C9"/></linearGradient>
+<linearGradient id="lsSteelV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F8FE"/><stop offset="1" stop-color="#A9BBDD"/></linearGradient>
+<linearGradient id="lsBlue" x1="0" x2="1"><stop offset="0" stop-color="#5B82F0"/><stop offset=".5" stop-color="#2B5BEB"/><stop offset="1" stop-color="#1E40AF"/></linearGradient>
+<linearGradient id="lsLamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D0" stop-opacity=".85"/><stop offset="1" stop-color="#FFF6D0" stop-opacity="0"/></linearGradient>
+<linearGradient id="lsSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FB1F2"/><stop offset=".7" stop-color="#CFE7FB"/><stop offset="1" stop-color="#F3F9FF"/></linearGradient>
+<linearGradient id="lsSky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FC1F4"/><stop offset="1" stop-color="#DDEEFC"/></linearGradient>
+<linearGradient id="lsGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#BFE0FB"/><stop offset=".5" stop-color="#8FBDEB"/><stop offset="1" stop-color="#B7D6F4"/></linearGradient>
+<radialGradient id="lsVig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#1B2A55" stop-opacity="0"/><stop offset="1" stop-color="#1B2A55" stop-opacity=".24"/></radialGradient>
+<pattern id="lsStripe" width="16" height="8" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)"><rect width="8" height="8" fill="#F9B91A"/><rect x="8" width="8" height="8" fill="#1E40AF"/></pattern>
+</defs>`;
+const logo=(x,y,w,h,f='assets/brand/audrey-logo.png')=>`<image href="${f}" x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" preserveAspectRatio="xMidYMid meet"/>`;
+function pathUpTo(pts,Lm){let s='',rem=Lm;for(let i=0;i<pts.length-1&&rem>0;i++){const [a,b]=pts[i],[c,d]=pts[i+1],l=Math.hypot(c-a,d-b);if(i===0)s+=`M${a} ${b}`;const k=Math.min(1,rem/l);s+=` L${n1(a+(c-a)*k)} ${n1(b+(d-b)*k)}`;rem-=l;}return s}
+// ---------- interior background (parallax)
+function bgInterior(cam){
+  let s=R(0,0,W,GY,'url(#lsWall)');
+  // ceiling steel trusses
+  const pc=cam*.45;
+  s+=R(0,0,W,26,'#B3C6EE')+R(0,22,W,5,'#9DB3E4');
+  for(let k=Math.floor(pc/70)-1;k<Math.floor(pc/70)+11;k++){const x=k*70-pc;s+=`<path d="M${x} 26 L${x+35} 4 L${x+70} 26" fill="none" stroke="#9DB3E4" stroke-width="2.2"/><path d="M${x} 26 L${x+70} 26" stroke="#A9BDE8" stroke-width="2"/>`}
+  // ventilation duct
+  s+=R(0,30,W,14,'#C9D7F4',4)+R(0,34,W,3,'#E8F0FD',1)+Array.from({length:12},(_,k)=>R(k*60-((cam*.5)%60),30,3,14,'#AFC2EC')).join('');
+  // far machinery silhouettes (parallax .8)
   const pd=cam*.8;
-  for(let k=Math.floor(pd/430)-1;k<Math.floor((pd+W)/430)+2;k++){const x=k*430+60-pd,v=((k%3)+3)%3;
-    if(v===0)s+=R(x,150,70,130,'#C3D3F2',12)+P(`M${x} 160 Q${x+35} 120 ${x+70} 160Z`,'#B7C9EE')+R(x+12,190,46,5,'#AEC2EB',2)+R(x+12,230,46,5,'#AEC2EB',2)+R(x+8,278,10,12,'#B0C3EC')+R(x+52,278,10,12,'#B0C3EC');
+  for(let k=Math.floor(pd/430)-1;k<Math.floor(pd/430)+3;k++){const x=k*430+70-pd,v=((k%3)+3)%3;
+    if(v===0)s+=R(x,150,70,130,'#C3D3F2',12)+P(`M${x} 160 Q${x+35} 118 ${x+70} 160Z`,'#B7C9EE')+R(x+12,190,46,5,'#AEC2EB',2)+R(x+12,230,46,5,'#AEC2EB',2);
     else if(v===1)s+=R(x,170,110,110,'#C6D5F3',8)+R(x+10,182,90,22,'#B4C7EE',4)+R(x+14,216,18,46,'#B4C7EE',3)+R(x+40,216,50,10,'#B4C7EE',3)+R(x+40,236,50,10,'#B4C7EE',3);
-    else s+=R(x,140,10,150,'#BCCDF0',3)+R(x+90,140,10,150,'#BCCDF0',3)+R(x-6,136,112,12,'#B2C5EC',5)+R(x+30,150,40,46,'#C6D5F3',6);
-  }
-  for(let k=Math.floor(pc/300)-1;k<Math.floor((pc+W)/300)+2;k++){const x=k*300+120-pc;
-    s+=R(x-1,40,2,12,'#6C88D6',1)+P(`M${x-22} 70 Q${x-22} 52 ${x} 52 Q${x+22} 52 ${x+22} 70Z`,'#fff',`stroke="#7F9AE0" stroke-width="2"`)+P(`M${x-24} 72 L${x-92} 270 H${x+92} L${x+24} 72Z`,'url(#lsLamp)','opacity=".75"');}
+    else s+=R(x,140,10,150,'#BCCDF0',3)+R(x+90,140,10,150,'#BCCDF0',3)+R(x-6,136,112,12,'#B2C5EC',5)+R(x+30,150,40,46,'#C6D5F3',6);}
+  // lamps with light cones
+  for(let k=Math.floor(pc/230)-1;k<Math.floor(pc/230)+4;k++){const x=k*230+100-pc;
+    s+=R(x-1,26,2,16,'#7F9AE0',1)+P(`M${x-24} 62 Q${x-24} 44 ${x} 44 Q${x+24} 44 ${x+24} 62Z`,'#fff',`stroke="#7F9AE0" stroke-width="2"`)+P(`M${x-24} 64 L${x-96} 262 H${x+96} L${x+24} 64Z`,'url(#lsLamp)','opacity=".7"')}
+  // windows
   const pw=cam*.62;
-  for(let k=Math.floor(pw/760)-1;k<Math.floor((pw+W)/760)+2;k++){const x=k*760+250-pw;
-    s+=R(x,84,112,68,'#fff',4,`stroke="#7F9AE0" stroke-width="4"`)+R(x+4,88,50,60,'url(#lsSky)',2)+R(x+58,88,50,60,'url(#lsSky)',2)+P(`M${x+4} 148 L${x+54} 88 H${x+62} L${x+4} 148Z`,'#fff','opacity=".5"')+R(x,152,112,6,'#7F9AE0',3);}
-  const ps=cam*.7;
-  for(let k=Math.floor(ps/900)-1;k<Math.floor((ps+W)/900)+2;k++){const x=k*900+520-ps;
-    s+=R(x,170,150,5,'#7F9AE0',2)+R(x+6,175,5,35,'#6C88D6',1)+R(x+139,175,5,35,'#6C88D6',1)+R(x,206,150,5,'#7F9AE0',2)+cartonLite(x+28,170,34,26)+cartonLite(x+70,170,30,22)+cartonLite(x+110,170,34,30)+cartonLite(x+24,206,38,30)+cartonLite(x+78,206,32,24);}
-  // wainscot band along the lower back wall
+  for(let k=Math.floor(pw/520)-1;k<Math.floor(pw/520)+3;k++){const x=k*520+290-pw;
+    s+=R(x,82,120,70,'#fff',4,`stroke="#7F9AE0" stroke-width="4"`)+R(x+4,86,54,62,'url(#lsSky2)',2)+R(x+62,86,54,62,'url(#lsSky2)',2)+P(`M${x+4} 146 L${x+54} 86 H${x+62} L${x+4} 146Z`,'#fff','opacity=".45"')+R(x,152,120,6,'#7F9AE0',3)}
+  // wall signs: hand wash / GMP
+  const pz=cam*.7;
+  for(let k=Math.floor(pz/700)-1;k<Math.floor(pz/700)+3;k++){const x=k*700+60-pz;
+    s+=R(x,112,34,42,'#fff',4,`stroke="#7F9AE0" stroke-width="2"`)+R(x,112,34,10,C.gn,4)+Ci(x+17,138,8,'#E9F5EE',`stroke="${C.gn}" stroke-width="1.5"`)+`<path d="M${x+12} 138 l4 4 8-9" stroke="${C.gn}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    }
   s+=R(0,262,W,38,'#BCCDF0')+R(0,262,W,3,'#A7BBE8');
   return s;
 }
-function cartonLite(x,y,w,h){return R(x-w/2,y-h,w,h,C.card,2)+R(x-w/2,y-h,w,6,C.card2,2)+R(x-3,y-h,6,h,C.ye2,0,'opacity=".7"')+R(x+w*.12,y-h*.7,w*.28,h*.34,'#fff',1.5,'opacity=".9"')}
 function floorLayer(cam){
-  let s=R(cam-10,GY-4,W+20,64,'url(#lsFloor)')+R(cam-10,GY-4,W+20,4,'#9FB4E6');
+  let s=R(cam-10,GY-4,W+20,70,'url(#lsFloor)')+R(cam-10,GY-4,W+20,4,'#9FB4E6');
   const k0=Math.floor(cam/90)-1;for(let k=k0;k<k0+9;k++)s+=R(k*90,GY,1.6,60,'#A9BCE8');
   s+=R(cam-10,GY+14,W+20,3,'#fff','opacity=".28"');
+  // walkway safety lines
+  s+=R(cam-10,GY+30,W+20,3,C.ye,0,'opacity=".9"')+R(cam-10,GY+36,W+20,1.4,'#fff',0,'opacity=".6"');
   s+=R(cam-10,350,W+20,10,'url(#lsStripe)','opacity=".9"');
   return s;
 }
-
-// ---------- stations
-function station1(t,L){
-  const lvl=.2+.62*eIO(seg(t,.3,2.0));
-  // overhead pipe
-  const pts=[[240,246],[560,246],[560,92],[790,92]];
-  const front=Math.max(0,(t-1.3))*250;
-  L.back+=`<path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="${C.lav}" stroke-width="11" stroke-linejoin="round"/><path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="#fff" stroke-width="5" opacity=".55" stroke-linejoin="round"/>`;
-  if(front>0){const d=pathUpTo(pts,front);L.back+=`<path d="${d}" fill="none" stroke="${C.lq}" stroke-width="5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${C.lq2}" stroke-width="2.4" stroke-dasharray="6 12" stroke-dashoffset="${n1(-t*70)}" stroke-linejoin="round"/>`;}
-  // tank
-  const tx=120,ty=96,tw=120,th=164;
-  L.back+=`<ellipse cx="${tx+tw/2}" cy="${ty+th+30}" rx="78" ry="5" fill="${SH}" opacity=".12"/>`+R(tx+14,ty+th,10,30,C.lav3,2)+R(tx+tw-24,ty+th,10,30,C.lav3,2)+
-    `<g transform="translate(${n1(Math.sin(t*38)*.35)},0)">`+R(tx,ty,tw,th,'url(#lsPu)',14)+P(`M${tx} ${ty+16} Q${tx+tw/2} ${ty-40} ${tx+tw} ${ty+16}Z`,C.pu2)+R(tx+14,ty+22,6,th-44,'#fff',3,'opacity=".2"')+R(tx+6,ty+60,tw-12,6,C.pu3,3,'opacity=".6"')+R(tx+6,ty+140,tw-12,6,C.pu3,3,'opacity=".6"')+
-    R(tx+tw/2-3,ty-38,6,34,C.lav3,2)+R(tx+tw/2-20,ty-52,40,16,C.pu3,5)+Ci(tx+tw/2,ty-44,3,C.or,`class="x"`)+
-    // sight glass
-    Ci(180,190,25,'#fff',`stroke="${C.lav}" stroke-width="3"`)+`<clipPath id="lsSg"><circle cx="180" cy="190" r="22"/></clipPath><g clip-path="url(#lsSg)">`+R(150,190+22-44*lvl,60,60,C.lq,0)+`<path d="M150 ${n1(190+22-44*lvl)} ${Array.from({length:16},(_,i)=>`L${150+i*4} ${n1(190+22-44*lvl+2.4*Math.sin(i*1.1+t*7))}`).join(' ')} L210 ${n1(190+22-44*lvl)}Z" fill="${C.lq2}"/>`+R(180-16*Math.abs(Math.cos(t*4.5)),176,32*Math.abs(Math.cos(t*4.5))+2,30,C.pu3,2,'opacity=".28"')+[0,1,2,3,4].map(k=>{const u=(t*.9+k*.23)%1;return Ci(172+k*4+Math.sin(t*5+k)*2,208-u*34*Math.max(.2,lvl),1.5+(k%2)*.6,'#fff',`opacity="${n1(.6*(1-u))}"`)}).join('')+`</g>`+Ci(180,190,22,'none',`stroke="#fff" stroke-width="1.5" opacity=".6"`)+
-    // gauge
-    Ci(150,130,12,'#fff',`stroke="${C.lav}" stroke-width="2.5"`)+`<line x1="150" y1="130" x2="${n1(150+9*Math.cos(-2.2+lvl*2.6))}" y2="${n1(130+9*Math.sin(-2.2+lvl*2.6))}" stroke="${C.rd}" stroke-width="2" stroke-linecap="round"/>`+`</g>`;
-  // level tube
-  L.back+=R(250,120,10,126,'#fff',5,`stroke="${C.lav}" stroke-width="2"`)+R(252,244-122*lvl,6,122*lvl,C.lq,3)+Array.from({length:5},(_,i)=>R(262,128+i*24,6,2,C.lav3,1)).join('')+R(244,150,8,4,C.lav,1);
-  // steam
-  for(let k=0;k<3;k++){const age=((t*.55+k/3)%1);L.fx+=puff(180+Math.sin(age*5+k*2)*6,ty-58-age*44,age,4,'#E8EEFC');}
-  // funnel
-  L.back+=P(`M252 118 L292 118 L280 140 L264 140Z`,C.pu,`stroke="${C.pu3}" stroke-width="1.5"`)+R(268,140,8,20,C.lav3,2)+P(`M272 158 L272 168 L252 168`,'none',`stroke="${C.lav3}" stroke-width="8" stroke-linejoin="round"`);
-  // pump
-  const pk=seg(t,1.2,1.6);
-  L.belt+=R(400,222,56,36,C.pu,6)+R(400,222,56,6,C.pu2,3)+Ci(428,242,10,'#fff',`stroke="${C.lav}" stroke-width="2"`)+`<g transform="translate(428,242) rotate(${n1(t*pk*400)})">${R(-1.5,-8,3,16,C.pu,1)}${R(-8,-1.5,16,3,C.pu,1)}</g>`+Ci(446,230,3,pk>0.5?C.gn:C.rd)+R(412,258,8,22,C.lav3,2)+R(440,258,8,22,C.lav3,2);
-  // control panel on wall
-  L.back+=R(470,150,60,66,C.be,6)+R(476,156,48,32,'#fff',3,`stroke="${C.lav}" stroke-width="2"`)+`<path d="M479 ${n1(178)} ${Array.from({length:12},(_,i)=>`L${479+i*3.6} ${n1(172+7*Math.sin(i*.9-t*3)*(.5+.5*Math.sin(i)))}`).join(' ')}" fill="none" stroke="${C.pu}" stroke-width="2" stroke-linejoin="round"/>`+Ci(484,200,5,C.pu)+Ci(498,200,5,C.pu)+Ci(512,200,3.5,(t*2%1)<.5?C.gn:'#BFE8D5')+R(496,214,8,40,C.lav,2);
-  // pourer
-  const th2=75*eIO(seg(t,.3,.8))*(1-eIO(seg(t,1.7,2.2)));
-  const ph=th2*Math.PI/180,rf=(px,py)=>[px*Math.cos(-ph)-py*Math.sin(-ph),px*Math.sin(-ph)+py*Math.cos(-ph)];
-  const spOff=rf(-12,-18),spoutTarget=[272,108-(th2<1?-30:0)];
-  const hlT=[spoutTarget[0]-spOff[0],spoutTarget[1]-spOff[1]];
-  const wave=seg(t,2.3,3.2)>0&&t<3.5;
-  const pr=person(t,320,GY,{coat:C.lav2,pants:C.or,hl:th2>.5||seg(t,.2,.3)>0&&t<2.3?hlT:[300,200],hr:wave?[344+Math.sin(t*9)*8,126]:[338,226],seed:1,lean:th2*.05,look:th2>1?-1:(t>2.3?.8:-.5),tilt:th2>1?-4:0});
-  L.body+=pr.body;
-  let held='';{const [hx,hy]=pr.hl;held=`<g transform="translate(${n1(hx)},${n1(hy)}) rotate(${n1(-th2)})">`+R(-12,-16,26,30,C.lq3,4)+R(-12,-16,26,5,C.lq2,3)+R(-14,-22,10,8,C.lq3,2)+R(2,-22,12,8,C.pu,2)+R(-5,-8,12,10,'#fff',2,'opacity=".9"')+`</g>`;}
-  L.arms+=held+pr.arms;
-  if(th2>45){const sx=spoutTarget[0],sy=spoutTarget[1];L.fx+=`<path d="M${sx} ${sy} L${sx} 122" stroke="${C.lq}" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" stroke-dashoffset="${n1(-t*60)}"/>`+puff(sx+Math.sin(t*20)*3,120,(t*3)%1,2,C.lq2);}
-  // checker with clipboard
-  const thumb=seg(t,2.2,2.5)>0&&t<3.3;
-  const ck=person(t,58,GY,{coat:'#fff',pants:C.pu,trim:C.lav,hl:[40,196],hr:thumb?[84+Math.sin(t*11)*2,138]:[72+Math.sin(t*8)*3,206+Math.cos(t*8)*2],seed:2,vest:true,hat:'#F6D7E0',look:thumb?.9:.2,tilt:thumb?0:6});
-  L.body+=ck.body;
-  L.arms+=`<g transform="translate(${n1(ck.hl[0]+2)},${n1(ck.hl[1]-4)}) rotate(-6)">${R(-14,-20,28,38,'#fff',3,`stroke="${C.lav}" stroke-width="2"`)}${R(-8,-23,16,6,C.pu,2)}${R(-9,-10,16,2,C.lav3,1)}${R(-9,-4,12,2,C.lav3,1)}${R(-9,2,15,2,C.lav3,1)}</g>`+ck.arms;
-  if(thumb){const u=seg(t,2.3,2.6);L.fx+=tickPop(76,112,0)+`<g transform="translate(96,100) scale(${n1(eBack(u))})" opacity="${n1(1-seg(t,3,3.3))}"><circle r="13" fill="${C.gn}"/><path d="M-5.5 0l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`}
+// ---------- production line pieces
+function conveyor(x0,x1,y,phase,o={}){
+  const len=x1-x0;let s='';
+  // legs + braces
+  for(let x=x0+14;x<x1-10;x+=96)s+=R(x,y+14,8,GY-y-14,C.steel3,2)+R(x-8,GY-6,24,6,C.steel2,2)+`<path d="M${x+4} ${y+34} L${x+96} ${GY-14}" stroke="${C.steel2}" stroke-width="3" opacity=".8"/>`;
+  s+=R(x0,y,len,12,'url(#lsSteelV)',4,`stroke="${C.steel3}" stroke-width="1.2"`)+R(x0,y+12,len,5,C.steel3,2);
+  // belt (dark blue modular) with moving link marks
+  s+=R(x0+2,y-5,len-4,7,'#46578A',2)+R(x0+2,y-5,len-4,2,'#6E82B8',1);
+  for(let x=x0-48+((phase%12)+12)%12;x<x1-2;x+=12)if(x>x0+2)s+=R(x,y-4,1.6,5,'#2E3C68',.5);
+  // side guide rails
+  s+=R(x0,y-34,len,3,'url(#lsSteelV)',1.5)+R(x0,y-33.5,len,1,'#fff',0,'opacity=".6"');
+  for(let x=x0+10;x<x1;x+=100)s+=R(x,y-34,3,30,C.steel3,1);
+  // motor at start
+  if(o.motor)s+=R(x0-30,y-4,32,22,'url(#lsBlue)',5)+R(x0-26,y,24,3,'#fff',1,'opacity=".3"')+Ci(x0-14,y+22,3,C.steel3);
+  return s;
+}
+function can(x,y,o={}){ // 5 L can drawn from the real Dallin Aloe vera photo: frosted body, cut-out handle top right, tilted neck + ribbed cap top left, green gel, white label
+  const f=o.fill||0,rip=o.ripple||0,id='c'+Math.round((x*7+y*3+(o.sx||1)*11)*10)%9999;
+  // silhouette (units: 56 tall, 37 wide, bottom centre = 0,0), chamfered base, slanted shoulder into the neck, flat top with a rounded handle hole
+  const body='M-18.4 -6.5 L-14 0 L14 0 L18.4 -6.5 L18.4 -49 Q18.4 -53.4 14.4 -53.4 L-1.4 -53.4 Q-3.2 -53.4 -4.6 -51.6 L-6.6 -48.6 L-6.6 -53 L-16.2 -53 L-16.2 -46.6 Q-18.4 -44.6 -18.4 -41Z M2.8 -50.8 Q2.8 -51.8 3.8 -51.8 L9.6 -51.8 Q10.8 -51.8 10.8 -50.6 L10.8 -44.6 Q10.8 -43.6 9.8 -43.6 L3.8 -43.6 Q2.8 -43.6 2.8 -44.6Z';
+  let s=`<g transform="translate(${n1(x)},${n1(y)}) scale(${o.sx||1},${o.sy||1})">`;
+  if(!o.noShadow)s+=`<ellipse cx="1" cy="1" rx="20" ry="3" fill="${SH}" opacity=".16"/>`;
+  s+=`<clipPath id="${id}"><path d="${body}" clip-rule="evenodd"/></clipPath>`;
+  // frosted plastic
+  s+=`<path d="${body}" fill="#F1F8F1" fill-rule="evenodd" stroke="#D5E4D3" stroke-width="1.3" stroke-linejoin="round"/>`;
+  // gel: bright green with a lighter foam line near the shoulder
+  if(f>0){const top=-1.6-f*41.5;
+    s+=`<g clip-path="url(#${id})"><rect x="-20" y="${n1(top)}" width="40" height="${n1(-top+2)}" fill="#66CC62"/><rect x="-20" y="${n1(top)}" width="40" height="${n1(-top*.45)}" fill="#7BD875" opacity=".55"/>`+
+      `<path d="M-20 ${n1(top+.4)} ${Array.from({length:9},(_,i)=>`L${-20+i*5} ${n1(top+.4+1*Math.sin(i*1.3+rip*2))}`).join(' ')} V${n1(top-3)} H-20Z" fill="#EAF6E6" opacity=".9"/>`+
+      (f>.3?Ci(-6,top+2.2,.7,'#fff','opacity=".8"')+Ci(2,top+1.6,.55,'#fff','opacity=".8"')+Ci(9,top+2.6,.6,'#fff','opacity=".8"'):'')+
+      `</g>`;
+    // neck stays tinted green once there is gel
+    if(f>.85)s+=`<rect x="-16" y="-52" width="9.2" height="7" rx="1" fill="#CFEFC9" opacity=".7" clip-path="url(#${id})"/>`;}
+  // glossy edge highlights
+  s+=`<path d="M-16.6 -9 L-16.6 -38" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>`;
+  // white label with the Dallin mark, aloe strip, product title, dark band, green bar, small print, QR
+  if(o.label>0){s+=`<g transform="translate(${n1(-10.6*(1-o.label)*0)},-38.2) scale(${o.label},1)">`+
+    R(-10.6,0,22.2,29.4,'#fff',1.1,'stroke="#E3E8E3" stroke-width=".4"')+
+    `<svg x="-5.2" y="1.6" width="10.4" height="2.86" viewBox="0 0 440 121"><image href="assets/brand/dallin-logo.png" width="440" height="167"/></svg>`+
+    R(-9.6,8.4,3.6,13.6,'#7DB93A',.4)+P('M-9.4 9 L-6.2 9 L-6.2 11.4 Q-8 12.4 -9.4 11.6Z','#B7DB6E')+P('M-9.4 12.6 L-6.2 12.4 L-6.2 15 Q-8 16.2 -9.4 15.4Z','#CBE68E')+P('M-9.4 16.4 L-6.2 16.2 L-6.2 18.8 Q-8 20 -9.4 19.2Z','#B7DB6E')+
+    `<text x="-4.4" y="10.6" font-family="Arial,sans-serif" font-weight="800" font-size="2.6" fill="#6EAE2E">BODY</text><text x="-4.4" y="13.5" font-family="Arial,sans-serif" font-weight="800" font-size="2.9" fill="#3C7A1E" textLength="15.2" lengthAdjust="spacingAndGlyphs">SHOWER GEL</text>`+
+    R(-5.6,14.6,16.6,4.2,'#4A4D50',0)+R(-4.6,15.6,10.8,.9,'#fff',.3,'opacity=".9"')+R(-4.6,17.1,8,.9,'#fff',.3,'opacity=".9"')+
+    R(-5.6,19.8,16.6,1.7,'#7DB93A',0)+R(-5.4,22.2,12,.7,'#8A8F94',.3)+R(-5.4,23.6,9,.6,'#A5AAAE',.3)+R(-9.4,25,12,.6,'#B7BCC0',.3)+
+    `<g transform="translate(5.6,22.6)">${R(0,0,4.8,4.8,'#fff',.2,'stroke="#222" stroke-width=".3"')}${[[.5,.5],[2.6,.5],[.5,2.6],[3.4,2.4],[1.8,1.8],[2.8,3.6],[1,3.6]].map(p=>R(p[0],p[1],1.2,1.2,'#222',0)).join('')}</g></g>`}
+  // cap: wide, white, ribbed, slightly tilted, sits on the neck (top left)
+  if(o.cap>0){const cy=-57-(1-o.cap)*22;s+=`<g transform="translate(-11.4,${n1(cy+4.6)}) rotate(-7)">${R(-5.4,-2.6,10.8,5.8,'#fff',1.3,'stroke="#CBD5E1" stroke-width=".8"')}${Array.from({length:7},(_,i)=>R(-4.2+i*1.4,-2,.5,4.4,'#D3DCE8',.2)).join('')}${R(-5.4,-3.4,10.8,1.7,'#F4F7FB',.8,'stroke="#CBD5E1" stroke-width=".5"')}</g>`}
+  return s+'</g>';
+}
+function towerLight(x,y,st){ // st: 0 off, 1 green, 2 amber, 3 red
+  const on=(i)=>st===i;
+  return R(x-1.5,y,3,16,C.steel3,1)+R(x-6,y-8,12,8,on(1)?C.gn:'#2E6B50',3)+R(x-6,y-16,12,8,on(2)?C.ye:'#8C7430',3)+R(x-6,y-24,12,8,on(3)?C.rd:'#7E3035',3)+(st?`<circle cx="${x}" cy="${y-(st===1?4:st===2?12:20)}" r="12" fill="${st===1?C.gn:st===2?C.ye:C.rd}" opacity=".22"/>`:'');
+}
+// stainless mixing tank
+function mixTank(t,x,y,o){ // x,y = left, top ; w120 h150
+  const w=120,h=150,lvl=o.level,spin=o.spin,run=o.run;
+  let s=`<ellipse cx="${x+w/2}" cy="${y+h+38}" rx="82" ry="5" fill="${SH}" opacity=".13"/>`;
+  // legs + braces
+  s+=R(x+10,y+h,9,40,C.steel3,2)+R(x+w-19,y+h,9,40,C.steel3,2)+`<path d="M${x+14} ${y+h+10} L${x+w-14} ${y+h+34} M${x+w-14} ${y+h+10} L${x+14} ${y+h+34}" stroke="${C.steel2}" stroke-width="3"/>`+R(x+4,y+h+38,22,4,C.steel2,2)+R(x+w-26,y+h+38,22,4,C.steel2,2);
+  // agitator motor + shaft
+  const shk=run?Math.sin(t*40)*.35:0;
+  s+=`<g transform="translate(${n1(shk)},0)">`+R(x+w/2-3,y-38,6,40,C.steel3,2)+R(x+w/2-22,y-62,44,26,'url(#lsBlue)',6)+R(x+w/2-22,y-52,44,3,'#fff',1,'opacity=".28"')+R(x+w/2-14,y-72,28,12,C.steel2,4)+
+    // spinning coupling stripes
+    `<g clip-path="url(#cpl)">`+Array.from({length:5},(_,i)=>R(x+w/2-12+((i*7+(spin*60)%7+7)%7)-2,y-45,3,8,'#fff',0,'opacity=".5"')).join('')+`</g>`;
+  s+=`</g>`;
+  // body (steel) with dished top
+  s+=P(`M${x} ${y+16} Q${x+w/2} ${y-34} ${x+w} ${y+16} L${x+w} ${y+h} Q${x+w} ${y+h+8} ${x+w-12} ${y+h+8} L${x+12} ${y+h+8} Q${x} ${y+h+8} ${x} ${y+h}Z`,'url(#lsSteel)',`stroke="${C.steel3}" stroke-width="1.4"`);
+  // weld bands / jacket lines
+  [y+52,y+104].forEach(v=>s+=R(x,v,w,4,'#fff',0,'opacity=".45"')+R(x,v+4,w,1.5,C.steel3,0,'opacity=".7"'));
+  // manway hatch with bolts
+  s+=Ci(x+30,y+36,12,C.steel,`stroke="${C.steel3}" stroke-width="2"`)+Array.from({length:8},(_,i)=>Ci(x+30+9*Math.cos(i*.785),y+36+9*Math.sin(i*.785),1.1,C.steel3)).join('')+R(x+26,y+34,8,3,C.steel3,1.4);
+  // pressure gauge
+  s+=Ci(x+w-28,y+40,11,'#fff',`stroke="${C.steel3}" stroke-width="2.4"`)+`<path d="M${x+w-35} ${y+44} A8 8 0 0 1 ${x+w-21} ${y+44}" stroke="${C.gn}" stroke-width="2" fill="none"/>`+`<path d="M${x+w-28} ${y+40} L${n1(x+w-28+8*Math.cos(-2.4+(run?1.6:.4)+Math.sin(t*9)*(run?.08:0)))} ${n1(y+40+8*Math.sin(-2.4+(run?1.6:.4)+Math.sin(t*9)*(run?.08:0)))}" stroke="${C.rd}" stroke-width="1.5" stroke-linecap="round"/>`+Ci(x+w-28,y+40,1.6,C.ink);
+  // sight glass with swirling product
+  const cx=x+w/2,cy=y+96,r=25;
+  s+=Ci(cx,cy,r+4,C.steel,`stroke="${C.steel3}" stroke-width="2.5"`)+Ci(cx,cy,r,'#EAF4FF')+`<clipPath id="lsSg"><circle cx="${cx}" cy="${cy}" r="${r-1}"/></clipPath><g clip-path="url(#lsSg)">`+R(cx-r,cy+r-2*r*lvl,2*r,2*r,C.lq,0)+
+    `<path d="M${cx-r} ${n1(cy+r-2*r*lvl)} ${Array.from({length:17},(_,i)=>`L${cx-r+i*3.1} ${n1(cy+r-2*r*lvl+2.4*Math.sin(i*1.1+t*(run?9:2)))}`).join(' ')} L${cx+r} ${n1(cy+r-2*r*lvl)}Z" fill="${C.lq2}"/>`+
+    // paddle seen through the glass
+    `<g transform="translate(${cx},${cy+8})"><rect x="${n1(-15*Math.abs(Math.cos(spin*6)))}" y="-26" width="${n1(30*Math.abs(Math.cos(spin*6))+2)}" height="34" rx="2" fill="${C.pu3}" opacity=".28"/></g>`+
+    Array.from({length:7},(_,k)=>{const u=(t*(run?1.4:.3)+k*.17)%1;return Ci(cx-15+k*5+Math.sin(t*5+k)*2,cy+20-u*40*Math.max(.25,lvl),1.5+(k%2)*.6,'#fff',`opacity="${n1(.65*(1-u))}"`)}).join('')+`</g>`+Ci(cx,cy,r,'none',`stroke="#fff" stroke-width="1.6" opacity=".7"`)+R(cx-17,cy-18,10,3,'#fff',1.5,'opacity=".8"');
+  // level strip
+  s+=R(x+w-14,y+66,6,70,'#fff',3,`stroke="${C.steel3}" stroke-width="1.2"`)+R(x+w-13,y+136-70*lvl,4,70*lvl,C.lq,2)+[0,1,2,3].map(i=>R(x+w-18,y+66+i*23,4,1.2,C.steel3,.5)).join('');
+  // nameplate
+  s+=R(x+14,y+h-30,34,14,'#fff',2,`stroke="${C.steel3}" stroke-width="1"`)+R(x+18,y+h-26,26,2,C.lav,1)+R(x+18,y+h-22,18,2,C.lav,1);
+  return s;
+}
+function hmiCabinet(t,x,y,o){ // x,y top-left; w54 h130
+  const w=54,h=130,btn=o.btn||0,run=o.run;
+  let s=R(x,y,w,h,'url(#lsBlue)',5)+R(x+3,y+3,w-6,h-6,'#3568F0',3)+R(x,y+h,w,6,C.steel3,2);
+  // HMI touchscreen
+  s+=R(x+6,y+8,w-12,36,'#12204D',3,`stroke="#6E86B6" stroke-width="1.5"`);
+  const gx=x+9,gy=y+11,gw=w-18,gh=30;
+  // live graph
+  let d='';for(let i=0;i<=16;i++){const u=i/16,yy=gy+gh-4-(run?(gh-12)*(.25+.55*Math.min(1,o.rise||0)*u+.1*Math.sin(u*9+t*3)):6+Math.sin(u*6+t)*1.5);d+=(i?' L':'M')+n1(gx+u*gw)+' '+n1(yy)}
+  s+=`<path d="${d}" fill="none" stroke="#6CF0A8" stroke-width="1.6" stroke-linejoin="round"/>`+R(gx,gy,gw,1,'#6E86B6',0,'opacity=".4"')+R(gx,gy+9,gw,1,'#6E86B6',0,'opacity=".25"')+R(gx,gy+18,gw,1,'#6E86B6',0,'opacity=".25"')+Ci(gx+gw-3,gy+3,1.8,run?'#6CF0A8':'#F4664F')+R(gx+2,gy+1,11,2,'#fff',1,'opacity=".6"');
+  // glass glint
+  s+=P(`M${x+6} ${y+8} L${x+22} ${y+8} L${x+6} ${y+30}Z`,'#fff','opacity=".07"');
+  // buttons: start (green, lit when pressed), stop, e-stop mushroom, selector
+  const press=btn>0?1.6:0;
+  s+=R(x+8,y+54,38,34,'#1E40AF',4)+Ci(x+18,y+66+press,6,run?'#7CF5B0':C.gn,`stroke="#fff" stroke-width="1.2"`)+(run?Ci(x+18,y+66,11,'#7CF5B0','opacity=".28"'):'')+Ci(x+36,y+66,6,C.rd,`stroke="#fff" stroke-width="1.2"`)+
+    `<g transform="translate(${x+18},${y+80})">${Ci(0,0,5,'#fff')}<path d="M0 0 L${n1(3.4*Math.cos(run?.2:-.9))} ${n1(3.4*Math.sin(run?.2:-.9))}" stroke="${C.ink}" stroke-width="1.6" stroke-linecap="round"/></g>`+
+    Ci(x+36,y+80,5.5,C.ye,`stroke="#fff" stroke-width="1"`)+R(x+8,y+96,38,22,'#12204D',3)+Array.from({length:6},(_,i)=>R(x+11+i*6,y+100,4,14*(.3+.7*Math.abs(Math.sin(t*(run?3:.6)+i))),run?'#6CF0A8':'#4C5E96',1)).join('');
+  s+=towerLight(x+w/2,y-4,run?1:3);
+  return s;
 }
 
-function station2(t,L,cam){
-  const ph0=((t-TS0-MV)%Pd+Pd)%Pd; // phase since all bottles arrived at their slot
-  const dn=(a,b)=>eIO(seg(ph0,a,b))*(1-eIO(seg(ph0,b+.06,b+.26)));
-  // banner
-  L.back+=`<g transform="rotate(${n1(.7*Math.sin(t*1.3))},980,34)">`+R(900,34,3,28,C.lav3,1)+R(1058,34,3,28,C.lav3,1)+R(890,58,180,40,'#fff',9,`stroke="${C.pu}" stroke-width="3"`)+logoImg(910,68,140,20)+`</g>`;
-  // belt
-  const bx0=540,bx1=1500,by=236,ph=beltPhase(t);
-  L.belt+=`<ellipse cx="${(bx0+bx1)/2}" cy="302" rx="470" ry="3" fill="${SH}" opacity=".07"/>`;
-  for(let x=600;x<1500;x+=160)L.belt+=R(x,250,6,50,C.lav,2)+R(x-6,296,18,4,C.lav3,2);
-  L.belt+=R(bx0,by,bx1-bx0,14,C.lav,7)+R(bx0,by,bx1-bx0,4,'#fff',2,'opacity=".28"')+R(bx0+8,by+9,bx1-bx0-16,10,C.lav3,5)+Ci(bx0+9,by+7,3.4,C.lav2)+Ci(bx1-9,by+7,3.4,C.lav2)+
-    `<line x1="${bx0+14}" y1="${by+7}" x2="${bx1-14}" y2="${by+7}" stroke="${C.lav2}" stroke-width="2.5" stroke-dasharray="7 11" stroke-dashoffset="${n1(-(ph%18))}"/>`;
-  // filler gantry
-  const fx=816;
-  L.back+=R(fx-48,104,8,132,C.lav,3)+R(fx+40,104,8,132,C.lav,3)+P(`M${fx-48} 106 Q${fx-48} 94 ${fx-34} 94 H${fx+34} Q${fx+48} 94 ${fx+48} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
-    R(fx-26,66,52,32,'url(#lsPu)',6)+R(fx-20,60,40,8,C.pu3,3)+R(fx-12,76,24,3,'#fff',1.5,'opacity=".25"')+R(fx-3,98,6,22,C.lav3,2);
-  const ny=lerp(0,26,dn(.05,.2))-4*Math.sin(Math.PI*seg(ph0,0,.1));
-  L.front+=`<g transform="translate(-6,${n1(ny)})">`+R(fx-12,118,24,34,C.pu,5)+R(fx-5,150,10,16,C.pu3,2)+R(fx-9,146,18,6,C.lav,2)+`</g>`+(seg(ph0,.2,.7)>0&&seg(ph0,.2,.7)<1?`<line x1="${fx-6}" y1="${n1(166+ny)}" x2="${fx-6}" y2="${n1(204+ny*.2)}" stroke="${C.lq}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 3" stroke-dashoffset="${n1(-t*60)}"/>`:'');
-  if(seg(ph0,.2,.72)>0&&seg(ph0,.2,.72)<1){for(let k=0;k<4;k++){const u=(t*7+k*.27)%1;L.fx+=Ci(fx-6+Math.sin(k*2.3+t*9)*3.2,196+u*30,1.5+(k%2)*.5,C.lq,`opacity="${n1(1-u*.6)}"`)}}
+// hanging department boards (hang from the ceiling truss, fixed in the world)
+function areaSign(cx,y,label,col,sub){
+  const bw=156,x=cx-bw/2;
+  return `<path d="M${x+18} 26 L${x+18} ${y} M${x+bw-18} 26 L${x+bw-18} ${y}" stroke="#7F9AE0" stroke-width="2"/>`+R(x,y,bw,36,'#fff',7,`stroke="${col}" stroke-width="3"`)+R(x,y,12,36,col,6)+R(x+6,y,6,36,col,0)+
+   `<text x="${x+bw/2+5}" y="${y+16}" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="13.5" fill="#1F2A4D" text-anchor="middle" letter-spacing="1.4">${label}</text><text x="${x+bw/2+5}" y="${y+29}" font-family="Arial,Helvetica,sans-serif" font-weight="600" font-size="7.4" fill="#6C7FAE" text-anchor="middle" letter-spacing="1.2">${sub}</text>`;
+}
+
+const wrist=(sh,p,off=12)=>{const dx=p[0]-sh[0],dy=p[1]-sh[1],d=Math.hypot(dx,dy)||1;return [p[0]-dx/d*off,p[1]-dy/d*off]};
+const mixp=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+const Pd=.7,MV=.28,SL=52,BX0=470,BY=236,TS=[2.6,4.0,5.4,6.8];
+const slotX=s=>BX0+SL*s;
+const tauSlot=k=>(k-1)*Pd+MV;
+const slotPos=tau=>{if(tau<0)return -1;const n=Math.floor(tau/Pd),fr=tau-n*Pd;return Math.min(14,n+eOut(seg(fr,0,MV)))};
+const beltPhase=ti=>{const tt=ti-2.6+10*Pd;return slotPos(tt)*SL};
+const camAt=ti=>480*eIO(seg(ti,4.6,5.9))+530*eIO(seg(ti,10.8,12.4))+290*eIO(seg(ti,20.4,23.4));
+const flowPts=[[180,242],[420,242],[420,96],[640,96]];
+// ---------- STATION 1: mixing
+function station1(ti,L){
+  L.back+=areaSign(250,48,'BLENDING AREA','#2B5BEB','MIXING · QC');
+  const run=ti>=1.7,runU=seg(ti,1.7,2.4),spin=run?(ti-1.7)*3:0;
+  const lvl=.42+.3*eIO(seg(ti,.2,2.4))-.1*seg(ti,3.6,9);
+  // pipe: steel with product flowing
+  const pd=`M${flowPts.map(p=>p.join(' ')).join(' L')}`;
+  L.back+=`<path d="${pd}" fill="none" stroke="#6E85B5" stroke-width="13" stroke-linejoin="round"/><path d="${pd}" fill="none" stroke="url(#lsSteelV)" stroke-width="9.4" stroke-linejoin="round"/>`;
+  [[300,242],[420,170],[520,96]].forEach(p=>L.back+=R(p[0]-3,p[1]-9,6,18,C.steel2,1.5,`stroke="${C.steel3}" stroke-width="1"`));
+  const front=Math.max(0,(ti-3.2))*190;
+  if(front>0){const d=pathUpTo(flowPts,front);L.back+=`<path d="${d}" fill="none" stroke="#B4E9A4" stroke-width="5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#E6F9DC" stroke-width="2" stroke-dasharray="5 11" stroke-dashoffset="${n1(-ti*70)}" stroke-linejoin="round"/>`}
+  // pump on the line
+  L.back+=R(342,222,38,26,'url(#lsBlue)',5)+R(380,226,14,18,C.steel2,3)+R(332,228,12,12,C.steel3,2)+(front>150?Ci(361,235,5+Math.sin(ti*16)*.8,'#fff','opacity=".35"'):'')+R(346,248,28,5,C.steel3,2);
+  L.back+=mixTank(ti,60,100,{level:lvl,spin,run});
+  // valve + hand wheel
+  const wa=ti>2.6?(ti-2.6)*5:0;
+  L.back+=P('M226 247 L218 242 L226 237 L234 242Z',C.steel2,`stroke="${C.steel3}" stroke-width="1.2"`)+R(230,216,4,22,C.steel3,1)+
+    `<ellipse cx="226" cy="214" rx="15" ry="5" fill="none" stroke="${C.rd}" stroke-width="3.4"/><path d="M${n1(226+15*Math.cos(wa))} ${n1(214+5*Math.sin(wa))} L${n1(226-15*Math.cos(wa))} ${n1(214-5*Math.sin(wa))} M${n1(226+15*Math.cos(wa+2.1))} ${n1(214+5*Math.sin(wa+2.1))} L${n1(226-15*Math.cos(wa+2.1))} ${n1(214-5*Math.sin(wa+2.1))}" stroke="${C.rd}" stroke-width="2.2"/>`+Ci(226,214,2.4,C.steel3);
+  const btnDown=ti>1.5&&ti<1.78;
+  L.back+=hmiCabinet(ti,290,170,{run,btn:btnDown?1:0,rise:seg(ti,1.7,8)});
+  if(ti>1.5&&ti<2.5)L.fx+=Ci(308,236,10+(ti-1.5)*14,'#7CF5B0',`opacity="${n1(.45*(1-seg(ti,1.5,2.5)))}"`);
+  // WORKER A (operator, mixing: white cap, blue trim, clear apron)
+  const ax=284,SHR=[ax+21,170],SHL=[ax-21,170];
+  const wheelRim=(a)=>[226+14*Math.cos(a),214+5*Math.sin(a)];
+  let hl=null,hr=null,pl='relaxed',pr='relaxed',brow=0,look=-.4;
+  const btn=[308,236];
+  const rIdle=[ax+27,244];
+  if(ti<.8){hr=rIdle}
+  else if(ti<1.5){const u=eIO(seg(ti,.8,1.5));hr=mixp(rIdle,wrist(SHR,btn,13),u);pr=pmix(POSE.relaxed,POSE.press,u);look=.5}
+  else if(ti<2.0){const k=seg(ti,1.5,1.7);hr=mixp(wrist(SHR,btn,13),wrist(SHR,btn,10),Math.sin(k*Math.PI*(k<1?1:0)));pr=POSE.press;look=.5;brow=.4}
+  else if(ti<2.5){const u=eIO(seg(ti,2.0,2.5));hr=mixp(wrist(SHR,btn,13),rIdle,u);pr=pmix(POSE.press,POSE.relaxed,u);look=-.3}
+  else hr=rIdle;
+  const rimA=ti>2.6?(ti-2.6)*5:0;
+  if(ti>=2.0&&ti<3.9){const rim=ti<2.6?wheelRim(0):wheelRim(rimA);const gp=wrist(SHL,rim,7);const u=eIO(seg(ti,2.0,2.55));hl=mixp([ax-27,244],gp,u);pl=pmix(POSE.relaxed,POSE.grip,u);look=-.8}
+  if(ti>=3.9&&ti<4.4){const u=eIO(seg(ti,3.9,4.4));hl=mixp(wheelRim(rimA),[ax-27,244],u);pl=pmix(POSE.grip,POSE.relaxed,u);look=-.7}
+  if(ti>=4.0&&ti<7.6){const u=eIO(seg(ti,4.0,4.6)),d=eIO(seg(ti,6.8,7.6));hr=mixp(rIdle,[ax+40,150],u*(1-d)+0*d);pr=pmix(POSE.relaxed,POSE.thumbs,u*(1-d));look=-.9;brow=.6}
+  const wA=worker(ti,ax,GY,{cap:'#fff',trim:C.pu,hr,hl,pr,pl,look,brow,seed:1,apron:true,sole:C.pu});
+  L.body+=wA.body;L.arms+=wA.arms;
+  // WORKER B (quality, side view, clipboard + pen)
+  const bw=eIO(seg(ti,.0,1.5)),bx=lerp(-50,22,bw),bwalk=ti<1.5;
+  const bph=bwalk?ti*1.35:undefined;
+  const writing=ti>1.8&&ti<3.9,thumb=ti>=4.1&&ti<7.6;
+  let hn=null,hf=null,pn='relaxed',pf='relaxed';
+  const bsh=[bx+2,GY-128];
+  if(!bwalk){hn=[bx+17,GY-100];pn='hold';hf=[bx+20+(writing?Math.sin(ti*11)*2.5:0),GY-98+(writing?Math.sin(ti*7)*1.2:0)];pf=writing?'pinch':'relaxed'}
+  if(thumb){const u=eIO(seg(ti,4.1,4.7));hf=mixp(hf||[bx+8,GY-60],[bx+26,GY-124],u);pf=pmix(POSE.relaxed,POSE.thumbs,u)}
+  const wB=walker(ti,bx,GY,{dir:1,ph:bph,cap:'#BFE3FF',trim:'#1E8FD6',seed:3,sole:'#1E8FD6',hn,hf,pn,pf});
+  L.body+=wB.body;
+  // clipboard drawn between body and arm so the fingers wrap its edge
+  if(!bwalk){const cx0=hn[0],cy0=hn[1];L.body+=`<g transform="translate(${n1(cx0+5)},${n1(cy0-12)}) rotate(-8)">${R(-3,-14,18,28,'#fff',2,`stroke="${C.coatLn}" stroke-width="1.2"`)}${R(1,-17,8,5,C.steel3,1.5)}${R(0,-6,12,1.2,C.lav)}${R(0,-2,12,1.2,C.lav)}${R(0,2,9,1.2,C.lav)}</g>`}
+  L.arms+=wB.arms;
+  if(thumb&&ti>4.7)L.fx+=tickPop(bx+30,GY-150,seg(ti,4.7,5.6));
+  return {};
+}
+function tickPop(x,y,u){if(u<=0||u>=1)return'';const s=u<.25?eBack(u/.25):1,a=u>.7?1-(u-.7)/.3:1;return `<g transform="translate(${n1(x)},${n1(y-u*10)}) scale(${n1(s)})" opacity="${n1(a)}"><circle r="11" fill="${C.gn}"/><path d="M-5 0l3.6 3.6 6.4-7.4" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>`}
+function crossPop(x,y,u){if(u<=0||u>=1)return'';const s=u<.25?eBack(u/.25):1,a=u>.75?1-(u-.75)/.25:1;return `<g transform="translate(${n1(x)},${n1(y-u*8)}) scale(${n1(s)})" opacity="${n1(a)}"><circle r="11" fill="${C.rd}"/><path d="M-4.5 -4.5l9 9M4.5 -4.5l-9 9" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></g>`}
+// ---------- STATION 2: filling line
+const arr14=n=>TS[n]+tauSlot(14);
+const takeAt=n=>arr14(n)+.35;   // grip time
+function canState(ts,ti){ // returns {x,slot,tau}
+  const tau=ti-ts,sp=slotPos(tau);return {tau,sp,x:slotX(sp)};
+}
+function station2(ti,L){
+  L.back+=areaSign(790,48,'FILLING LINE','#1E8FD6','FILL · CAP · LABEL · CHECK');
+  const ph=beltPhase(ti);
+  L.belt+=conveyor(440,1236,BY,ph,{motor:true});
+  // overhead supply header + filler gantry
+  const gx=[slotX(2)-6,slotX(3)-6,slotX(4)-6];
+  L.back+=R(548,112,166,40,'url(#lsBlue)',6)+R(552,116,158,5,'#fff',2,'opacity=".25"')+R(560,128,60,16,'#12204D',3)+`<path d="M564 138 q8 -6 14 0 t14 0 t14 0" stroke="#6CF0A8" stroke-width="1.6" fill="none"/>`+Ci(640,136,4,C.gn)+Ci(654,136,4,C.ye)+Ci(668,136,4,C.rd)+R(548,152,5,86,C.steel3,2)+R(709,152,5,86,C.steel3,2)+R(540,234,22,5,C.steel2,2)+R(701,234,22,5,C.steel2,2);
+  L.back+=R(622,92,8,22,C.steel3,2);
+  // cans on the belt
+  const items=[];
+  TS.forEach((ts,n)=>{const c=canState(ts,ti);if(c.sp<0)return;
+    const t2=c.tau;let fill=0;
+    for(let j=0;j<3;j++){const tj=tauSlot(2+j);fill+=seg(t2,tj,tj+.4)/3}
+    const capT=tauSlot(6),lblT=tauSlot(8);
+    const defect=n===0;
+    const cap=defect?0:eOut(seg(t2,capT+.2,capT+.36));
+    const lab=eOut(seg(t2,lblT+.02,lblT+.4));
+    let xx=c.x;if(defect){const tp=tauSlot(10)+TS[0];if(ti>=tp)xx=slotX(10)}
+    if(n>0&&ti>takeAt(n))return;
+    items.push({n,x:xx,fill,cap,lab,defect,sp:c.sp,tau:t2});
+  });
+  // nozzles
+  gx.forEach((x,j)=>{let down=0,flow=0;items.forEach(it=>{const tj=tauSlot(2+j);down=Math.max(down,eIO(seg(it.tau,tj-.14,tj+.06))*(1-eIO(seg(it.tau,tj+.4,tj+.58))));flow=Math.max(flow,(it.tau>tj+.08&&it.tau<tj+.4)?1:0)});
+    const ny=156+down*52;
+    L.back+=R(x-1.8,150,3.6,ny-150,C.steel3,1.5)+R(x-5,ny-4,10,10,C.steel2,2.5,`stroke="${C.steel3}" stroke-width="1"`)+R(x-2.4,ny+5,4.8,6,'#4C5E96',1.4);
+    if(flow){const hh=Math.max(0,196-(ny+10));L.fx+=R(x-1.8,ny+10,3.6,hh,'#A8E599',1.4)+R(x-.7,ny+10,1.4,hh,'#E6F9DC',.7)}
+    // flexible hose from header
+    L.back+=`<path d="M${x} 150 Q${x+16} ${n1(138-down*6)} ${x+10} 128" stroke="#7F93C4" stroke-width="2.6" fill="none" stroke-linecap="round"/>`});
   // capper
-  const cx=944;
-  L.back+=R(cx-40,104,8,132,C.lav,3)+R(cx+32,104,8,132,C.lav,3)+P(`M${cx-40} 106 Q${cx-40} 94 ${cx-26} 94 H${cx+26} Q${cx+40} 94 ${cx+40} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
-    P(`M${cx-34} 110 L${cx-6} 140 L${cx-6} 146 L${cx-34} 118Z`,C.lav2,`stroke="${C.lav}" stroke-width="2"`);
-  for(let k=0;k<4;k++){const u=(k*.25+t*.35)%1;L.back+=R(cx-32+u*24,112+u*29,9,6,C.pu,2,'opacity=".95"')}
-  const cy2=lerp(0,18,dn(.1,.28))-3*Math.sin(Math.PI*seg(ph0,.02,.12));
-  L.front+=`<g transform="translate(-6,${n1(cy2)})">`+R(cx-3,100,6,26,C.lav3,2)+R(cx-14,124,28,18,C.pu,5)+R(cx-9,140,18,6,C.pu3,3)+`</g>`;
+  const cx=slotX(6)-6;let cp=0;items.forEach(it=>{const t=tauSlot(6);cp=Math.max(cp,eIO(seg(it.tau,t+.0,t+.18))*(1-eIO(seg(it.tau,t+.22,t+.38))))});
+  L.back+=R(cx-26,128,52,36,'url(#lsBlue)',6)+R(cx-20,134,40,4,'#fff',1,'opacity=".25"')+R(cx+14,100,30,10,C.steel2,3)+`<path d="M${cx+28} 110 L${cx+4} 148" stroke="${C.steel3}" stroke-width="7" stroke-linecap="round"/><path d="M${cx+28} 110 L${cx+4} 148" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/>`+R(cx-24,160,3,76,C.steel3,1)+R(cx+21,160,3,76,C.steel3,1);
+  const capY=164+cp*34;L.back+=R(cx-2.5,150,5,capY-150,C.steel3,1.5)+R(cx-9,capY,18,9,C.steel2,3.5,`stroke="${C.steel3}" stroke-width="1"`)+(cp<.97&&!items.some(it=>it.cap>0&&it.cap<1&&false)?R(cx-6,capY+8,12,6,'#fff',2,`stroke="#CBD5E1" stroke-width="1"`):'');
   // labeler
-  const lx=1072,lAct=seg(ph0,.05,.6),strip=Math.sin(lAct*Math.PI);
-  L.back+=R(lx-34,104,8,132,C.lav,3)+R(lx+30,104,8,132,C.lav,3)+P(`M${lx-34} 106 Q${lx-34} 94 ${lx-20} 94 H${lx+24} Q${lx+38} 94 ${lx+38} 106`,'none',`stroke="${C.lav}" stroke-width="8"`)+
-    R(lx-24,112,48,62,C.be,8)+R(lx-24,112,48,10,C.or,6)+Ci(lx,148,17,'#fff',`stroke="${C.lav}" stroke-width="3"`)+`<g transform="translate(${lx},148) rotate(${n1(lAct*360)})">${R(-1.5,-14,3,28,C.pu,1.5)}${R(-14,-1.5,28,3,C.pu,1.5)}</g>`+Ci(lx,148,3,C.or);
-  L.front+=R(lx-7,172,14,n1(6+strip*22),'#fff',1,`stroke="${C.lav2}" stroke-width="1"`)+R(lx-7,172,14,4,C.pu,1);
-  // QC arch + light
-  const qx=1200,qt=TS0+DEFECT*Pd+tauSlot(10),defNow=t>qt-.05&&t<qt+.9;
-  L.back+=R(qx-30,112,8,124,C.lav,3)+R(qx+22,112,8,124,C.lav,3)+R(qx-32,104,66,12,C.pu,6)+Ci(qx+1,98,6,defNow&&((t*8)%1<.5)?C.rd:C.gn)+R(qx-6,116,14,8,C.pu3,2);
-  L.front+=`<g opacity=".95">${R(qx-22,n1(196+Math.abs(Math.sin(ph0*Math.PI))*38),44,2.4,defNow?C.rd:C.gn,1)}</g>`;
-  // QC worker
-  const grab=seg(t,qt+.1,qt+.45),lift=seg(t,qt+.45,qt+.85),drop=seg(t,qt+.85,qt+1.25);
-  const hold=grab>0&&drop<1&&t>qt;
-  let hrT=null;
-  if(t>qt-.4){const p0=[1228,222],bp=[qx+8,214],up=[qx+14,176],bin=[1286,208],inb=[1288,236];
-    if(t<qt+.1)hrT=[lerp(p0[0],bp[0],eIO(seg(t,qt-.4,qt+.1))),lerp(p0[1],bp[1],eIO(seg(t,qt-.4,qt+.1)))];
-    else if(t<qt+.85)hrT=[lerp(bp[0],bin[0],eIO(lift)),lerp(bp[1],bin[1],eIO(lift))-Math.sin(lift*Math.PI)*34];
-    else hrT=[lerp(bin[0],inb[0],eIO(drop)),lerp(bin[1],inb[1],eIO(drop))];
-    if(t>qt+1.3)hrT=[lerp(1286,1228,eIO(seg(t,qt+1.3,qt+1.7))),lerp(236,222,eIO(seg(t,qt+1.3,qt+1.7)))];
-  }
-  const qw=person(t,1238,GY,{coat:'#fff',pants:C.pu,trim:C.lav,hr:hrT,hl:[1218,218],seed:3,hat:'#E9C4F0',lean:hold?-2:0,brow:defNow?1:0,tilt:defNow?-6:0,look:defNow?-1:0});
-  L.body+=qw.body;L.arms+=qw.arms;
-  L.body+=`<ellipse cx="1296" cy="301" rx="28" ry="3.5" fill="${SH}" opacity=".12"/>`;
-  L.front+=P('M1274 266 H1322 L1318 300 H1278Z',C.rd)+R(1270,262,56,7,'#C93A40',3)+R(1288,276,20,3,'#fff',1.5,'opacity=".5"');
-  // held rejected bottle (front of arm), drawn before crate front hides it
-  // bottles on belt
-  for(let m=0;m<24;m++){
-    const tau=t-(TS0+m*Pd);if(tau<0)continue;
-    const pos=slotPos(tau);if(pos<0)continue;const x=BELT0+SL*pos;
-    if(x>1500)continue;if(m>=4&&m<=6&&x>1440&&t>=7.6+m-.35)continue; // handled by packer
-    if(m<=2&&x>1440&&t>=7.6+m-.35)continue;
-    const bs=(k,d,dl)=>clamp((tau-tauSlot(k)-(dl||0))/d);
-    let fill=eOut(bs(4,.55)),cap=bs(6,.4),lab=eOut(bs(8,.55));
-    const def=m===DEFECT;if(def){fill=Math.min(fill,.35);cap=0;}
-    // squash when arriving
-    const fr=tau%Pd,sq=fr<MV+.18&&tau>0.1?Math.sin(clamp((fr-MV)/.18)*Math.PI)*.07:0;
-    if(def&&t>=qt+.1&&t<qt+1.25){continue}
-    if(def&&t>=qt+1.25)continue;
-    const tf=tau-tauSlot(4),rip=fill>0&&fill<1?Math.sin(tau*30):(fill>=1?Math.sin(tau*30)*Math.max(0,1-(tf-.55)/.7):0);
-    L.items+=bottle(x,by,{fill,cap:cap>0?eOut(cap):0,label:lab,sx:1+sq,sy:1-sq,ripple:rip});
-    if(!def&&Math.abs(pos-10)<.01){const u=seg(tau-tauSlot(10),.12,.62);L.fx+=tickPop(x,150,u)}
-    if(def&&Math.abs(pos-10)<.02){L.fx+=crossPop(x,150,seg(tau-tauSlot(10),.1,.9))}
-    if(!def&&Math.abs(pos-6)<.01&&cap>0.7&&cap<1.2){L.fx+=sparkle(x+8,by-60,clamp((tau-tauSlot(6)-.3)*3,.2,1.3),tau*200)}
-  }
-  // emotes: the packer is happy when a carton is full, the inspector relaxes after the faulty can is out
-  { const u=seg(t,10.25,11.2); if(u>0&&u<1) L.fx+=emote(1530,112,u,'heart'); }
-  // rejected bottle being carried / dropped
-  if(t>=qt+.1&&t<qt+1.25){const hx=qw.hr[0],hy=qw.hr[1];L.arms+=bottle(hx,hy+20,{fill:.35,noShadow:true});}
-  L.fx+=crossPop(qx,150,seg(t,qt,qt+.9));
-  {const u=seg(t,qt-.1,qt+.9);if(u>0&&u<1){const sc=u<.2?eBack(u/.2):1;L.fx+=`<g transform="translate(1252,108) scale(${n1(sc)})" opacity="${n1(1-seg(u,.75,1))}"><circle r="11" fill="${C.ye}"/><text x="0" y="6" font-family="Arial" font-weight="800" font-size="16" fill="${C.pu3}" text-anchor="middle">!</text></g>`}}
+  const lx=slotX(8);let lp=0;items.forEach(it=>{const t=tauSlot(8);lp=Math.max(lp,Math.sin(Math.PI*seg(it.tau,t+.0,t+.4)))});
+  L.back+=R(lx-30,138,60,98,'#fff',7,`stroke="${C.steel3}" stroke-width="2"`)+R(lx-30,138,60,14,C.pu,7)+R(lx-26,144,52,4,'#fff',2,'opacity=".25"')+Ci(lx-10,180,17,C.steel,`stroke="${C.steel3}" stroke-width="2"`)+`<g transform="rotate(${n1(-ti*70)},${lx-10},180)">${R(lx-12,164,4,32,C.steel3,2)}${R(lx-26,178,32,4,C.steel3,2)}</g>`+Ci(lx-10,180,5,C.pu3)+Ci(lx+16,160,4,lp>.1?C.gn:C.steel2)+R(lx+8,176,16,32,'#12204D',3)+`<path d="M${lx+10} 202 l4 -10 l4 6 l4 -12" stroke="#6CF0A8" stroke-width="1.5" fill="none"/>`+R(lx+16,210,10,3,C.steel3,1)+R(lx+22-lp*8,200,6+lp*8,4,'#fff',1,`stroke="${C.steel3}" stroke-width=".8"`);
+  // check station arch
+  const kx=slotX(10);const def=items.find(it=>it.defect);
+  const defHere=def&&ti>TS[0]+tauSlot(10)-.05&&ti<TS[0]+tauSlot(10)+1.3;
+  const arch=R(kx-38,150,7,86,'url(#lsSteel)',2.5,`stroke="${C.steel3}" stroke-width="1"`)+R(kx+31,150,7,86,'url(#lsSteel)',2.5,`stroke="${C.steel3}" stroke-width="1"`)+R(kx-40,146,80,12,'url(#lsBlue)',5)+R(kx-28,149,56,3,'#fff',1.5,'opacity=".3"')+
+    Ci(kx,152,4.2,defHere?C.rd:C.gn)+(defHere?Ci(kx,152,14,C.rd,`opacity="${n1(.2+.15*Math.sin(ti*18))}"`):'')+R(kx+22,162,14,26,'#12204D',2.5)+(defHere?`<path d="M${kx+26} 170 l6 6 M${kx+32} 170 l-6 6" stroke="${C.rd}" stroke-width="1.8" stroke-linecap="round"/>`:`<path d="M${kx+25} 176 l3 3 l6 -7" stroke="#6CF0A8" stroke-width="1.8" fill="none" stroke-linecap="round"/>`);
+  L.fx+=`<path d="M${kx-31} 160 V226 M${kx+31} 160 V226" stroke="${defHere?C.rd:'#7CF5B0'}" stroke-width="1.4" stroke-dasharray="3 5" stroke-dashoffset="${n1(-ti*20)}" opacity=".7"/>`;
+  // reject bin (behind the belt)
+  L.back+=R(1052,190,58,64,'#EAF0FB',5,`stroke="${C.steel3}" stroke-width="2"`);
+  const _tb=tauSlot(10)+TS[0]+1.55;
+  if(ti>=_tb)L.back+=can(1080,252,{fill:1,cap:0,label:1,sx:.9,sy:.9,noShadow:true});
+  L.back+=R(1052,206,58,48,'#fff',5,`stroke="${C.steel3}" stroke-width="2"`)+R(1052,198,58,10,C.rd,4)+R(1058,252,6,48,C.steel3,2)+R(1098,252,6,48,C.steel3,2)+R(1062,222,38,3,C.rd,1.5,'opacity=".35"');
+  // WORKER C (QC inspector, yellow cap) stands BEHIND the line and lifts the defective can out with the right hand
+  const cx0=1016,CY=GY-10,SHR=[cx0+21,160],SHL=[cx0-21,160];
+  const tArr=tauSlot(10)+TS[0];
+  const handle=[kx+5,BY-5-46],bin=[1080,172];
+  let hr=null,pr='relaxed',hl=null,pl='relaxed',brow=0,look=-.7;
+  const rI=[cx0+27,234],lI=[cx0-27,234];
+  const tA=tArr+.15,tG=tArr+.62,tL=tArr+.9,tB=tArr+1.55,tR=tArr+1.85;
+  let canHeld=null;
+  hl=[cx0-27,206];pl='hold';
+  if(ti<tA){hr=rI;look=-.9}
+  else if(ti<tG){const u=eIO(seg(ti,tA,tG));hr=mixp(rI,wrist(SHR,handle,7),u);pr=pmix(POSE.relaxed,POSE.grip,u);brow=.7;look=-.9}
+  else if(ti<tL){hr=wrist(SHR,handle,7);pr='grip';brow=.5;look=-.9}
+  else if(ti<tB){const u=eIO(seg(ti,tL,tB));const p=mixp(handle,bin,u);const pp=[p[0],p[1]-Math.sin(u*Math.PI)*26];hr=wrist(SHR,pp,7);pr='grip';canHeld=pp;look=u>.5?.6:-.5}
+  else if(ti<tR){const u=eIO(seg(ti,tB,tR));hr=mixp(wrist(SHR,bin,7),rI,u);pr=pmix(POSE.grip,POSE.relaxed,u)}
+  else{hr=rI;if(ti>tR+.3&&ti<tR+2.2){const u=eIO(seg(ti,tR+.3,tR+.8));hr=mixp(rI,[cx0+40,140],u);pr=pmix(POSE.relaxed,POSE.thumbs,u);brow=.6;look=.5}}
+  const wC=worker(ti,cx0,CY,{cap:'#FFE7A8',trim:C.ye,band:C.ye,hr,hl,pr,pl,look,brow,seed:2,sole:C.ye,coat:C.coat});
+  L.back+=wC.body;
+  // check arch drawn AFTER the worker (it stands in front of him)
+  L.back+=arch;
+  // tablet in the left hand
+  L.held+=`<g transform="translate(${n1(hl[0]+4)},${n1(hl[1]-10)}) rotate(-12)">${R(-3,-12,17,24,'#2A3A6B',2.5,`stroke="#fff" stroke-width="1"`)}${R(-1,-10,13,18,'#6CF0A8',1.5,'opacity=".25"')}<path d="M0 0 l3 -4 l3 3 l5 -6" stroke="#6CF0A8" stroke-width="1.4" fill="none"/></g>`;
+  // cans: on the belt (not the held one)
+  items.forEach(it=>{
+    let x=it.x,y=BY-5;
+    if(it.defect&&ti>=tG){return}
+    if(it.sp>11.99&&false)return;
+    L.items+=can(x,y,{fill:it.fill,cap:it.cap,label:it.lab,ripple:Math.sin(ti*9+it.n)});
+  });
+  if(canHeld){L.held+=can(canHeld[0]-3,canHeld[1]+47,{fill:1,cap:0,label:1})}
+  if(def&&defHere&&ti>tArr+.2&&ti<tArr+1.6)L.fx+=crossPop(kx+2,126,seg(ti,tArr+.2,tArr+1.4));
+  const okCan=items.find(it=>!it.defect&&it.tau>tauSlot(10)+.0&&it.tau<tauSlot(10)+.6);if(okCan&&!defHere)L.fx+=tickPop(kx+2,126,seg(okCan.tau,tauSlot(10)+.0,tauSlot(10)+.6));
+  L.arms+=wC.arms;
+  return {items};
 }
 
-function station3(t,L){
-  const by=236;
-  // table + belt end
-  L.belt+=R(1480,by,262,14,C.lav,6)+R(1480,by,262,4,'#fff',2,'opacity=".28"')+R(1490,by+14,5,62,C.lav3,2)+R(1730,by+14,5,62,C.lav3,2)+R(1500,by+14,230,5,C.lav2,2,'opacity=".6"')+R(1490,by+60,245,4,C.lav3,2,'opacity=".6"');
-  // sign counter
-  const done0=seg(t,11.55,11.9),val=47+(t>11.6?1:0);
-  L.back+=`<g transform="rotate(${n1(.6*Math.sin(t*1.1+1))},1580,40)">`+R(1520,40,3,24,C.lav3,1)+R(1640,40,3,24,C.lav3,1)+R(1500,60,160,48,C.pu3,9)+R(1506,66,148,36,'none',6,`stroke="${C.lav2}" stroke-width="1.5"`)+`<text x="1580" y="79" font-family="Arial,sans-serif" font-weight="700" font-size="8.5" fill="${C.lav}" text-anchor="middle" letter-spacing="2.5">BOXES PACKED</text>`+
-   `<clipPath id="lsCc"><rect x="1544" y="82" width="72" height="22"/></clipPath><g clip-path="url(#lsCc)"><text x="1580" y="${n1(100-done0*0)}" font-family="Courier New,monospace" font-weight="700" font-size="20" fill="${t>11.6?'#8BE3B7':'#fff'}" text-anchor="middle" letter-spacing="4" transform="translate(0,${n1(t>11.6?(1-eOut(done0))*22:0)})">00${val}</text>${t>11.6&&t<12.2?`<text x="1580" y="100" font-family="Courier New,monospace" font-weight="700" font-size="20" fill="#fff" text-anchor="middle" letter-spacing="4" transform="translate(0,${n1(-eOut(done0)*22)})">00${val-1}</text>`:''}</g></g>`;
-  // cartons state
-  const cart=(c)=>{let cx=1580,vis=true,open=1,tape=0,sink=0;
-    if(c===0){
-      const cl=eIO(seg(t,10.3,10.95)),tp=seg(t,10.95,11.45),ex=eIO(seg(t,11.7,12.25));
-      open=1-cl;tape=tp;cx=lerp(1580,1760,ex);
-      if(t>=12.25){cx=lerp(1760,1958,seg(t,12.25,13.1));}
-    }else{ // carton 1 slides in
-      cx=lerp(1500,1580,eOut(seg(t,11.85,12.25)));vis=t>=11.85;open=1;
+// ---------- STATION 3: packing + dispatch
+function cartonBack(cx,by,w,h){const d=12,x0=cx-w/2,yt=by-h;return P(`M${x0} ${yt} L${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+d} ${yt-7}Z`,'#C98A2A')+R(x0+d,yt-7,w,4,'#D99B35',0)}
+function cartonFront(cx,by,w,h,o={}){
+  const d=12,x0=cx-w/2,yt=by-h,op=o.open===undefined?0:o.open;
+  let s=P(`M${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+w+d} ${by-7} L${x0+w} ${by}Z`,C.card2)+R(x0,yt,w,h,C.card,2)+R(x0,yt,w,5,C.card2,1.5)+R(cx-3,yt,6,h,C.ye2,0,'opacity=".7"')+R(x0+w*.14,yt+h*.42,w*.3,h*.4,'#fff',1.5,'opacity=".92"')+R(x0+w*.18,yt+h*.52,w*.2,2,C.lav3,1)+R(x0+w*.18,yt+h*.64,w*.14,2,C.lav3,1)+R(x0,yt,w*.1,h,'#fff',2,'opacity=".14"');
+  const fl=w*.5;
+  const flap=(px,py,dir)=>{const a=op*118*Math.PI/180,ex=px+dir*fl*Math.cos(a),ey=py-fl*Math.sin(a)*.7;return `<path d="M${px} ${py} L${n1(ex)} ${n1(ey)}" stroke="${C.card2}" stroke-width="7" stroke-linecap="round"/><path d="M${px} ${py} L${n1(ex)} ${n1(ey)}" stroke="#F0B24E" stroke-width="3" stroke-linecap="round"/>`};
+  if(op>0.02){s+=flap(x0+1,yt-1,1)+flap(x0+w+d-1,yt-8,-1)}
+  else{s+=P(`M${x0} ${yt} L${x0+w} ${yt} L${x0+w+d} ${yt-7} L${x0+d} ${yt-7}Z`,'#F3C25E');const tp=o.tape||0;if(tp>0)s+=R(x0+4,yt-3.5,(w-8)*tp,4,'#C9A15B',1,'opacity=".95"')}
+  return s;
+}
+const cartonFull=(cx,by,w=60,h=34)=>cartonBack(cx,by,w,h)+cartonFront(cx,by,w,h,{open:0});
+function station3(ti,L){
+  L.back+=areaSign(1262,48,'PACKING AREA','#2FB67C','CARTONS · PALLETS')+areaSign(1436,48,'DISPATCH AREA','#F4664F','TO DELIVERY LORRY');
+  const ex=1196,EY=GY-10,STX=1262,CBY=232;        // worker E (behind the belt), carton stand
+  const SHR=[ex+21,160],SHL=[ex-21,160];
+  const arrs=[1,2,3].map(arr14);
+  // stand + roller table to the pallet
+  L.back+=R(STX-44,CBY,104,6,C.steel3,2)+R(STX-38,CBY+6,6,GY-CBY-6,C.steel3,2)+R(STX+46,CBY+6,6,GY-CBY-6,C.steel3,2);
+  for(let k=0;k<8;k++)L.back+=Ci(STX+62+k*12,CBY+1,2.6,C.steel2);
+  L.back+=R(STX+60,CBY-2,100,5,C.steel2,2)+R(STX+66,CBY+3,6,GY-CBY-3,C.steel3,2)+R(STX+150,CBY+3,6,GY-CBY-3,C.steel3,2);
+  // pallet + stack
+  const px=1408;
+  L.back+=R(px-52,GY-12,104,12,'#C9A06A',2)+R(px-52,GY-12,104,3,'#DDB783',1)+[0,1,2].map(i=>R(px-44+i*38,GY-12,10,12,'#A9824E',1)).join('');
+  const stack=[[ -26,0],[26,0],[-26,1],[26,1],[-26,2]];
+  stack.forEach(([dx,r])=>L.back+=cartonFull(px+dx,GY-12-r*34,48,34));
+  // carton timeline
+  const tFlap0=arrs[2]+1.3,tFlap1=tFlap0+.5,tTape0=tFlap1+.12,tTape1=tTape0+.8,tSlide0=tTape1+.2,tSlide1=tSlide0+.7;
+  const slideU=eIO(seg(ti,tSlide0,tSlide1));
+  const cartonX=ti<tSlide0?STX:(lerp(STX,px+26,slideU));
+  const drop=ti>=tSlide1?(1):0;
+  // top-of-stack landing for the 6th carton
+  let cBy=CBY-0;if(ti>=tSlide0){const u=seg(ti,tSlide0,tSlide1);cBy=lerp(CBY,GY-12-2*34-0,eIn(clamp((u-.55)/.45)))-Math.sin(clamp(u/.6)*Math.PI)*0}
+  const open=1-eIO(seg(ti,tFlap0,tFlap1));
+  const tape=seg(ti,tTape0,tTape1);
+  // cans in the carton (peeking above the front panel)
+  let cartonSvg=cartonBack(cartonX,cBy,60,34);
+  const inside=[0,1,2].map(i=>{const t_=arrs[i]+.85;return ti>=t_?[-19+i*19,seg(ti,t_,t_+.22)]:null}).filter(Boolean);
+  inside.forEach(([dx,u])=>{cartonSvg+=can(cartonX+dx,cBy-3-(1-eOut(u))*14,{fill:1,cap:1,label:1,sx:.62,sy:.62,noShadow:true})});
+  cartonSvg+=cartonFront(cartonX,cBy,60,34,{open:ti<tFlap0?1:open,tape});
+  const tD0=tSlide1+.1,tPick=tD0+.45;
+  if(ti<tPick)L.items+=cartonSvg;
+  // worker E (green cap)
+  let hr=null,hl=null,pr='relaxed',pl='relaxed',look=.2,brow=0,held=null;
+  const rI=[ex+27,232],lI=[ex-27,232];
+  let which=-1;arrs.forEach((a,i)=>{if(ti>=a-.1&&ti<a+1.3)which=i});
+  hr=rI;hl=lI;
+  if(which>=0){const a=arrs[which],hx0=slotX(14)+8,handle=[hx0,BY-5-37],dropP=[STX-18+which*19,CBY-44];
+    const t0=a-.1,t1=a+.3,t2=a+.85,t3=a+1.05,t4=a+1.3;
+    if(ti<t1){const u=eIO(seg(ti,t0,t1));hr=mixp(rI,wrist(SHR,handle,7),u);pr=pmix(POSE.relaxed,POSE.grip,u);look=.9}
+    else if(ti<t2){const u=eIO(seg(ti,t1,t2));const p=mixp(handle,dropP,u),pp=[p[0],p[1]-Math.sin(u*Math.PI)*22];hr=wrist(SHR,pp,7);pr='grip';held=pp;look=.9-u*.5}
+    else if(ti<t3){hr=wrist(SHR,dropP,7);pr='grip';look=.3}
+    else{const u=eIO(seg(ti,t3,t4));hr=mixp(wrist(SHR,dropP,7),rI,u);pr=pmix(POSE.grip,POSE.relaxed,u)}}
+  // closing the flaps with both hands, then taping
+  if(ti>=tFlap0-.25&&ti<tTape0){const u=eIO(seg(ti,tFlap0-.25,tFlap0)),w=Math.sin(seg(ti,tFlap0,tFlap1)*Math.PI);
+    const fl=[STX-26,CBY-46+w*10],fr=[STX+34,CBY-48+w*10];hl=mixp(lI,wrist(SHL,fl,9),u);hr=mixp(hr,wrist(SHR,fr,9),u);pl=pmix(POSE.relaxed,POSE.flat,u);pr=pmix(POSE.relaxed,POSE.flat,u);look=.5}
+  let gun=null;
+  if(ti>=tTape0-.1&&ti<tSlide0){const u=eIO(seg(ti,tTape0-.1,tTape0)),g=seg(ti,tTape0,tTape1),gx=STX-24+g*58,gp=[gx,CBY-50];hr=wrist(SHR,gp,9);hr=mixp(rI,hr,u);pr=pmix(POSE.relaxed,POSE.grip,u);gun=[gx,CBY-50];hl=wrist(SHL,[STX-26,CBY-40],9);pl='flat';look=.4;if(ti>tSlide0-.35){hr=mixp(wrist(SHR,gp,9),rI,seg(ti,tSlide0-.35,tSlide0))}}
+  if(ti>=tSlide0-.1&&ti<tSlide0+.5){const u=eIO(seg(ti,tSlide0-.1,tSlide0+.2));hl=mixp(lI,wrist(SHL,[STX-30,CBY-30],9),0);pl='open'}
+  // thumbs up when the carton leaves
+  if(ti>=tSlide0+.2&&ti<tSlide1+1.5){const u=eIO(seg(ti,tSlide0+.2,tSlide0+.7));hr=mixp(rI,[ex+40,140],u);pr=pmix(POSE.relaxed,POSE.thumbs,u);brow=.6;look=.6}
+  const wE=worker(ti,ex,EY,{cap:'#C9F0D8',trim:C.gn,band:C.gn,hr,hl,pr,pl,look,brow,seed:4,sole:C.gn,coat:C.coat});
+  L.back+=wE.body;
+  if(held)L.held+=can(held[0]-3,held[1]+47,{fill:1,cap:1,label:1});
+  if(gun)L.held+=`<g transform="translate(${n1(gun[0]+2)},${n1(gun[1]+4)})">${R(-4,-8,16,10,C.rd,3)}${R(-2,-14,12,6,'#333c5c',2)}${R(8,0,8,4,'#555',1)}${Ci(4,-12,5,'#C9A15B','opacity=".95"')}</g>`;
+  L.arms+=wE.arms;
+  // ----- DISPATCH: the pallet area opens through a roller door to the yard; a loader carries the boxes to the lorry OUTSIDE
+  // outside world (x > 1606): sky, hills, yard, trees, lamp post, then the hall end wall + open roller door
+  const WX=1606;
+  let od=R(WX,0,700,GY,'url(#lsSky)')+P(`M${WX} 236 Q${WX+120} 196 ${WX+250} 232 T${WX+520} 224 V${GY} H${WX}Z`,'#BFD5F0')+P(`M${WX} 262 Q${WX+160} 232 ${WX+330} 258 T${WX+620} 252 V${GY} H${WX}Z`,'#A9C8E8')+
+    Ci(WX+110,70,16,'#FFF0AE')+Ci(WX+110,70,32,'#FFF4C7','opacity=".4"')+cloud(WX+200+Math.sin(ti*.2)*6,60,.8,.85)+cloud(WX+420,100,.6,.7);
+  od+=R(WX,GY-4,700,70,'#C5D2EC')+R(WX,GY-4,700,5,'#AFC0E3')+R(WX,GY+28,700,3,'#fff',0,'opacity=".6"')+tree(WX+330,GY-6,1.1,ti)+tree(WX+470,GY-6,.9,ti)+R(WX+250,196,4,104,'#7F9AE0',2)+R(WX+242,192,22,5,'#7F9AE0',2)+Ci(WX+253,198,3,'#FFF6D0');
+  L.back+=od;
+  // hall end wall with rolled-up shutter above the opening
+  L.back+=R(WX-90,0,96,148,'#B3C6EE',0)+R(WX-90,140,96,10,'#2B5BEB',0)+R(WX-84,104,84,34,'#8EA3C6',5,`stroke="#6C88D6" stroke-width="2"`)+Array.from({length:4},(_,i)=>R(WX-80,110+i*7,76,2,'#6C88D6',1,'opacity=".7"')).join('')+R(WX-8,148,14,152,'#9DB3E4',0)+R(WX-8,148,4,152,'#C9D7F4',0)+
+    P(`M${WX-90} 150 L${WX-90} ${GY} L${WX-2} ${GY} L${WX-2} 150Z`,'#fff','opacity="0"');
+  // yellow-blue safety posts at the opening
+  L.back+=R(WX-14,262,10,38,'url(#lsStripe)',2)+R(WX-14,258,10,6,C.ye,2);
+  // lorry parked OUTSIDE, back (open side) towards the door
+  const tD1=tD0+.55,tTurn0=tD0+.5,tWalk0=tD0+.85,tWalk1=tD0+2.15,tPlace1=tWalk1+.5,tThumb=tPlace1+.1,tClose=tPlace1+.7,tGo=tClose+1.2;
+  const closeU=eIO(seg(ti,tClose,tClose+.8)),gU=seg(ti,tGo,tGo+2.4),tx=eIn(gU)*560;
+  const x0=1640+tx,fl=256,BT=fl-236;                 // cargo box 220 wide, 236 high: taller than a person (a person is 170)
+  let tr=`<ellipse cx="${x0+150}" cy="302" rx="170" ry="5" fill="${SH}" opacity=".16"/>`+R(x0,BT,220,fl-BT+8,'#F1F5FE',8,`stroke="${C.lav}" stroke-width="3"`)+R(x0,fl,220,10,C.pu3,4);
+  // cartons already loaded (columns of different heights)
+  [[0,3],[1,5],[2,4],[3,6]].forEach(([c,n])=>{for(let r=0;r<n;r++)tr+=cartonFull(x0+30+c*50,fl-r*34,46,34)});
+  const placedU=seg(ti,tWalk1,tPlace1);
+  if(placedU>=1)tr+=cartonFull(x0+30,fl-3*34,46,34);
+  if(closeU>0){const hh=(fl+10-BT)*closeU;tr+=R(x0,BT,220,hh,C.pu,8)+R(x0+10,BT+8,200,Math.max(0,hh-16),'none',8,`stroke="${C.lav2}" stroke-width="2" opacity=".5"`);if(hh>150)tr+=R(x0+24,BT+90,172,64,'#fff',10)+logo(x0+36,BT+98,148,48);tr+=R(x0+4,BT+hh-6,212,6,C.pu3,3)}
+  tr+=R(x0-4,BT-8,228,10,C.ye,5);
+  const cx0=x0+220;
+  tr+=P(`M${cx0} ${fl-196} H${cx0+52} Q${cx0+82} ${fl-196} ${cx0+90} ${fl-146} L${cx0+100} ${fl-30} Q${cx0+100} ${fl+14} ${cx0+88} ${fl+14} H${cx0}Z`,C.ye)+P(`M${cx0+10} ${fl-184} H${cx0+50} Q${cx0+68} ${fl-184} ${cx0+76} ${fl-140} H${cx0+10}Z`,'#CFE6F4')+R(cx0+8,fl-96,84,5,C.ye2,2)+R(cx0+84,fl-24,14,12,C.ye2,4)+Ci(cx0+90,fl-14,0,'#fff')+
+    // driver: head, cap, mask
+    Ci(cx0+38,fl-158,11,C.skin)+P(`M${cx0+26} ${fl-161} Q${cx0+26} ${fl-176} ${cx0+38} ${fl-176} Q${cx0+50} ${fl-176} ${cx0+50} ${fl-161}Z`,'#fff',`stroke="#C9D5EC" stroke-width="1"`)+R(cx0+28,fl-164,20,2.4,C.pu,1)+R(cx0+31,fl-155,14,6,C.mask,2);
+  if(ti>tGo-.4)tr+=`<g transform="translate(${cx0+62},${fl-150}) rotate(${n1(-70+Math.sin(ti*11)*16)})">${R(-3.5,-30,7,30,C.coat,3,`stroke="${C.coatLn}" stroke-width="1"`)}<g transform="translate(0,-30) rotate(-90)">${hand(0,0,0,'wave',{s:1.15})}</g></g>`;
+  tr+=R(x0-6,fl+8,316,14,C.pu3,5);
+  const spin=tx/24*57.3;[x0+52,x0+180,x0+262].forEach(wx=>{tr+=`<g transform="translate(${wx},${GY-24}) rotate(${n1(spin)})">${Ci(0,0,24,C.ink)}${Ci(0,0,10,C.lav)}${R(-1.4,-9,2.8,18,C.pu3,1)}${R(-9,-1.4,18,2.8,C.pu3,1)}</g>`});
+  L.back+=tr;
+  if(gU>0)for(let j=0;j<8;j++){const t0=tGo+j*.12,age=(ti-t0)/.7;if(age>0&&age<1)L.fx+=`<circle cx="${n1(x0-4-age*28)}" cy="${n1(292-age*12)}" r="${n1(3+age*9)}" fill="#E8EEFC" opacity="${n1((1-age)*.7)}"/>`}
+  // LOADER F (dispatch, orange cap): walks in, lifts the carton off the pallet with both hands, carries it out to the lorry
+  if(ti>=tD0-2.2){
+    const FY=GY;let fxp,dir,ph,hn=null,hf=null,pn='relaxed',pf='relaxed',sq=1,carry=null;
+    const carryC=(x,d)=>[x+d*24,GY-104];
+    const pickC=[px+26,GY-12-2*34-17];
+    if(ti<tD0){const u=eIO(seg(ti,tD0-2.2,tD0));fxp=lerp(1650,1480,u);dir=-1;ph=u*3.4}
+    else if(ti<tTurn0+.0&&false){}
+    else if(ti<tWalk0){
+      fxp=1480;ph=undefined;dir=ti<tTurn0+.15?-1:1;
+      const g=seg(ti,tD0,tD0+.4),lift=eIO(seg(ti,tD0+.4,tPick+.2));
+      const cc=[pickC[0],pickC[1]-lift*10];
+      if(ti<tD0+.4){const u=eIO(g);hn=mixp([fxp-8,GY-70],[cc[0]+26,cc[1]+2],u);hf=mixp([fxp-8,GY-70],[cc[0]-24,cc[1]+2],u);pn=pmix(POSE.relaxed,POSE.flat,u);pf=pmix(POSE.relaxed,POSE.flat,u);carry=null}
+      else{hn=[cc[0]+26*(dir<0?1:-1)*(dir<0?1:1),cc[1]+2];hf=[cc[0]-24*(dir<0?1:-1),cc[1]+2];hn=dir<0?[cc[0]+26,cc[1]+2]:[cc[0]-26,cc[1]+2];hf=dir<0?[cc[0]-24,cc[1]+2]:[cc[0]+24,cc[1]+2];pn='grip';pf='grip';carry=cc}
+      const tq=seg(ti,tTurn0,tTurn0+.3);sq=Math.abs(Math.cos(tq*Math.PI))*(tq>0&&tq<1?1:1);
+      if(tq>0&&tq<1){sq=Math.abs(Math.cos(tq*Math.PI));dir=tq<.5?-1:1}
+      else if(tq>=1)dir=1;
     }
-    return {cx,vis,open,tape};};
-  // hands: packer cycle
-  const tp=m=>7.6+m;
-  const k=Math.floor(t-7.6+.38),u=t-tp(k);
-  const dropX=j=>1580-31+j*31;
-  const pk={x:1496,y:GY,hl:null,hr:null};
-  let hand=[1540,196],carry=-1,carryPos=null;
-  const mm=k;
-  const valid=mm>=0&&mm<=6&&mm!==DEFECT;
-  const jIdx=mm<4?mm:mm-4;
-  const grabP=[1458,214],topP=[dropX(jIdx),176],inP=[dropX(jIdx),208];
-  if(valid){
-    if(u<.12){const e=eHand(seg(u,-.38,.12));hand=[lerp(1548,grabP[0],e),lerp(196,grabP[1],e)];}
-    else if(u<.5){const e=eHand(seg(u,.12,.5));hand=[lerp(grabP[0],topP[0],e),lerp(grabP[1],topP[1],e)-Math.sin(e*Math.PI)*22];carry=mm;}
-    else{const e=eHand(seg(u,.5,.62));hand=[topP[0],lerp(topP[1],inP[1],e)];carry=mm;}
-  }else{hand=[1548+Math.sin(t*3)*3,198];}
-  const packerX=valid?lerp(1494,1528,u<.12?0:eHand(seg(u,.12,.5))):1528;
-  const pr=person(t,packerX,GY,{coat:C.or,pants:C.lav,trim:'#F98C78',hr:hand,hl:[1512,214],seed:4,hat:'#C9E7C9',lean:valid&&u>.12&&u<.5?3:0,look:clamp((hand[0]-packerX)/50,-1,1),tilt:valid?3:0});
-  L.body+=pr.body;
-  // taper
-  const closing=seg(t,10.25,10.95),taping=seg(t,10.95,11.5),push=seg(t,11.65,12.3);
-  let tL=[1700,214],tR=[1696,214],tx=1672;
-  if(t>10.25&&t<10.95){tL=[lerp(1534,1572,eIO(closing)),lerp(184,198,closing)];tR=[lerp(1630,1590,eIO(closing)),198];tx=lerp(1712,1650,eIO(closing));}
-  else if(t>=10.95&&t<11.65){const e=eIO(taping);tR=[lerp(1536,1626,e),198];tL=[1632,206];tx=lerp(1652,1696,e);}
-  else if(t>=11.65&&t<12.4){const e=eIO(push);tL=[lerp(1540,1722,e),208];tR=[lerp(1530,1712,e),214];tx=lerp(1652,1716,e);}
-  else if(t>=12.4){tL=[1710,222];tR=[1700,222];tx=1700;}
-  const tw=person(t,tx,GY,{coat:C.ye2,pants:C.pu,trim:'#F0B24E',hl:tL,hr:tR,seed:5,hat:C.net,vest:false,lean:0,look:-.7,tilt:-2});
-  L.body+=tw.body;
-  // carton draw
-  const cs=[0,1].map(cart);
-  cs.forEach((c,ci)=>{if(!c.vis)return;
-    const inner=[];
-    const first=ci===0?0:4;
-    L.items+=cartonBack(c.cx,by,96,44);
-    for(let j=0;j<3;j++){const m=first+j;const placed=t>=tp(m)+.62&&!(m===carry&&t<tp(m)+.62);
-      if(placed){const sinkY=ci===0?lerp(0,15,eIO(seg(t,10.3,10.8))):0;
-        // bottle inside: only above rim visible
-        L.items+=bottle(c.cx-31+j*31,by-5+sinkY,{fill:1,cap:1,label:1,noShadow:true});}}
-    L.items+=cartonFront(c.cx,by,96,44,{open:c.open,tape:c.tape});
-    if(ci===0&&t>11.45&&t<12.1){const u2=seg(t,11.45,12.1);L.fx+=sparkle(c.cx+10,by-60-u2*6,.4+u2*.9,u2*120)+sparkle(c.cx-18,by-52,.3+u2*.7,-u2*90)}
-  });
-  // bottles still on belt end (not yet picked) at slot positions ~14
-  for(let m=0;m<=6;m++){if(m===DEFECT)continue;const tau=t-(TS0+m*Pd);if(tau<0)continue;const pos=slotPos(tau),x=BELT0+SL*pos;
-    const picked=t>=tp(m)-.35; if(x>1440&&!picked&&x<1500)L.items+=bottle(x,by,{fill:1,cap:1,label:1});}
-  // carried bottle
-  if(carry>=0){L.arms+=bottle(hand[0],hand[1]+20,{fill:1,cap:1,label:1,noShadow:true});}
-  L.arms+=pr.arms+tw.arms;
-  // tape gun
-  if(t>10.95&&t<11.6){L.arms+=`<g transform="translate(${n1(tw.hr[0]+4)},${n1(tw.hr[1]-6)})">${R(-6,-5,16,10,C.or,3)}${R(-8,-3,5,6,C.pu,2)}</g>`}
-  // roller conveyor after table (belongs to S4 area)
+    else if(ti<tPlace1){
+      dir=1;const u=seg(ti,tWalk0,tWalk1);fxp=lerp(1480,1622,eIO(u));ph=ti<tWalk1?(u*3.2):undefined;
+      const c=carryC(fxp,1);let cc=c;
+      if(ti>=tWalk1){const pu=eIO(seg(ti,tWalk1,tPlace1));cc=[lerp(c[0],x0+30,pu),lerp(c[1],fl-3*34-17,pu)]}
+      hn=[cc[0]+26*0-22,cc[1]+2];hf=[cc[0]-22*0,cc[1]+2];hn=[cc[0]+20,cc[1]+2];hf=[cc[0]-22,cc[1]+2];pn='grip';pf='grip';carry=cc;
+    }
+    else{dir=1;fxp=1622;ph=undefined;
+      if(ti>=tThumb){const u=eIO(seg(ti,tThumb,tThumb+.4));hn=mixp([fxp+8,GY-70],[fxp+28,GY-122],u);pn=pmix(POSE.relaxed,POSE.thumbs,u)}}
+    if(ti<tPlace1+3.5){
+      const wF=walker(ti,fxp,FY,{dir,ph,cap:'#FFD9B5',trim:C.or,band:C.or,seed:11,sole:C.or,vest:true,hn,hf,pn,pf});
+      const wrap=(svg)=>`<g transform="translate(${n1(fxp)},0) scale(${n1(sq*100)/100},1) translate(${-n1(fxp)},0)">${svg}</g>`;
+      L.body+=wrap(wF.body);
+      if(carry)L.held+=cartonFull(carry[0],carry[1]+17,46,34);
+      L.arms+=wrap(wF.arms);
+    }
+  }
+  return {};
 }
 
-const turnSq=u=>Math.max(.14,Math.abs(1-2*clamp(u)));
-const wrapSq=(str,x,sx)=>sx>=.995?str:`<g transform="translate(${n1(x)},0) scale(${n1(sx*100)/100},1) translate(${-n1(x)},0)">${str}</g>`;
-function station4(t,L){
-  const by=236;
-  L.belt+=R(1740,by,274,12,C.lav,5)+R(1740,by,274,3,'#fff',2,'opacity=".28"');
-  for(let x=1750;x<2010;x+=22)L.belt+=Ci(x,by+4,3.2,C.lav2);
-  for(let x=1760;x<2010;x+=110)L.belt+=R(x,by+12,5,64,C.lav3,2);
-  L.belt+=R(2006,by-12,8,24,C.pu,3);
-  // ---------------- loader A (side view, picks the carton waiting at the end)
-  const aT1=seg(t,13.32,13.44),aT2=seg(t,14.68,14.8);
-  const pA=seg(t,13.46,14.35),ax=2036+192*(1-Math.cos(Math.PI*pA))/2;
-  const wkA=t>13.46&&t<14.35;
-  const placeA=seg(t,14.35,14.65),pe=eBack(placeA);
-  let dirA=t<13.38?-1:1,aBoxCx,aBoxCy,aHold=t>=13.05&&t<14.65;
-  const liftA=eHand(seg(t,13.05,13.32));
-  if(t<13.32){aBoxCx=lerp(1982,ax-30,liftA);aBoxCy=lerp(223,205,liftA);}
-  else{aBoxCx=ax+30*(2*aT1-1)+(t<13.44?0:0);aBoxCy=205+(wkA?-1.5*Math.abs(Math.sin(((ax-2036)/62)*Math.PI*2)):0);}
-  if(t>=14.35){aBoxCx=lerp(ax+30,2284,pe);aBoxCy=lerp(205,251,pe)-Math.sin(placeA*Math.PI)*16;}
-  let rigA='',armsA='';
-  if(t<14.74){
-    const wa=walker(t,ax,GY,{dir:dirA,ph:wkA?(ax-2036)/62:undefined,lean:22*Math.sin(placeA*Math.PI/1.0)*(t>=14.35?1:0)+(wkA?4:0),coat:C.ye2,pants:C.pu,trim:'#F0B24E',vest:true,hat:C.ye,seed:6,
-      hn:aHold?[aBoxCx-dirA*6,aBoxCy+12]:null,hf:aHold?[aBoxCx+dirA*4,aBoxCy+10]:null});
-    const sx=t<13.32?1:turnSq(Math.max(aT1,aT2*0+0));
-    rigA=wrapSq(wa.body,ax,aT2>0?turnSq(.5*(1-aT2)+0):sx);armsA=wrapSq(wa.arms,ax,aT2>0?turnSq(.5*(1-aT2)):sx);
-    if(aT2>0&&aT2<1){/* squeeze before swapping */}
-  }else{
-    const sx=turnSq(.5+.5*seg(t,14.74,14.86));
-    const w15=seg(t,14.95,15.4),hf=seg(t,15.55,15.62);
-    const pa=person(t,ax,GY,{coat:C.ye2,pants:C.pu,trim:'#F0B24E',vest:true,hat:C.ye,seed:6,look:t<15.5?.8:-.4,
-      hl:t>=15.5&&t<16.05?[ax-24,106+Math.sin(t*14)*2]:null,hr:(t>=14.95&&t<15.5)?[ax+30,120+Math.sin(t*12)*10]:null});
-    rigA=wrapSq(pa.body,ax,sx);armsA=wrapSq(pa.arms,ax,sx);
-  }
-  // ---------------- loader B (behind the conveyor; picks the hero carton, then follows)
-  const bT1=seg(t,13.7,13.82),bT2=seg(t,15.33,15.45);
-  const pB=seg(t,13.84,15.0),bx=1936+252*(1-Math.cos(Math.PI*pB))/2,wkB=t>13.84&&t<15.0;
-  const liftB=eHand(seg(t,13.4,13.7)),placeB=seg(t,15.0,15.3),peB=eBack(placeB);
-  let bBoxCx,bBoxCy,bHold=t>=13.4&&t<15.3;
-  if(t<13.7){bBoxCx=lerp(1944,bx,liftB);bBoxCy=lerp(223,200,liftB);}
-  else{bBoxCx=bx+30*bT1;bBoxCy=200+(wkB?-1.5*Math.abs(Math.sin(((bx-1936)/62)*Math.PI*2)):0);}
-  if(t>=15.0){bBoxCx=lerp(bx+30,2284,peB);bBoxCy=lerp(200,221,peB)-Math.sin(placeB*Math.PI)*16;}
-  let rigB='',armsB='';
-  if(t<13.76){
-    const pb=person(t,bx,GY,{coat:C.lav2,pants:C.or,vest:true,hat:C.ye,skin:'#C98E6E',seed:7,look:t<13.4?.5:0,tilt:t<13.4?4:0,
-      hl:bHold?[bBoxCx-24,bBoxCy+9]:null,hr:bHold?[bBoxCx+24,bBoxCy+9]:(t>12.9&&t<13.2?[bx+30,126]:null)});
-    rigB=wrapSq(pb.body,bx,t<13.7?1:turnSq(bT1*.5));armsB=wrapSq(pb.arms,bx,t<13.7?1:turnSq(bT1*.5));
-  }else if(t<15.38){
-    const wb=walker(t,bx,GY,{dir:1,ph:wkB?(bx-1936)/62:undefined,lean:12*Math.sin(placeB*Math.PI)+(wkB?4:0),coat:C.lav2,pants:C.or,vest:true,hat:C.ye,skin:'#C98E6E',seed:7,
-      hn:bHold?[bBoxCx-6,bBoxCy+12]:null,hf:bHold?[bBoxCx+4,bBoxCy+10]:null});
-    const sx=t<13.82?turnSq(.5+bT1*.5):(t>15.33?turnSq(.5*(1-bT2)):1);
-    rigB=wrapSq(wb.body,bx,sx);armsB=wrapSq(wb.arms,bx,sx);
-  }else{
-    const sx=turnSq(.5+.5*seg(t,15.38,15.5));
-    const pb=person(t,bx,GY,{coat:C.lav2,pants:C.or,vest:true,hat:C.ye,skin:'#C98E6E',seed:7,look:.8,
-      hr:t>=15.5&&t<16.05?[bx+24,106+Math.sin(t*14+1)*2]:null,hl:t>=16.05&&t<16.6?[bx-30,122+Math.sin(t*12)*10]:null});
-    rigB=wrapSq(pb.body,bx,sx);armsB=wrapSq(pb.arms,bx,sx);
-  }
-  L.body+=rigA+rigB;
-  const closeU=eIO(seg(t,15.5,16.1));
-  L.back+=truckSvg(t,truckX(t),closeU);
-  // cartons: E waiting, hero arriving, held ones
-  const heroX=t<12.25?null:Math.min(1944,lerp(1760,1944,eIO(seg(t,12.25,13.1))));
-  if(t<13.05)L.items+=cartonFull(1982,by);
-  if(heroX!==null&&t<13.4)L.items+=cartonFull(heroX,by);
-  const sqA=t>14.65?.14*Math.max(0,1-(t-14.65)/.28):0,sqB=t>15.3?.14*Math.max(0,1-(t-15.3)/.28):0;
-  const sqOf=(u0)=>0;
-  if(aHold&&t<14.65)L.arms+=cartonFull(aBoxCx,aBoxCy+15);
-  if(bHold&&t<15.3)L.arms+=cartonFull(bBoxCx,bBoxCy+15);
-  L.arms+=armsA+armsB;
-  // fx
-  if(t>15.55&&t<17.0){const u=t-15.55;for(let k=0;k<18;k++){const a=k*2.4,vx=Math.cos(a)*(30+k%5*8),vy=-60-(k%4)*14;const px=2208+vx*u*.8,py=108+vy*u+160*u*u;
-    L.fx+=`<g transform="translate(${n1(px)},${n1(py)}) rotate(${n1(u*300+k*40)})" opacity="${n1(1-clamp((u-.9)/.5))}">${R(-3,-2,6,4,[C.ye,C.or,C.pu,C.gn,C.lav][k%5])}</g>`}}
-  if(t>15.55&&t<15.9)L.fx+=sparkle(2208,106,.4+(t-15.55)*2.5,t*200);
-  const tX=truckX(t);
-  if(t>16.7&&t<18.2)L.fx+=tickPop(tX+2330,150,seg(t,16.7,17.4))+sparkle(tX+2380,160,.5+seg(t,16.8,17.8)*.9,t*80);
-  for(let j=0;j<10;j++){const t0=16.4+j*.12,age=(t-t0)/.7;if(t>t0)L.fx+=puff(tX+2262-age*30,296-age*12,age,3,'#E3EAFA')}
-}
-function cartonFull(cx,by,sq){const g=cartonBack(cx,by,60,30)+cartonFront(cx,by,60,30,{open:0});return sq?`<g transform="translate(${cx},${by}) scale(${n1((1+sq*.6)*100)/100},${n1((1-sq)*100)/100}) translate(${-cx},${-by})">${g}</g>`:g}
-function truckX(t){const u=seg(t,16.35,18.4);return eIn(u)*900}
-function truckSvg(t,tx,closeU){
-  const x0=2250+tx,fl=266;
-  let s=`<g>`;
-  s+=`<ellipse cx="${x0+110}" cy="302" rx="124" ry="4" fill="${SH}" opacity=".12"/>`;
-  // interior (cutaway)
-  s+=R(x0,170,152,fl-170+10,'#F1F5FE',6,`stroke="${C.lav}" stroke-width="3"`)+R(x0,fl,152,14,C.pu3,4);
-  // cartons in stack
-  const slots=[[1,0],[1,1],[1,2],[0,0],[0,1]];
-  const cw=60,chh=30;
-  const xs=c=>x0+34+c*62;
-  const preN=3;
-  slots.forEach(([c,r],i)=>{
-    const placedAt=i===3?14.65:i===4?15.3:-99;
-    if(i>=preN&&t<placedAt)return;
-    const dy=0;
-    s+=cartonFull(xs(c),fl-r*chh,i>=preN?.14*Math.max(0,1-(t-placedAt)/.28):0);
-  });
-  // curtain (side wall) rolling down
-  if(closeU>0){const hh=(fl+14-170)*closeU;s+=R(x0,170,152,hh,C.pu,6)+R(x0+8,176,136,Math.max(0,hh-12),'none',6,`stroke="${C.lav2}" stroke-width="2" opacity=".5"`);
-    if(hh>60){const ly=170+Math.min(hh,70)-40;s+=R(x0+14,ly-8,124,42,'#fff',8)+logoImg(x0+26,ly+2,100,18);}
-    s+=R(x0+4,170+hh-6,144,6,C.pu3,3)}
-  // roof
-  s+=R(x0-4,164,160,10,C.ye,5);
-  // cab
-  const cx0=x0+152;
-  s+=P(`M${cx0} ${fl-72} H${cx0+30} Q${cx0+46} ${fl-72} ${cx0+52} ${fl-52} L${cx0+60} ${fl-6} Q${cx0+60} ${fl+14} ${cx0+52} ${fl+14} H${cx0}Z`,C.ye)+
-    P(`M${cx0+8} ${fl-64} H${cx0+28} Q${cx0+38} ${fl-64} ${cx0+42} ${fl-50} H${cx0+8}Z`,'#CFE6F4')+
+function cloud(x,y,sc,op){return `<g transform="translate(${n1(x)},${n1(y)}) scale(${sc})" opacity="${op}">${Ci(0,0,22,'#fff')}${Ci(24,-8,28,'#fff')}${Ci(54,0,22,'#fff')}${R(-22,0,98,22,'#fff',11)}</g>`}
+function fan(x,y,r,t){let b='';for(let i=0;i<4;i++){const a=t*9+i*Math.PI/2;b+=`<path d="M${x} ${y} L${n1(x+r*.92*Math.cos(a))} ${n1(y+r*.92*Math.sin(a))}" stroke="#6C88D6" stroke-width="3" stroke-linecap="round"/>`}return Ci(x,y,r,'#EEF3FC',`stroke="#9DB3E4" stroke-width="2"`)+b+Ci(x,y,3,'#6C88D6')}
+function tree(x,y,s,t){const sw=Math.sin(t*1.3+x)*1.5;return `<g transform="translate(${x},${y}) scale(${s})">${R(-3,-26,6,28,'#7A5C45',2)}${Ci(sw,-42,18,'#4FB58A')}${Ci(-12+sw,-34,13,'#3FA27A')}${Ci(13+sw,-36,14,'#5DC39A')}${Ci(sw-3,-50,11,'#63CBA2')}</g>`}
+function lorryExt(x,y,t,sp){const wob=sp>0.01?Math.sin(t*30)*.5:0;let s=`<g transform="translate(${n1(x)},${n1(y+wob)})">`;
+  s+=`<ellipse cx="95" cy="2" rx="112" ry="4" fill="${SH}" opacity=".16"/>`+R(0,-72,150,64,'#fff',5,`stroke="${C.lav}" stroke-width="2.4"`)+R(0,-20,150,12,C.pu,0)+R(0,-72,150,8,C.pu,5)+logo(14,-62,122,36)+
+    P(`M150 -58 H178 Q192 -58 198 -42 L206 -14 Q206 -6 198 -6 H150Z`,C.ye)+P(`M156 -52 H176 Q186 -52 190 -40 H156Z`,'#CFE6F4')+Ci(172,-40,0,'#000')+
     // driver
-    Ci(cx0+24,fl-52,8,C.skin)+P(`M${cx0+16} ${fl-54} Q${cx0+16} ${fl-64} ${cx0+24} ${fl-64} Q${cx0+32} ${fl-64} ${cx0+32} ${fl-54}Z`,C.pu)+
-    R(cx0+4,fl-44,32,8,C.pu3,0,'opacity=".0"')+R(cx0+52,fl-14,10,8,C.ye2,3)+Ci(cx0+57,fl-8,0,C.ye2);
-  // driver wave hand
-  if(t>16.2&&t<18.2){s+=`<g transform="translate(${cx0+38},${fl-46}) rotate(${n1(Math.sin(t*12)*22)})">${R(-2,-22,5,20,C.pu,2)}${Ci(0,-24,5,C.skin)}</g>`}
-  s+=R(x0-4,fl+8,224,10,C.pu3,4);
-  // wheels
-  const spin=tx/17*57.3;
-  [[x0+36],[x0+170]].forEach(([wx])=>{s+=`<g transform="translate(${wx},${fl+22}) rotate(${n1(spin)})">${Ci(0,0,17,C.ink)}${Ci(0,0,7,C.lav)}${R(-1,-6,2,12,C.pu3,1)}${R(-6,-1,12,2,C.pu3,1)}</g>`});
-  return s+`</g>`;
+    Ci(170,-42,7,C.skin)+P(`M163 -44 Q163 -54 170 -54 Q177 -54 177 -44Z`,'#fff',`stroke="#C9D5EC" stroke-width=".8"`)+R(165,-41,10,4.5,C.mask,2)+R(196,-14,10,8,C.ye2,3)+R(0,-8,206,8,C.pu3,3);
+  [28,152].forEach(wx=>{s+=`<g transform="translate(${wx},-6) rotate(${n1(-x*2.6)})">${Ci(0,0,14,C.ink)}${Ci(0,0,6,C.lav)}${R(-1,-5,2,10,C.pu3,1)}${R(-5,-1,10,2,C.pu3,1)}</g>`});
+  return s+'</g>'}
+function exterior(t){
+  // camera: wide hold, then a dolly up to the door
+  const u=eIO(seg(t,.8,5.3)),z=lerp(.56,1.55,u),cx=lerp(490,482,u),cy=lerp(290,352,u);
+  const GYe=400;
+  let w='';
+  // ground
+  w+=R(-400,GYe,1900,300,'#C5D2EC')+R(-400,GYe,1900,6,'#AFC0E3')+R(-400,GYe+6,1900,40,'#CFDAF0')+R(-400,GYe+70,1900,6,'#E8EEFA')+
+    Array.from({length:22},(_,i)=>R(-380+i*90,GYe+100,48,5,'#fff',2,'opacity=".7"')).join('')+R(-400,GYe+160,1900,200,'#8FD1AE');
+  // far trees + low skyline behind the building (parallax is faked by drawing them first)
+  for(let i=-3;i<14;i++)w+=tree(-150+i*130,GYe-6,.9+.15*((i*7)%3),t);
+  // OFFICE WING (left, two floors)
+  w+=R(60,262,170,138,'#EEF3FC',4,`stroke="#C3D0EC" stroke-width="2"`)+R(60,262,170,12,'#2B5BEB',3)+R(60,380,170,20,'#C9D7F4');
+  for(let r=0;r<2;r++)for(let c=0;c<5;c++)w+=R(72+c*32,284+r*50,26,34,'url(#lsGlass)',3,`stroke="#6C88D6" stroke-width="2"`)+P(`M${72+c*32} ${318+r*50} L${72+c*32+26} ${284+r*50}`,'none',`stroke="#fff" stroke-width="2" opacity=".5"`);
+  w+=R(60,250,170,14,'#C5D5F5',3);
+  // flag pole
+  w+=R(84,150,4,112,'#9DB3E4',2)+Ci(86,148,4,C.ye)+`<path d="M88 156 Q${n1(104+Math.sin(t*3)*5)} ${n1(152+Math.sin(t*3)*2)} ${n1(120+Math.sin(t*3)*4)} 158 Q${n1(104+Math.sin(t*3+1)*5)} ${n1(166)} 88 170Z" fill="${C.pu}"/>`;
+  // MAIN HALL
+  w+=R(200,222,640,178,'#F2F6FD',5,`stroke="#C3D0EC" stroke-width="2"`);
+  // wall panels + blue band
+  for(let i=0;i<16;i++)w+=R(204+i*40,226,2,170,'#DCE5F7',0);
+  w+=R(200,222,640,10,'#2B5BEB',3)+R(200,376,640,24,'#C9D7F4')+R(200,372,640,4,'#2B5BEB');
+  // sawtooth roof with skylights, plant
+  for(let i=0;i<8;i++){const x=214+i*76;w+=P(`M${x} 222 L${x} 186 L${x+66} 222Z`,'#D0DCF5',`stroke="#B3C4EA" stroke-width="2"`)+P(`M${x+6} 217 L${x+6} 196 L${x+48} 217Z`,'url(#lsGlass)','opacity=".85"')}
+  w+=R(200,214,640,10,'#B3C6EE',3);
+  w+=R(250,176,70,38,'#E3EAF8',4,`stroke="#B3C4EA" stroke-width="2"`)+fan(272,195,13,t)+fan(300,195,13,t+.3);
+  w+=R(660,170,64,44,'#E3EAF8',4,`stroke="#B3C4EA" stroke-width="2"`)+fan(682,192,14,t+.5)+fan(710,192,14,t+.9);
+  // chimney + steam
+  w+=R(560,120,22,96,'#DCE5F7',3,`stroke="#B3C4EA" stroke-width="2"`)+R(556,114,30,10,'#2B5BEB',3)+R(560,150,22,6,'#F9B91A',0)+R(560,170,22,6,'#F9B91A',0);
+  for(let j=0;j<7;j++){const a=((t*.5+j/7)%1);w+=Ci(571+Math.sin(a*6+j)*8+a*18,112-a*80,7+a*16,'#fff',`opacity="${n1(.8*(1-a))}"`)}
+  // BIG SIGN on the wall (the real Audrey wordmark)
+  w+=R(318,238,222,66,'#fff',8,`stroke="#2B5BEB" stroke-width="4"`)+R(318,238,222,10,'#2B5BEB',5)+logo(336,252,186,46)+R(330,300,198,0,'#fff');
+  // staff entrance: canopy, glass doors, light
+  const open=eIO(seg(t,3.6,4.3))*(1-eIO(seg(t,5.3,5.6))*0);
+  w+=R(432,318,96,6,'#2B5BEB',3)+R(436,324,3,12,C.steel3,1)+R(521,324,3,12,C.steel3,1)+R(436,336,88,64,'#9DB3E4',3)+R(441,340,78,60,'#FFF8DA',2)+`<rect x="441" y="340" width="78" height="60" rx="2" fill="url(#lsGlass)" opacity=".5"/>`+
+    // doors slide apart
+    R(441-open*0,340,39*(1-open*.9),60,'url(#lsGlass)',2,`stroke="#6C88D6" stroke-width="1.6"`)+R(519-39*(1-open*.9),340,39*(1-open*.9),60,'url(#lsGlass)',2,`stroke="#6C88D6" stroke-width="1.6"`)+(open>0?R(441+39*(1-open*.9),340,78-78*(1-open*.9),60,'#FFFBEA',0,`opacity="${n1(open)}"`):'')+
+    R(448,328,64,8,'#fff',2)+`<text x="480" y="335" font-family="Arial,sans-serif" font-size="6.4" font-weight="700" fill="#2B5BEB" text-anchor="middle" letter-spacing="1">STAFF ENTRANCE</text>`+
+    Ci(480,330,0,'#fff')+R(404,352,14,22,'#fff',2,`stroke="#9DB3E4" stroke-width="1.5"`)+Ci(411,363,3,C.gn);
+  if(open>0)w+=P(`M441 400 L519 400 L560 440 L400 440Z`,'#FFF8DA',`opacity="${n1(.5*open)}"`);
+  // DOCK on the right + roller doors
+  w+=R(664,300,176,100,'#E3EAF8',3,`stroke="#B3C4EA" stroke-width="2"`)+R(664,296,176,8,'#F9B91A',2);
+  [[676,0],[758,1]].forEach(([x,o])=>{w+=R(x,312,70,88,o?'#2A3A6B':'#C9D7F4',3,`stroke="#9DB3E4" stroke-width="2"`)+(o?'':Array.from({length:8},(_,i)=>R(x+2,316+i*10.5,66,1.5,'#B3C4EA',0)).join(''))+(o?R(x+8,350,22,50,'#C9A06A',1)+R(x+34,356,26,44,'#C9A06A',1)+R(x+6,396,60,4,'#7C8CB8',1):'')});
+  w+=R(660,392,184,8,'#FF9F1C',0,'opacity=".0"');
+  // lamp posts
+  [150,390,630,800].forEach((x,i)=>{w+=R(x-2,300,4,100,'#7F9AE0',2)+R(x-10,296,28,6,'#7F9AE0',3)+Ci(x+4,306,4,'#FFF6D0')+P(`M${x-6} 306 L${x-30} 400 L${x+38} 400 L${x+14} 306Z`,'url(#lsLamp)','opacity=".18"')});
+  // bushes / planters along the front
+  [120,240,360,560,640,830].forEach((x,i)=>{w+=Ci(x,GYe-2,16+(i%2)*4,'#4FB58A')+Ci(x+14,GYe,12,'#3FA27A')+Ci(x-12,GYe,11,'#5DC39A')});
+  // lorry arriving at the dock
+  const lu=eOut(seg(t,0,2.4)),lx=lerp(1150,820,lu),lsp=1-seg(t,1.9,2.4);
+  w+=`<g transform="translate(${n1(lx)},${GYe+36}) scale(1.42) translate(${-n1(lx)},${-(GYe+36)})">${lorryExt(lx,GYe+36,t,lsp)}</g>`;
+  // staff walking in (civilian clothes, going to change into uniform)
+  const walkers=[{s:0,d:1,x0:120,x1:476,c:'#F4664F',cap:'#3A2A22',p:'#2A3A6B',seed:5},{s:.9,d:-1,x0:760,x1:488,c:'#2FB67C',cap:'#2A2420',p:'#3A4A78',seed:7},{s:1.9,d:1,x0:190,x1:478,c:'#F9B91A',cap:'#6B4A3A',p:'#46578A',seed:9}];
+  walkers.forEach((k,i)=>{const t0=.4+k.s,u=seg(t,t0,t0+3.4+i*.3);if(u<=0)return;const pos=lerp(k.x0,k.x1,eIO(clamp(u,0,1))*0+u),x=pos;
+    if(u>=.995&&t>5.2)return;
+    const fade=clamp((1-u)/.06);
+    const wk=walker(t,x,GYe+14+i*5,{dir:k.d,ph:u*4.6+i*.2,cap:k.cap,civ:true,coat:k.c,trim:k.c,pants:k.p,seed:k.seed,vest:false});
+    const fy=GYe+14+i*5;w+=`<g opacity="${n1(fade)}" transform="translate(${n1(x)},${fy}) scale(.3) translate(${-n1(x)},${-fy})">${wk.body}${wk.arms}</g>`});
+  // clouds + birds in the sky are drawn by the caller (screen space)
+  return `<g transform="translate(320,180) scale(${n1(z*1000)/1000}) translate(${-n1(cx)},${-n1(cy)})">${w}</g>`;
+}
+function skyLayer(t){
+  let s=R(0,0,W,H,'url(#lsSky)');
+  s+=Ci(70,60,44,'#FFF4C7','opacity=".45"')+Ci(70,60,17,'#FFF0AE')+Ci(70,60,27,'#FFF0AE','opacity=".35"');
+  [[0,-20,1,.9],[210,36,1.3,.7],[420,12,.9,.85],[560,70,1.1,.6]].forEach(([x,y,sc,op],i)=>{s+=cloud(((x+t*9*(.6+i*.2))%760)-80,60+y,sc,op)});
+  // birds
+  for(let i=0;i<3;i++){const bx=(t*34+i*90)%720-40,by=70+i*14+Math.sin(t*2+i)*4,fl=Math.sin(t*10+i*2)*3;s+=`<path d="M${n1(bx-6)} ${n1(by+fl)} Q${n1(bx-3)} ${n1(by-3)} ${n1(bx)} ${n1(by)} Q${n1(bx+3)} ${n1(by-3)} ${n1(bx+6)} ${n1(by+fl)}" stroke="#46578A" stroke-width="1.4" fill="none" stroke-linecap="round"/>`}
+  // far hills
+  s+=P('M0 250 Q80 200 170 236 T340 222 T520 238 T640 214 V360 H0Z','#BFD5F0')+P('M0 280 Q120 236 240 266 T470 258 T640 262 V360 H0Z','#A9C8E8');
+  return s;
 }
 
-// the REAL Audrey wordmark (assets/brand/audrey-logo.png, the same file the app uses), drawn where the old scene had the word AUDREY
-const logoImg=(x,y,w,hh)=>`<image href="assets/brand/audrey-logo.png" x="${x}" y="${y}" width="${w}" height="${hh}" preserveAspectRatio="xMidYMid meet"/>`;
-// ---------- compose
-const defs=`<defs><linearGradient id="lsPu" x1="0" x2="1"><stop offset="0" stop-color="#5B82F0"/><stop offset=".5" stop-color="#2B5BEB"/><stop offset="1" stop-color="#1E40AF"/></linearGradient><linearGradient id="lsWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9D8F6"/><stop offset=".55" stop-color="#DDE8FA"/><stop offset="1" stop-color="#EAF1FC"/></linearGradient><linearGradient id="lsSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FC1F4"/><stop offset="1" stop-color="#DDEEFC"/></linearGradient><linearGradient id="lsFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9CAEF"/><stop offset="1" stop-color="#D3DFF6"/></linearGradient><radialGradient id="lsVig" cx=".5" cy=".5" r=".75"><stop offset=".62" stop-color="#1B2A55" stop-opacity="0"/><stop offset="1" stop-color="#1B2A55" stop-opacity=".22"/></radialGradient><linearGradient id="lsLamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4C7" stop-opacity=".9"/><stop offset="1" stop-color="#FFF4C7" stop-opacity="0"/></linearGradient><pattern id="lsStripe" width="16" height="8" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)"><rect width="8" height="8" fill="#F9B91A"/><rect x="8" width="8" height="8" fill="#1E40AF"/></pattern></defs>`;
-function rail(t,cam){
-  const names=['MIX','FILL','PACK','SHIP'],act=clamp(Math.round(cam/620),0,3);
-  let s='',x0=320-4*34;
-  names.forEach((n,i)=>{const on=i===act;s+=R(x0+i*68,334,62,17,on?C.pu:'#fff',8.5,on?'':`stroke="${C.lav2}" stroke-width="1.5"`)+`<text x="${x0+i*68+31}" y="346" font-family="Arial,sans-serif" font-weight="700" font-size="8.5" fill="${on?'#fff':C.lav3}" text-anchor="middle" letter-spacing="1.5">${n}</text>`+(on?Ci(x0+i*68+9,342.5,2.6,C.ye):'')});
-  return `<g opacity=".95">${s}</g>`;
+function drawInterior(ti){
+  const cam=camAt(ti);
+  const L={back:'',belt:'',items:'',body:'',held:'',arms:'',front:'',fx:''};
+  station1(ti,L);station2(ti,L);station3(ti,L);
+  const world=`<g transform="translate(${n1(-cam)},0)">${floorLayer(cam)}${L.back}${L.belt}${L.items}${L.body}${L.held}${L.arms}${L.front}${L.fx}</g>`;
+  return `${bgInterior(cam)}${world}`;
 }
-function motes(t){let s='';for(let i=0;i<16;i++){const x=(i*97+t*(4+i%3*2))%640,y=80+((i*53)%170)+Math.sin(t*.8+i)*9;s+=Ci(x,y,1+(i%3)*.5,'#fff',`opacity="${n1(.35+.25*Math.sin(t*1.3+i))}"`)}return s}
-function draw(t,opt={}){
-  const cam=opt.cam!==undefined?opt.cam:camAt(t);
-  const L={back:'',body:'',belt:'',items:'',arms:'',front:'',fx:''};
-  station1(t,L);station2(t,L,cam);station3(t,L);station4(t,L);
-  const world=`<g transform="translate(${n1(-cam)},0)">${floorLayer(cam)}${L.back}${L.body}${L.belt}${L.items}${L.arms}${L.front}${L.fx}</g>`;
-  const bump=(c,w)=>Math.exp(-Math.pow((t-c)/w,2));
-  const z=opt.zoom||(1+.05*(bump(2.2,.9)+bump(5.6,1.1)+bump(9.2,1.0)+bump(14.4,1.1))),zx=opt.zx||320,zy=opt.zy||205;
-  const fade=1-clamp((t-17.5)/.5)+0, fadeIn=clamp(t/.3);
-  return `<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${defs}<rect width="640" height="360" fill="#fff"/><g transform="translate(${zx},${zy}) scale(${z}) translate(${-zx},${-zy})">${bgLayer(cam)}${motes(t)}<g transform="translate(0,${n1(1.2*Math.sin(t*.5))})">${world}</g></g><rect width="640" height="360" fill="url(#lsVig)" pointer-events="none"/>${opt.noRail?'':rail(t,cam)}${opt.fade===false?'':`<rect width="640" height="360" fill="#fff" opacity="${n1(Math.max(1-clamp(t/.35),clamp((t-18.1)/.45))*100)/100}"/>`}</svg>`;
+const T_EXT=6.0, T_END=33.0;
+function draw(t,opt){
+  let inner='';
+  const ti=Math.max(0,t-T_EXT);
+  if(t<T_EXT+.3)inner+=`<g>${skyLayer(t)}${exterior(Math.min(t,T_EXT))}</g>`;
+  if(t>T_EXT-.9){const a=eIO(seg(t,T_EXT-.9,T_EXT+.1));inner+=`<g opacity="${n1(a)}">${drawInterior(ti)}</g>`}
+  const fl=Math.exp(-Math.pow((t-(T_EXT-.4))/.35,2))*.85;      // warm door light while we pass through the staff entrance
+  const end=seg(t,T_END-1.2,T_END),beg=1-seg(t,0,.5);
+  return `<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">${DEFS}<rect width="640" height="360" fill="#fff"/>${inner}<rect width="640" height="360" fill="#FFFBEA" opacity="${n1(fl*100)/100}"/><rect width="640" height="360" fill="url(#lsVig)"/><rect width="640" height="360" fill="#fff" opacity="${n1(Math.max(end,beg)*100)/100}"/>${end>.4?`<g opacity="${n1((end-.4)/.6)}">${logo(220,140,200,80)}</g>`:''}</svg>`;
 }
-return {draw,LOOP:18.6};
+return {draw,LOOP:T_END};
+
 })();
 
 // ===== PC sign-in: the animated factory story (owner picked it from previews, 2026-12-10: "Deploy") =====
@@ -16673,7 +16863,7 @@ const LoginAnim = (function(){
   const T0 = performance.now();
   let host = null, raf = 0, last = 0, fps = 30, avg = 0, n = 0;
   const LOOP = LoginScene.LOOP;
-  const SPEED = 0.8;   // a little slower than the drawn timing (owner, 2026-12-10: "slow down the animation a little"): 18.6 s of story plays in about 23 s
+  const SPEED = 1;   // the v2 story is timed as drawn (33 s loop)
   const reduced = () => { try{ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
   const clock = () => ((performance.now() - T0) / 1000 * SPEED) % LOOP;
   function paint(t){ if(host && host.isConnected) host.innerHTML = LoginScene.draw(t, {noRail:true}); }
@@ -16698,7 +16888,7 @@ const LoginAnim = (function(){
     if(raf){ cancelAnimationFrame(raf); raf = 0; }
     host = document.getElementById('login-anim');
     if(!host) return;
-    if(reduced()){ paint(5.2); return; }
+    if(reduced()){ paint(9.0); return; }
     paint(clock());
     raf = requestAnimationFrame(tick);
   }

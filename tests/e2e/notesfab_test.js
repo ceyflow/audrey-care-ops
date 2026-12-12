@@ -4,7 +4,7 @@ const types={'.html':'text/html','.js':'text/javascript','.json':'application/js
 const server=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PASS ':'FAIL ')+n+(x!==undefined?'  -> '+JSON.stringify(x):''))};
 (async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
-for(const vp of [{n:'desk',w:1280,h:900,touch:false},{n:'phone',w:390,h:844,touch:true}]){
+for(const vp of [{n:'phone',w:390,h:844,touch:true}]){   // the desktop bell opens the small quick popup (nq_test.js), not this panel
  console.log('\n=== '+vp.n);
  const ctx=await b.newContext({viewport:{width:vp.w,height:vp.h},hasTouch:vp.touch,isMobile:vp.touch});const pg=await ctx.newPage();const errs=[];
  pg.on('pageerror',e=>errs.push(e.message));

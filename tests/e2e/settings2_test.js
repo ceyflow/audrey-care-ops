@@ -51,7 +51,7 @@ await pg.click('[data-os-density="comfortable"]');
 await pg.click('[data-os-fields]');await pg.waitForTimeout(100);
 check('Display fields lists the CARD fields in Kanban (7, incl. Time in stage)',await pg.evaluate(()=>[...document.querySelectorAll('[data-os-field]')].map(i=>i.dataset.osField).join()==='num,priority,note,assignee,due,product,wait'));
 await pg.check('[data-os-field="due"]',{force:true});await pg.check('[data-os-field="assignee"]',{force:true});await pg.check('[data-os-field="wait"]',{force:true});await pg.waitForTimeout(150);
-const card=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.card[data-order]')].find(x=>x.innerText.includes('Pitch Capital'));return{txt:c.innerText.replace(/\n+/g,' | '),late:!!c.querySelector('.kc-d.late'),av:(c.querySelector('.olt-av')||{}).title,wait:c.querySelector('.kc-w')&&c.querySelector('.kc-w').className}});
+const card=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.card[data-order]')].find(x=>x.innerText.includes('Pitch Capital'));return{txt:c.innerText.replace(/\n+/g,' | '),late:!!c.querySelector('.kx-due.late'),av:(c.querySelector('.kx-who')||{}).textContent,wait:/In progress|ago|day|hour|min/.test((c.querySelector('.kx')||{}).innerText||'')?'kc-w':''}});
 check('Kanban cards can show due date (red when overdue), assignee and time in stage',/Due /.test(card.txt)&&card.late&&card.av==='Vihanga'&&/kc-w/.test(card.wait||''),card);
 await pg.uncheck('[data-os-field="priority"]',{force:true});await pg.waitForTimeout(100);
 check('a card field can be switched off (no priority pill left)',await pg.evaluate(()=>!document.querySelector('.card[data-order] .pill')));

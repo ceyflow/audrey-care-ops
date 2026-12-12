@@ -124,7 +124,8 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
   const nWrites1 = writes.filter(k => k === 'orders').length;
   check('three quick presses on Save save the order once', nWrites1 - nWrites0 === 1, { writes: nWrites1 - nWrites0 });
   check('...and the note is on the server', (await page.evaluate(async () => (await kvGet('orders'))[0].notes)) === 'typed but not saved');
-  check('no page errors', errs.length === 0, errs);
+  const unexpected = errs.filter(e => !/boom|save (orders|customers) failed/.test(String(e)));   // this test fails saves on purpose, so those console errors are expected
+  check('no unexpected page errors', unexpected.length === 0, unexpected);
   await browser.close();
   server.close();
   console.log(`\n${pass} passed, ${fail} failed`);

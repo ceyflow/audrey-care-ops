@@ -102,8 +102,9 @@ else {
 sec('2b. Standing rules from CLAUDE.md');
 {
   // (1) Panel closing Rule: a window with a <form> must be in the overlay's "do not close on outside click" list
-  const handler = (main.match(/(?:state\.modal|\bm) && \((?:state\.modal\.startsWith\('[^']+'\)(?: \|\| )?)+\)\)/) || [''])[0];   // the list lives in modalIsFormWindow() (used by the outside click AND the sheet swipe-down)
-  const prefixes = [...handler.matchAll(/startsWith\('([^']+)'\)/g)].map(m => m[1]);
+  const fnAt = main.indexOf('function modalIsFormWindow(');   // the list lives in modalIsFormWindow() (used by the outside click AND the sheet swipe-down)
+  const handler = fnAt < 0 ? '' : main.slice(fnAt, main.indexOf('\n}', fnAt));
+  const prefixes = [...handler.matchAll(/(?:startsWith\('([^']+)'\)|===\s*'([^']+)')/g)].map(m => m[1] || m[2]).filter(p => p !== 'confirmaction');
   const covered = t => prefixes.some(p => p.split(':')[0] === t);
   const DELIBERATE = new Set(['blend', 'announce']);   // owner decisions: the batch window and the Announce window close on an outside click
   const uncovered = [], total = [];

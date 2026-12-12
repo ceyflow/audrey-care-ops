@@ -16,7 +16,7 @@ for(const rm of ['no-preference','reduce']){
  await pg.evaluate(()=>{window.__an=[];['animationstart','animationend'].forEach(t=>document.addEventListener(t,e=>window.__an.push(t[9]+':'+e.animationName),true));});
  // press the real bell with a real mouse click
  const fab=await pg.locator('#btn-notes-fab-toggle').boundingBox();
- await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#notes-ws');
+ await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#nq-open-ws');await pg.evaluate(()=>document.getElementById('nq-open-ws').click());await pg.waitForSelector('#notes-ws');
  await pg.waitForTimeout(60);
  const early=await pg.evaluate(()=>{const w=document.querySelector('.nw-win'),r=w.getBoundingClientRect();return {w:Math.round(r.width),cls:w.className,origin:w.style.transformOrigin,fab:(()=>{const f=document.getElementById('btn-notes-fab-toggle').getBoundingClientRect();return [Math.round(f.left+f.width/2),Math.round(f.top+f.height/2)]})(),box:[Math.round(r.left),Math.round(r.top)]}});
  if(rm==='no-preference'){
@@ -35,10 +35,10 @@ for(const rm of ['no-preference','reduce']){
   await pg.waitForTimeout(450);
   check('close: removed after the animation, state reset',await pg.evaluate(()=>!document.getElementById('notes-ws')&&state._nw.open===false&&state._nw.closing===false&&state._nw.draft===null));
   // reopen works and a second quick click while closing is ignored
-  await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#notes-ws');await pg.waitForTimeout(1300);
+  await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#nq-open-ws');await pg.evaluate(()=>document.getElementById('nq-open-ws').click());await pg.waitForSelector('#notes-ws');await pg.waitForTimeout(1300);
   await pg.evaluate(()=>{const b=document.getElementById('btn-notes-fab-toggle');b.click();b.click();});await pg.waitForTimeout(600);
   check('bell pressed twice quickly while it is open closes it once, cleanly',await pg.evaluate(()=>!document.getElementById('notes-ws')&&state._nw.open===false));
-  await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#notes-ws');await pg.waitForTimeout(1300);
+  await pg.mouse.click(fab.x+fab.width/2,fab.y+fab.height/2);await pg.waitForSelector('#nq-open-ws');await pg.evaluate(()=>document.getElementById('nq-open-ws').click());await pg.waitForSelector('#notes-ws');await pg.waitForTimeout(1300);
   await pg.screenshot({path:'nwout/anim-open.png'});
  } else {
   check('reduced motion: the window opens at once at full size, no animation classes',early.w>1100&&!/nw-in/.test(early.cls),early);

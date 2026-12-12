@@ -7,7 +7,7 @@ await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfi
 await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(500);
 const r=await pg.evaluate(()=>{
  const at=(h,m)=>({at:new Date(2026,11,5,h,m).toISOString()});
- const cases=[[17,0],[18,0],[18,30],[18,59],[19,0],[19,30],[20,0],[21,15]].map(([h,m])=>[h+':'+String(m).padStart(2,'0'),attendanceOtMinutes(at(h,m))]);
+ const cases=[[17,0],[18,0],[18,30],[18,59],[19,0],[19,30],[20,0],[21,15]].map(([h,m])=>[h+':'+String(m).padStart(2,'0'),attDayStats(null,at(h,m)).ot]);
  state.tempAttendance=[
   {staffName:'Chamalka',date:'2026-12-01',type:'in',at:new Date(2026,11,1,7,56).toISOString()},{staffName:'Chamalka',date:'2026-12-01',type:'out',at:new Date(2026,11,1,10,51).toISOString()},
   {staffName:'Chamalka',date:'2026-12-02',type:'in',at:new Date(2026,11,2,8,30).toISOString()},{staffName:'Chamalka',date:'2026-12-02',type:'out',at:new Date(2026,11,2,18,15).toISOString()},

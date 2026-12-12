@@ -26,8 +26,11 @@ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerL
  await pg.waitForTimeout(300);
  // desktop: the FAB opens the workspace
  await pg.evaluate(()=>{const f=document.getElementById('btn-notes-fab-toggle');f&&f.click()});
+ await pg.waitForSelector('#nq-open-ws');
+ check('desktop: the bell opens the small popup first, not the workspace',await pg.evaluate(()=>!!document.querySelector('.nq-pop,#nq-open-ws')&&!document.getElementById('notes-ws')));
+ await pg.evaluate(()=>document.getElementById('nq-open-ws').click());
  await pg.waitForSelector('#notes-ws');await pg.waitForTimeout(500);
- check('desktop: the bell opens the workspace, not the small popup',await pg.evaluate(()=>!!document.querySelector('#notes-ws .nw-win')&&!document.getElementById('notes-fab-popup')));
+ check('desktop: Open workspace opens the big workspace window',await pg.evaluate(()=>!!document.querySelector('#notes-ws .nw-win')));
  const r0=await pg.evaluate(()=>({items:document.querySelectorAll('#notes-ws .nw-it').length,secs:[...document.querySelectorAll('#notes-ws .nw-sec')].map(s=>s.innerText.replace(/\s+/g,' ')),rail:[...document.querySelectorAll('.nw-ri')].map(x=>x.innerText.replace(/\s+/g,' ')),sel:state._nw.sel,title:document.getElementById('nw-title')&&document.getElementById('nw-title').value}));
  check('list: Pinned, Overdue, Later/Tomorrow and No date sections; open notes only',r0.items===4&&/pinned/i.test(r0.secs.join('|'))&&/overdue/i.test(r0.secs.join('|'))&&/no date/i.test(r0.secs.join('|')),r0);
  check('rail counts: All 4, Overdue 1, Done 1, Shared 1',/All notes 4/.test(r0.rail[0])&&/Overdue 1/.test(r0.rail[2])&&/Done 1/.test(r0.rail.join('|'))&&/Shared with me 1/.test(r0.rail.join('|')),r0.rail);

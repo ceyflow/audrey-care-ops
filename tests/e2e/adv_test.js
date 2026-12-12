@@ -17,7 +17,7 @@ for(const [label,real,role,sms] of [['stub save, Admin',false,'Admin',false],['R
     q.then=(res,rej)=>(async()=>{await sleep(250);if(q._op==='up'){table[q._row.key]=JSON.parse(JSON.stringify(q._row.value));}return {error:null}})().then(res,rej);return q;};}
   else{window.save=async()=>true;}
   if(sms){window.SMS_CONFIGURED_OVERRIDE=1;}
-  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders'],permissions:{}},{name:'Packing',status:'Active',pages:['dashboard','orders'],permissions:{}}];
+  state.userRoles=[{name:'Admin',status:'Active',pages:['dashboard','orders'],permissions:{}},{name:'Packing',status:'Active',pages:['dashboard','orders'],permissions:{orders_advance:true}}];
   state.session={name:'Vihanga',role:role,staffName:'Vihanga'};state.loaded=true;state._navReplace=true;
   state.deliveryLines=[{key:'CityPak',label:'CityPak Deliveries'},{key:'AC Delivery',label:'AC Deliveries'}];
   const mk=(id,num,stage,courier)=>({id,orderNumber:num,customer:'Cust '+num,product:'Aqua Shower Gel - 7',stage,courierService:courier,priority:'high',createdAt:new Date().toISOString(),dueDate:'2026-12-01',history:[{stage:0,at:new Date().toISOString(),by:'x'}]});

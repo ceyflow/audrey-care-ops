@@ -29,7 +29,7 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
   await page.evaluate(()=>{ state.page='recipelibrary'; render(); }); await page.waitForTimeout(500);
   // the running sheet says Batch running, other sheets still say Start the batch
   const l1=await label('R1'), l2=await label('R2');
-  check('running sheet menu says "Batch running" (disabled)', /Batch running/.test(l1.t) && l1.dis===true, l1);
+  check('running sheet menu says "Start another batch" (never locked)', /Start another batch/.test(l1.t) && l1.dis===false, l1);
   check('other sheet still says "Start the batch" (enabled)', /Start the batch/.test(l2.t) && l2.dis===false, l2);
   check('running sheet card shows a Running chip', await page.evaluate(()=>/Running/.test(document.querySelector('[data-open-batchsheet-card="R1"]').innerText)));
   // starting another asks first
@@ -41,14 +41,14 @@ let pass=0,fail=0;const check=(n,ok,x)=>{(ok?pass++:fail++);console.log((ok?'PAS
   check('No: nothing starts', await page.evaluate(()=>!state.activeBatch && runningBatches().length===1));
   await page.evaluate(()=>{ state.page='recipelibrary'; render(); }); await page.waitForTimeout(300);
   await page.evaluate(()=>{ window.__p=startBatchFromCard('R2'); }); await page.waitForTimeout(500);
-  await page.click('#btn-confirm-action'); await page.waitForTimeout(600);
-  check('Yes: Air Freshener runs together with Shower Gel', await page.evaluate(()=>runningBatches().length===2 && state.activeBatch && state.activeBatch.recipeId==='R2'));
+  await page.click('#btn-confirm-action'); await page.waitForTimeout(600);   // the machine question: the first free machine is preselected
+  check('Yes: Air Freshener runs together with Shower Gel', await page.evaluate(()=>runningBatches().length===2 && runningBatches().some(x=>x.b.recipeId==='R2')));
   // third batch: no-machine slot busy -> runs on the first free machine, sheet unchanged
   await page.evaluate(()=>{ state.page='recipelibrary'; render(); }); await page.waitForTimeout(300);
   await page.evaluate(()=>{ window.__p=startBatchFromCard('R3'); }); await page.waitForTimeout(500);
   await page.click('#btn-confirm-action'); await page.waitForTimeout(600);
-  const t3=await page.evaluate(()=>({n:runningBatches().length, m2:state.activeBatchM2&&state.activeBatchM2.recipeId, mach:state.activeBatchM2&&state.activeBatchM2.machine, sheetMachine:state.recipes.find(r=>r.id==='R3').machine}));
-  check('third batch uses the first free machine (Machine 2); the sheet keeps its own (none)', t3.n===3 && t3.m2==='R3' && t3.mach==='Machine 2' && t3.sheetMachine==='', t3);
+  const t3=await page.evaluate(()=>({n:runningBatches().length, m2:state.activeBatchM3&&state.activeBatchM3.recipeId, mach:state.activeBatchM3&&state.activeBatchM3.machine, sheetMachine:state.recipes.find(r=>r.id==='R3').machine}));
+  check('third batch uses the first free machine (Machine 3, since the second took Machine 2); the sheet keeps its own (none)', t3.n===3 && t3.m2==='R3' && t3.mach==='Machine 3' && t3.sheetMachine==='', t3);
   // same sheet twice is refused
   await page.evaluate(()=>{ window.__r=startBatchGuarded('R3',{}); }); await page.waitForTimeout(300);
   check('the same sheet cannot be started twice', await page.evaluate(()=>runningBatches().length===3 && state.modal!=='confirmaction'));

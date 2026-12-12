@@ -5021,6 +5021,8 @@ html{ visibility:hidden; background:#F3F6FD; }
   @media (max-width:760px){ .noa-modal{max-height:82vh;} .noa-head{padding:16px 16px 12px;} .noa-list{padding:12px 14px;} .noa-oh{flex-wrap:wrap;} }
   /* Phone home: search bar, "Go to" tiles, urgency banner. Hidden on a PC (the sidebar and the header cover this there). */
   .gs-bar,.gs-mid{display:none;}
+  .pdm{display:none;}
+  .icx-new{display:none !important;}
   @media (max-width:760px){
   .gs-bar{display:flex;align-items:center;gap:10px;width:100%;height:48px;margin:0 0 12px;padding:0 14px;border:1px solid rgba(var(--shadow-rgb),.08);border-radius:14px;background:#fff;color:#7A8499;font:inherit;font-size:15px;text-align:left;box-shadow:var(--sh-1);}
     .gs-bar svg{width:21px;height:21px;flex:0 0 auto;stroke:currentColor;}
@@ -5212,6 +5214,72 @@ html{ visibility:hidden; background:#F3F6FD; }
     html.ios-ui .dash-top > .gs-mid{order:3;}
     html.ios-ui .shell.page-dashboard main.page > .dash-stat-grid{order:4;margin-bottom:16px;}
     html.ios-ui .dash-top > .dash-week{order:5;margin-bottom:16px;}
+    /* Phone Dashboard = "Focus summary" (owner picked B of 4 previews, 2026-12-12). The old pieces are hidden here, not deleted (PC / opt-out still use them). */
+    html.ios-ui .shell.page-dashboard main.page > :is(.ios-lt,.gs-bar,.dash-top,.dash-stat-grid),html.ios-ui .shell.page-dashboard .pc-dup{display:none !important;}
+    html.ios-ui .shell.page-dashboard .pdm{display:block;order:1;font-size:14px;line-height:1.4;color:var(--ios-label);margin-bottom:6px;}
+    .pdm *{box-sizing:border-box;}
+    html.ios-ui .icx2 .icx-old{display:none !important;}
+    html.ios-ui .icx2 .icx-new{display:block !important;}
+    html.ios-ui .shell.page-dashboard .topbar .topbar-title-row{display:none !important;}
+    /* the sticky top bar spans the greeting row: let taps fall through it to the search button, keep its own buttons tappable */
+    html.ios-ui .shell.page-dashboard .topbar{pointer-events:none;}
+    html.ios-ui .shell.page-dashboard .topbar button,html.ios-ui .shell.page-dashboard .topbar a{pointer-events:auto;}
+    .pdm-h{position:relative;z-index:2;margin-top:calc(var(--ios-nav-h) * -1);padding:2px 96px 14px 4px;}
+    .pdm-h small{display:block;font-size:12px;color:var(--ios-label2);}
+    .pdm-h h2{margin:1px 0 0;font-size:22px;font-weight:700;letter-spacing:-.3px;line-height:1.2;color:var(--ios-label);}
+    .pdm-s{position:absolute;right:96px;top:2px;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--ios-sep);background:var(--ios-card);color:var(--ios-label2);display:grid;place-items:center;}
+    .pdm-card{background:var(--ios-card);border:1px solid var(--ios-sep);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--sh-1);}
+    .pdm-top{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;}
+    .pdm-top small,.pdm-ctl span{font-size:12px;color:var(--ios-label2);}
+    .pdm-big{font-size:32px;font-weight:800;letter-spacing:-.8px;line-height:1.1;}
+    .pdm-tr{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0;}
+    .pdm-chip{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;white-space:nowrap;}
+    .pdm-chip.up{color:#0E9F77;background:color-mix(in srgb,#0E9F77 14%,transparent);}
+    .pdm-chip.down{color:#E11D48;background:color-mix(in srgb,#E11D48 14%,transparent);}
+    .pdm-tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--ios-sep);}
+    .pdm-tri > div{display:flex;flex-direction:column;gap:1px;}
+    .pdm-tri b{font-size:24px;font-weight:700;line-height:1.1;}
+    .pdm-tri span{font-size:12px;color:var(--ios-label2);}
+    .pdm-tl{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:12px;color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent);margin-bottom:6px;}
+    .pdm-ctl{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+    .pdm-ctl b{font-size:14px;font-weight:600;}
+    .pdm-seg{display:flex;gap:3px;height:10px;margin:14px 0;border-radius:99px;overflow:hidden;}
+    .pdm-seg i{display:block;border-radius:3px;}
+    .pdm-st{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+    .pdm-st > div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
+    .pdm-st b{font-size:18px;line-height:1.2;}
+    .pdm-st small{font-size:12px;color:var(--ios-label2);}
+    .pdm-bars{display:flex;gap:8px;align-items:flex-end;height:110px;margin-top:14px;}
+    .pdm-bc{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;}
+    .pdm-bc i{display:block;width:100%;min-height:8px;border-radius:8px;background:color-mix(in srgb,var(--accent) 18%,transparent);}
+    .pdm-bc i.on{background:var(--accent);}
+    .pdm-bc em{font-style:normal;font-size:12px;font-weight:600;color:var(--ios-label3);}
+    .pdm-bc em.on{color:var(--accent);}
+    .pdm-bc span{font-size:12px;color:var(--ios-label3);}
+    .pdm-sec{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 8px;font-size:14px;font-weight:600;}
+    .pdm-sec u{text-decoration:none;font-size:12px;background:color-mix(in srgb,#E11D48 14%,transparent);color:#E11D48;border-radius:99px;padding:1px 8px;margin-left:6px;}
+    .pdm-sec button,.pdm-sec em{font-style:normal;font-size:12px;font-weight:500;color:var(--accent);background:none;border:none;padding:6px 0;min-height:32px;}
+    .pdm-sec em{color:var(--ios-label2);}
+    .pdm-list{padding:4px 16px;}
+    .pdm-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:none;border-bottom:1px solid var(--ios-sep);background:none;text-align:left;color:inherit;font:inherit;border-radius:0;}
+    .pdm-row:last-child{border-bottom:none;}
+    .pdm-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:12px;font-weight:700;color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent);}
+    .pdm-rt{flex:1;min-width:0;display:flex;flex-direction:column;}
+    .pdm-rt b{font-size:14px;font-weight:600;}
+    .pdm-rt span{font-size:12px;color:var(--ios-label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .pdm-rr{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+    .pdm-pill{font-style:normal;font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;white-space:nowrap;color:var(--ios-label2);background:color-mix(in srgb,var(--ios-label2) 12%,transparent);}
+    .pdm-pill.late{color:#E11D48;background:color-mix(in srgb,#E11D48 14%,transparent);}
+    .pdm-pd{display:block;width:7px;height:7px;border-radius:50%;background:#10B981;}
+    .pdm-pd.p-high{background:#EF4444;} .pdm-pd.p-medium{background:#F59E0B;}
+    .pdm-empty{display:flex;align-items:center;gap:10px;padding:16px 0;font-size:14px;color:var(--ios-label2);}
+    .pdm-empty svg{color:#0E9F77;flex:none;}
+    .pdm-mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px;}
+    .pdm-mc{background:var(--ios-card);border:1px solid var(--ios-sep);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:2px;box-shadow:var(--sh-1);min-width:0;}
+    .pdm-mc b{font-size:14px;}
+    .pdm-mc span{font-size:12px;color:var(--ios-label2);display:flex;align-items:center;gap:5px;min-width:0;}
+    .pdm-mc span u{width:6px;height:6px;border-radius:50%;background:var(--ios-label3);flex:none;}
+    .pdm-mc span.on u{background:#10B981;}
     html.ios-ui .dash-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:12px;}
     html.ios-ui .dash-stat-card{flex-direction:column;align-items:flex-start !important;gap:10px;padding:14px !important;min-height:0;border-radius:20px !important;position:relative;}
     html.ios-ui .dash-stat-card .stat-icon-badge{width:42px;height:42px;border-radius:14px;}
@@ -5238,17 +5306,16 @@ html{ visibility:hidden; background:#F3F6FD; }
     html.ios-ui .landing-card .landing-card-badge{z-index:3;top:6px;right:8px;}
     html.ios-ui .shell.page-chat .ios-lt,html.ios-ui .shell.page-dashboard .ios-lt p{display:none;}
 
-    /* ---------- bottom tab bar (49px + safe area, glass) ---------- */
-    html.ios-ui .mobile-tabbar{left:0 !important;right:0 !important;bottom:0 !important;height:calc(var(--ios-tab-h) + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom) !important;
-      border-radius:0 !important;border:none;border-top:.5px solid var(--ios-sep);background:rgba(249,249,249,.94) !important;box-shadow:none !important;gap:0;align-items:flex-start;}
-    html.ios-ui.ios-glass .mobile-tabbar{background:var(--ios-glass) !important;-webkit-backdrop-filter:var(--ios-glass-blur);backdrop-filter:var(--ios-glass-blur);}
-    html.ios-ui .mobile-tab{flex:1;max-width:none;height:var(--ios-tab-h);min-height:44px;padding:6px 2px 2px !important;gap:2px;border-radius:0 !important;background:none !important;box-shadow:none !important;color:var(--ios-label3) !important;position:relative;}
-    html.ios-ui .mobile-tab.active{color:var(--ios-tint) !important;}
-    html.ios-ui .mobile-tab svg{width:24px;height:24px;stroke-width:1.75;}
-    html.ios-ui .mobile-tab.active svg{stroke-width:2;}
-    html.ios-ui .mobile-tab.active svg [fill]:not([fill="none"]){fill:currentColor;fill-opacity:.9;}
-    html.ios-ui .mobile-tab-label{font-size:10px;font-weight:500;letter-spacing:.1px;}
-    html.ios-ui .mobile-tab-unread-dot{top:3px;right:calc(50% - 15px);background:var(--ios-red);box-shadow:0 0 0 2px #fff;}
+    /* ---------- FLOATING bottom tab bar (owner, 2026-12-12: "navigation bar should float"): a rounded pill 16 px in from the sides and 14 px above the home bar. --ios-tab-h is now the space the bar takes (64 + 14) so everything that sits above it (page padding, FAB, sheets) clears it. ---------- */
+    html.ios-ui{--ios-tab-h:78px;}
+    html.ios-ui .mobile-tabbar,html.ios-ui.ios-glass .mobile-tabbar{left:16px !important;right:16px !important;bottom:calc(14px + env(safe-area-inset-bottom)) !important;height:64px;padding:6px !important;
+      border-radius:32px !important;border:none !important;background:var(--ios-card) !important;box-shadow:0 10px 30px rgba(var(--shadow-rgb),.18) !important;gap:0;align-items:center;-webkit-backdrop-filter:none;backdrop-filter:none;}
+    html.ios-ui .mobile-tab{flex:1;max-width:none;height:52px;min-height:44px;padding:4px 2px !important;gap:1px;border-radius:26px !important;background:none !important;box-shadow:none !important;color:var(--ios-label3) !important;position:relative;transition:background-color .2s var(--ios-spring),color .2s var(--ios-spring);}
+    html.ios-ui .mobile-tab.active{color:var(--ios-tint) !important;background:color-mix(in srgb,var(--ios-tint) 14%,transparent) !important;}
+    html.ios-ui .mobile-tab svg{width:22px;height:22px;stroke-width:1.8;}
+    html.ios-ui .mobile-tab.active svg{stroke-width:1.9;}
+    html.ios-ui .mobile-tab-label{font-size:11px;font-weight:500;letter-spacing:.1px;}
+    html.ios-ui .mobile-tab-unread-dot{top:5px;right:calc(50% - 16px);background:var(--ios-red);box-shadow:0 0 0 2px var(--ios-card);}
     html.ios-ui .more-fab-sheet{bottom:calc(var(--ios-tab-h) + env(safe-area-inset-bottom));}
     html.ios-ui .oq-fabwrap{bottom:calc(var(--ios-tab-h) + env(safe-area-inset-bottom) + 16px);}
 
@@ -17419,6 +17486,8 @@ GRID_ICONS.myattendance = '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 
 // icon packs (Phosphor duotone, etc.) use. Falls back to this app's own icon() for any page id
 // that isn't in GRID_ICONS (shouldn't happen for a real top-level NAV item, but cheap insurance).
 function gridDuotoneIcon(id, size){
+  // Phone icon family (owner, 2026-12-12: "B"): the Lucide set drawn duotone (pdmIconSvg); the old GRID_ICONS set below is only the fallback for an id the Lucide set does not have.
+  if(typeof pdmIconBody==='function' && pdmIconBody(id)) return pdmIconSvg(id, size || 22);
   const paths = GRID_ICONS[id];
   if(!paths) return icon(id);
   const sz = size || 22;
@@ -17438,9 +17507,12 @@ function cardDuotoneIcon(name, size){
   const paths = ICONS[name];
   if(!paths) return icon(name);
   const sz = size || 21;
-  return `<i style="position:relative;display:inline-block;width:${sz}px;height:${sz}px;flex:none;">
+  // Two drawings in one box: the old duotone (PC) and the phone family (pdmIconSvg, the Lucide set); CSS shows the phone one under html.ios-ui on a phone (.icx2).
+  const nb = PDM_ICON_MAP[name] ? pdmIconBody(PDM_ICON_MAP[name]) : '';
+  const nw = nb ? pdmIconSvg(PDM_ICON_MAP[name], sz).replace('<svg ','<svg class="icx-new" style="position:absolute;inset:0;" ') : '';
+  return `<i class="icx${nb?' icx2':''}" style="position:relative;display:inline-block;width:${sz}px;height:${sz}px;flex:none;"><b class="icx-old" style="position:absolute;inset:0;display:block;font-weight:inherit;">
     <svg style="position:absolute;inset:0;" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor" stroke="none" opacity=".35">${paths}</svg>
-    <svg style="position:absolute;inset:0;" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>
+    <svg style="position:absolute;inset:0;" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${paths}</svg></b>${nw}
   </i>`;
 }
 // Purely cosmetic rotation (not tied to any per-card meaning) so a row of "jump to" cards doesn't
@@ -21545,6 +21617,103 @@ function dashAttentionHtml(){
   const sub = overdue ? (high ? `${high} high priority order${high===1?' is':'s are'} waiting too.` : 'They are past their due date and not picked up yet.') : 'Waiting on the packing board.';
   return `<section class="gs-alert" aria-label="Needs attention"><span class="gs-alert-i">${icon('clock')}</span><div class="gs-alert-t"><small>Needs attention</small><b>${big}</b><span>${sub}</span></div><button type="button" class="gs-alert-b" data-nav="orders">Open orders</button></section>`;
 }
+/* ===================== Phone Dashboard = "Focus summary" + duotone icons + floating tab bar (owner picked design B of 4 improved previews, 2026-12-12: "B and deploy") =====================
+   dashPhoneHtml() is drawn on EVERY dashboard render and shown only on a phone with the iOS layer (`.pdm`, base display:none); a PC keeps its own dashboard (`.pcd`),
+   and a phone that opted out of the iOS layer keeps the old one. The old phone pieces (large title, search bar, date card, Go to row, week card, KPI grid and the three panels the new
+   block replaces: `.pc-dup`) are hidden by CSS on a phone, not deleted: the PC / opt-out look still uses them. Icons: the Lucide set from SIDEBAR_ICONS drawn as DUOTONE (outline + a 16 % tint of the same
+   colour); gridDuotoneIcon() (tab bar, Sections tiles) uses the same set, so every phone icon is one family. RULE: no new icon family on a phone; use pdmIconSvg(). */
+const PDM_ICON_EXTRA = {
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  checkc:'<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
+  trend:'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  droplet:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  fingerprint:'<path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>',
+  pest:'<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/>',
+  home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+};
+// the old ICONS names the hub cards use -> the Lucide ids that are drawn on a phone (cardDuotoneIcon)
+const PDM_ICON_MAP = {list:'ordersprocess', headset:'customercare', send:'bulksms', star:'ratings', truck:'deliveryruns', flask:'rnd', box:'itemlist', blender:'blendingdept', recipe:'gmp', complaints:'customercare',
+  dashboard:'dashboard', orders:'orders', staff:'staff', customers:'customers', suppliers:'suppliers', chat:'chat', settings:'settings', gmp:'gmp', clock:'clock', search:'search', wrench:'wrench', droplet:'droplet', fingerprint:'fingerprint', pest:'pest', calendar:'attendance', alert:'alert', check:'checkc'};
+function pdmIconBody(name){
+  if(name==='flask') return SIDEBAR_ICONS.rnd;
+  if(name==='box') return SIDEBAR_ICONS.itemlist;
+  return PDM_ICON_EXTRA[name] || SIDEBAR_ICONS[name] || '';
+}
+function pdmIconSvg(name, size){
+  const body = pdmIconBody(name);
+  if(!body) return '';
+  const sz = size || 20;
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+function pdmSpark(vals, w, h){
+  const n = vals.length; if(n<2) return '';
+  const mx = Math.max(...vals,1), mn = Math.min(...vals);
+  const pts = vals.map((v,i)=>[i/(n-1)*w, h-4-(v-mn)/((mx-mn)||1)*(h-10)]);
+  const d = pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+  const last = pts[n-1];
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="pdm-sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.25"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs><path d="${d} L${w} ${h} L0 ${h}Z" fill="url(#pdm-sg)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3.5" fill="var(--ios-card,#fff)" stroke="var(--accent)" stroke-width="2"/></svg>`;
+}
+function dashPhoneHtml(ctx){
+  const orders = ctx.orders, counts = ctx.counts, last = STAGES.length-1;
+  const now = new Date();
+  const first = ((typeof myDisplayName==='function' && myDisplayName()) || state.session.name || '').trim().split(/\s+/)[0];
+  const open = orders.filter(o=>o.stage<last);
+  const overdue = open.filter(orderIsOverdue);
+  const picked = counts[last] || 0;
+  const inprog = open.length - counts[0];
+  const total = orders.length;
+  const pct = total ? Math.round(picked/total*100) : 0;
+  const ov7 = ordersOverviewSeries(7);
+  const canOpen = pageAllowed('orders');
+  const stageColors = ['#2B5BEB','#D97706','#7C3AED','#0E9F77'];
+  const stageIcons = ['box','flask','ordersprocess','deliveryruns'];
+  const trendUp = ov7.changePct>=0;
+  const showTrend = ov7.total>0 || ov7.prevCount>0;
+  const tile = (icon, color, size)=>`<span class="pdm-tl" style="--tc:${color};width:${size}px;height:${size}px;">${pdmIconSvg(icon, Math.round(size*.56))}</span>`;
+  const mx = Math.max(1, ...ov7.buckets.map(b=>b.count));
+  const att = overdue.slice().sort((a,b)=>(b.priority==='High')-(a.priority==='High') || String(a.dueDate).localeCompare(String(b.dueDate))).slice(0,4);
+  const avc = ['#2B5BEB','#7C3AED','#0E9F77','#D97706','#E11D48'];
+  const today = todayStr();
+  const lateText = o=>{ const dd = Math.max(1, Math.round((new Date(today+'T00:00:00') - new Date(o.dueDate+'T00:00:00'))/86400000)); return 'Overdue '+dd+' d'; };
+  const attHtml = canOpen ? `
+    <div class="pdm-sec"><span>Needs attention${overdue.length?`<u>${overdue.length}</u>`:''}</span><button type="button" data-nav="orders">View all</button></div>
+    <div class="pdm-card pdm-list">${att.length ? att.map((o,i)=>{
+      const nm = String(o.customer||'').trim();
+      const ini = nm ? initials(nm) : '•';
+      const c = avc[i%avc.length];
+      const pr = String(o.priority||'Medium').toLowerCase();
+      return `<button type="button" class="pdm-row" data-dash-order="${escAttr(o.id)}"><span class="pdm-av" style="--tc:${c};">${esc(ini)}</span><span class="pdm-rt"><b>${esc(nm||'Customer')}</b><span>${esc((o.orderNumber||o.id)+' · '+stripTags(o.product||'').slice(0,40))}</span></span><span class="pdm-rr"><em class="pdm-pill late">${lateText(o)}</em><i class="pdm-pd p-${esc(pr)}"></i></span></button>`;
+    }).join('') : `<div class="pdm-empty">${pdmIconSvg('checkc',22)}<span>Nothing is overdue. Nice work.</span></div>`}</div>` : '';
+  let machHtml = '';
+  if(dashShowBlending()){
+    const run = runningBatches();
+    const mcols = ['#2B5BEB','#0E9F77','#7C3AED'];
+    const cards = BATCH_MACHINES.map((m,i)=>{
+      const r = run.find(x=>x.b.machine===m.id);
+      const prod = r ? stripTags(String(r.b.product||r.b.recipeName||'Batch')).replace(/\s*[—–-]\s*Version.*$/i,'').trim() : 'Free';
+      return `<div class="pdm-mc">${tile('flask', mcols[i%3], 30)}<b>${esc(m.id)}</b><span class="${r?'on':''}"><u></u>${esc(prod)}</span></div>`;
+    }).join('');
+    machHtml = `<div class="pdm-sec"><span>Blending machines</span><em>${run.length} running</em></div><div class="pdm-mrow">${cards}</div>`;
+  }
+  return `<section class="pdm" aria-label="Dashboard">
+  <header class="pdm-h"><small>${esc(now.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}))} · Week ${dashIsoWeek(now)}</small><h2>Hi, ${esc(first||'there')}</h2><button type="button" class="pdm-s" data-gs-open aria-label="Search orders, customers and pages">${pdmIconSvg('search',20)}</button></header>
+  <div class="pdm-card"><div class="pdm-top"><div><small>Open orders</small><div class="pdm-big">${open.length}</div></div><div class="pdm-tr">${showTrend?`<span class="pdm-chip ${trendUp?'up':'down'}">${pdmIconSvg('trend',13)} ${trendUp?'+':''}${ov7.changePct}% vs last week</span>`:''}<div class="pdm-spk">${pdmSpark(ov7.buckets.map(b=>b.count),132,46)}</div></div></div>
+    <div class="pdm-tri">
+      <div>${tile('alert','#E11D48',32)}<b style="color:${overdue.length?'#E11D48':'inherit'}">${overdue.length}</b><span>Overdue</span></div>
+      <div>${tile('flask','#D97706',32)}<b>${inprog}</b><span>In progress</span></div>
+      <div>${tile('checkc','#0E9F77',32)}<b style="color:#0E9F77">${picked}</b><span>Picked up</span></div>
+    </div></div>
+  <div class="pdm-card"><div class="pdm-ctl"><b>Orders by stage</b><span>${total} total · ${pct}% picked up</span></div>
+    <div class="pdm-seg">${counts.map((v,i)=>`<i style="flex:${v||0.0001};background:${stageColors[i%4]}"></i>`).join('')}</div>
+    <div class="pdm-st">${counts.map((v,i)=>`<div><span style="color:${stageColors[i%4]}">${pdmIconSvg(stageIcons[i%4],18)}</span><b>${v}</b><small>${esc(['Received','Processing','Invoicing','Picked up'][i]||STAGES[i])}</small></div>`).join('')}</div></div>
+  <div class="pdm-card"><div class="pdm-ctl"><b>Received this week</b><span>Last 7 days</span></div>
+    <div class="pdm-bars">${ov7.buckets.map((b,i)=>{ const on = i===ov7.buckets.length-1; return `<div class="pdm-bc"><em class="${on?'on':''}">${b.count}</em><i class="${on?'on':''}" style="height:${Math.max(10,b.count/mx*100)}%"></i><span>${esc(b.date.toLocaleDateString(undefined,{weekday:'narrow'}))}</span></div>`; }).join('')}</div></div>
+  ${attHtml}${machHtml}
+  </section>`;
+}
 (function pcBind(){
   if(window.__pcBound) return; window.__pcBound=true;
   document.addEventListener('click', e=>{
@@ -21834,6 +22003,7 @@ function renderDashboard(){
   ${dashSearchBarHtml()}
   ${renderDashDateTop(dashShortcutsHtml()+dashAttentionHtml())}
   ${dashPcHtml({orders, counts, openComplaints})}
+  ${dashPhoneHtml({orders, counts})}
 
   <div class="dash-stat-grid stat-grid">
     ${stats.map(s=>{

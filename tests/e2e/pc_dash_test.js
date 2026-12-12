@@ -39,6 +39,7 @@ async function boot(b,port,vp,optOut){
  ck('sidebar user card opens a menu with Activity log + Log out', await (async()=>{await pg.click('.pc-ucbtn');return (await q('.pc-usercard .pc-menu')).disp==='block' && /Activity log/.test((await q('.pc-usercard .pc-menu')).txt) && /Log out/.test((await q('.pc-usercard .pc-menu')).txt);})());
  ck('an outside click closes the menu', await (async()=>{await pg.mouse.click(700,300);return (await q('.pc-usercard .pc-menu')).disp==='none';})());
  ck('search button opens the search window', await (async()=>{await pg.click('.pc-search');await pg.waitForTimeout(200);return await pg.evaluate(()=>state.modal==='gsearch');})());
+ ck('dark mode: the toggle turns it on, remembers it, and turns it off', await (async()=>{await pg.mouse.click(10,10);await pg.click('.pc-theme');const on=await pg.evaluate(()=>document.documentElement.classList.contains('dk')&&localStorage.getItem('audrey_dark')==='1'&&getComputedStyle(document.body).backgroundColor==='rgb(9, 9, 10)');await pg.click('.pc-theme');const off=await pg.evaluate(()=>!document.documentElement.classList.contains('dk')&&localStorage.getItem('audrey_dark')==='0');return on&&off;})());
  ck('no page errors', errs.length===0, errs);
  await pg.close();
  ({pg,errs}=await boot(b,port,{width:390,height:844}));

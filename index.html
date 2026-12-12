@@ -5520,26 +5520,7 @@ html{ visibility:hidden; background:#F3F6FD; }
   html.pc-min .pc-search span{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   html.pc-min .pc-search kbd{font:600 11px inherit;font-family:inherit;background:var(--pc-hover);color:var(--pc-mute);border-radius:6px;padding:3px 8px;}
   html.pc-min .pc-search:hover{border-color:var(--pc-line2);}
-  html.pc-min .pc-menuwrap{display:block;position:relative;}
-  html.pc-min .pc-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;font-weight:600;font-size:15px;border:none;overflow:hidden;cursor:pointer;flex:none;}
-  html.pc-min .pc-avatar img{width:100%;height:100%;object-fit:cover;}
-  html.pc-min .pc-menu{display:none;position:absolute;z-index:90;min-width:200px;background:var(--pc-card);border:1px solid var(--pc-line);border-radius:12px;box-shadow:0 18px 44px -10px rgba(var(--shadow-rgb),.22);padding:6px;}
-  html.pc-min .pc-menu.open{display:block;}
-  html.pc-min .pc-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;padding:9px 12px;border-radius:8px;font:inherit;font-size:14px;color:var(--pc-ink);cursor:pointer;}
-  html.pc-min .pc-menu button:hover{background:var(--pc-hover);}
-  html.pc-min .pc-menu button.danger{color:#C0392B;}
-  html.pc-min .pc-menu button[hidden]{display:none;}
-  html.pc-min .topbar .pc-menu{top:calc(100% + 8px);right:0;}
   html.pc-min .sidebar .nav-group{flex:1;min-height:0;overflow-y:auto;--nav-h:38px;}
-  html.pc-min .pc-usercard{display:block;flex:none;padding:12px 14px 14px;}
-  html.pc-min .pc-ucbtn{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:1px solid var(--pc-line);border-radius:14px;background:var(--pc-card);text-align:left;font:inherit;cursor:pointer;color:var(--pc-mute);}
-  html.pc-min .pc-ucbtn:hover{background:var(--pc-sunk);}
-  html.pc-min .pc-ucbtn .pc-avatar{width:36px;height:36px;font-size:13px;}
-  html.pc-min .pc-ucname{flex:1;min-width:0;display:flex;flex-direction:column;}
-  html.pc-min .pc-ucname b{font-size:14px;color:var(--pc-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  html.pc-min .pc-ucname small{font-size:12.5px;color:var(--pc-mute);}
-  html.pc-min .pc-usercard .pc-menu{bottom:calc(100% + 8px);left:0;right:0;}
-  html.pc-min .pc-ucdate{margin-top:10px;font-size:12px;color:var(--pc-mute);padding-left:4px;}
   /* dashboard */
   html.pc-min .shell.page-dashboard main.page{display:flex;flex-direction:column;}
   html.pc-min .shell.page-dashboard .dd-pc{order:-3;}
@@ -5664,7 +5645,7 @@ html.dk .overlay{background:rgba(0,0,0,.66);}
 html.dk .btn-primary,html.dk .btn.btn-primary,html.pc-min.dk .btn-primary{background:#F2F2F3 !important;border-color:#F2F2F3 !important;color:#0B0B0C !important;}
 html.dk .btn-primary:hover,html.pc-min.dk .btn-primary:hover{background:#FFFFFF !important;border-color:#FFFFFF !important;}
 html.dk .btn-primary svg{stroke:#0B0B0C;}
-html.dk .pc-avatar,html.dk .pcd-chip.live,html.dk .dash-day.sel,html.dk .dash-day.sel *,html.dk .pcd-today{color:#0B0B0C !important;}
+html.dk .pcd-chip.live,html.dk .dash-day.sel,html.dk .dash-day.sel *,html.dk .pcd-today{color:#0B0B0C !important;}
 html.dk .nav-item.active,html.dk .nav-item.active .nav-label{color:#fff !important;}
 html.dk .pcd-bar{background:rgba(255,255,255,.13);} html.dk .pcd-col:hover .pcd-bar{background:#F2F2F3;}
 html.dk .pcd-line polyline{stroke:#A1A1A8;}
@@ -5728,7 +5709,7 @@ html.dk .header-menu-item .dk-state{font-style:normal;color:var(--muted);margin-
   html.pc-min .dd-pc h1{font-size:var(--fs-7);}
   html.pc-min .pc-crumb,html.pc-min .pc-search{font-size:var(--fs-3);}
 }
-.pc-search,.pc-crumb,.pc-menuwrap,.pc-usercard,.pcd,.pc-theme{display:none;}
+.pc-search,.pc-crumb,.pcd,.pc-theme{display:none;}
 @media (max-width:760px){ .dd-pc{display:none;} }
 </style>
 </head>
@@ -20480,10 +20461,6 @@ function roleSignOffMinutes(roleName){
   return custom ? Number(custom.inactivityTimeoutMinutes)||0 : 0;
 }
 
-function pcUserMenuHtml(){
-  return `<div class="pc-menu" role="menu"><button type="button" role="menuitem" data-pc-click="btn-activity-log">Activity log</button><button type="button" role="menuitem" data-pc-click="btn-change-password">Change password</button><button type="button" role="menuitem" class="danger" data-pc-click="btn-switch-role">Log out</button></div>`;
-}
-function pcAvatarHtml(){ return myProfilePhotoUrl() ? `<img src="${escAttr(myProfilePhotoUrl())}" alt="">` : esc(initials(state.session.name)); }
 function renderShell(freshPage){
   const meta = PAGE_META[state.page];
   const allowed = mySessionPages();
@@ -20512,7 +20489,6 @@ function renderShell(freshPage){
           ${(it.id==='chat' && state.chatUnread)?'<span class="nav-unread-dot"></span>':''}
         </a>`; }).join('')}
       </nav>
-      <div class="pc-usercard"><div class="pc-menuwrap"><button type="button" class="pc-ucbtn" data-pc-menu aria-haspopup="menu"><span class="pc-avatar">${pcAvatarHtml()}</span><span class="pc-ucname"><b>${esc(myDisplayName())}</b><small>${esc(state.session.role)}</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>${pcUserMenuHtml()}</div><div class="pc-ucdate">${esc(new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}))} · Week ${dashIsoWeek(new Date())}</div></div>
     </aside>
 
     <div class="main">
@@ -20528,7 +20504,6 @@ function renderShell(freshPage){
             <button type="button" class="header-menu-toggle" id="btn-header-menu-toggle" aria-label="Account menu" aria-expanded="${state._headerMenuOpen?'true':'false'}">
               ${myProfilePhotoUrl() ? `<img src="${escAttr(myProfilePhotoUrl())}" alt="">` : initials(state.session.name)}
             </button>
-            <span class="pc-menuwrap"><button type="button" class="pc-avatar" data-pc-menu aria-label="Account menu" aria-haspopup="menu">${pcAvatarHtml()}</button>${pcUserMenuHtml()}</span>
           </div>
         </div>
         <div class="topbar-title-row" style="display:flex;align-items:center;gap:12px;">
@@ -21565,18 +21540,13 @@ function dashAttentionHtml(){
 }
 (function pcBind(){
   if(window.__pcBound) return; window.__pcBound=true;
-  const closeAll = ()=>document.querySelectorAll('.pc-menu.open').forEach(m=>m.classList.remove('open'));
   document.addEventListener('click', e=>{
-    const tg = e.target.closest && e.target.closest('[data-pc-menu]');
-    if(tg){ const m = tg.closest('.pc-menuwrap').querySelector('.pc-menu'), was = m.classList.contains('open'); closeAll();
-      if(!was){ m.querySelectorAll('[data-pc-click]').forEach(b=>{ b.hidden = !document.getElementById(b.dataset.pcClick); }); m.classList.add('open'); } return; }
     const c = e.target.closest && e.target.closest('[data-pc-click]');
-    if(c){ closeAll(); const el = document.getElementById(c.dataset.pcClick); if(el) el.click(); return; }
+    if(c){ const el = document.getElementById(c.dataset.pcClick); if(el) el.click(); return; }
     if(e.target.closest && e.target.closest('[data-dk-toggle]')){ const on = document.documentElement.classList.toggle('dk'); try{ localStorage.setItem('audrey_dark', on?'1':'0'); }catch(x){} document.querySelectorAll('[data-dk-toggle] .dk-state').forEach(el=>{ el.textContent = on?'On':'Off'; }); return; }
     if(e.target.closest && e.target.closest('[data-pc-neworder]')){ openModal('order:new'); return; }
-    closeAll();
   });
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeAll(); if((e.ctrlKey||e.metaKey) && (e.key==='k'||e.key==='K') && document.documentElement.classList.contains('pc-min') && window.innerWidth>=761 && !(state._nw && state._nw.open) && state.session){ const b = document.querySelector('.pc-search'); if(b){ e.preventDefault(); b.click(); } } });
+  document.addEventListener('keydown', e=>{ if((e.ctrlKey||e.metaKey) && (e.key==='k'||e.key==='K') && document.documentElement.classList.contains('pc-min') && window.innerWidth>=761 && !(state._nw && state._nw.open) && state.session){ const b = document.querySelector('.pc-search'); if(b){ e.preventDefault(); b.click(); } } });
 })();
 (function gsBind(){
   if(window.__gsBound) return; window.__gsBound=true;

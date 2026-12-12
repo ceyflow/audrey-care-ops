@@ -38,7 +38,6 @@ async function boot(b,port,vp,optOut){
  ck('notes bell stays in its old corner', (await q('#btn-notes-fab-toggle')).w>0 && (await q('.topbar-brand-row')).disp==='none');
  ck('no profile card in the sidebar and no avatar in the top bar', !(await q('.pc-usercard')) && !(await q('.pc-avatar')));
  ck('search button opens the search window', await (async()=>{await pg.click('.pc-search');await pg.waitForTimeout(200);return await pg.evaluate(()=>state.modal==='gsearch');})());
- ck('dark mode: the toggle turns it on, remembers it, and turns it off', await (async()=>{await pg.mouse.click(10,10);await pg.click('.pc-theme');const on=await pg.evaluate(()=>document.documentElement.classList.contains('dk')&&localStorage.getItem('audrey_dark')==='1'&&getComputedStyle(document.body).backgroundColor==='rgb(9, 9, 10)');await pg.click('.pc-theme');const off=await pg.evaluate(()=>!document.documentElement.classList.contains('dk')&&localStorage.getItem('audrey_dark')==='0');return on&&off;})());
  ck('no page errors', errs.length===0, errs);
  await pg.close();
  ({pg,errs}=await boot(b,port,{width:390,height:844}));

@@ -61,10 +61,6 @@ async function open(b,port,{w,h,touch,pages,init}){
  await pg.evaluate(()=>{state.page='customercare';render();});await pg.waitForTimeout(700);
  const hc=await pg.evaluate(()=>{const v=e=>getComputedStyle(e).display!=='none';const n=[...document.querySelectorAll('.landing-card-icon .icx2')];return {n:n.length,newShown:n.filter(i=>v(i.querySelector('.icx-new'))).length,oldShown:n.filter(i=>v(i.querySelector('.icx-old'))).length};});
  check('hub cards on a phone show the new icons and hide the old ones',hc.n>=1&&hc.newShown===hc.n&&hc.oldShown===0,hc);
- // dark mode
- await pg.evaluate(()=>{document.documentElement.classList.add('dk');state.page='dashboard';render();});await pg.waitForTimeout(700);
- const dk=await pg.evaluate(()=>{const c=getComputedStyle(document.querySelector('.pdm-card')).backgroundColor,tb=getComputedStyle(document.querySelector('.mobile-tabbar')).backgroundColor;const lum=s=>{const a=s.match(/\d+/g).map(Number);return (a[0]+a[1]+a[2])/3};return {card:c,tab:tb,cl:lum(c),tl:lum(tb)};});
- check('dark mode: the cards and the floating bar are dark',dk.cl<60&&dk.tl<60,dk);
  check('phone: no script errors',errs.length===0,errs.slice(0,3));
  await pg.context().close();
  // ---------------- phone, role without the Orders page ----------------

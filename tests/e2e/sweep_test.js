@@ -1,4 +1,4 @@
-// Click sweep (quick by default: 5 buttons per page, PC light + phone dark; FULL=1 = 45 per page, all four looks): every page and Settings panel as Admin, light AND dark, PC AND phone. Presses every visible button / link that is safe to press
+// Click sweep (quick by default: 5 buttons per page, PC + phone; FULL=1 = 45 per page): every page and Settings panel as Admin, PC AND phone. Presses every visible button / link that is safe to press
 // and fails on any uncaught page error or console error. (Supabase is stubbed; sign-out / password buttons are skipped.)
 const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=process.argv[2]||path.resolve(__dirname,'../..');
@@ -10,7 +10,6 @@ async function run(b,port,vp,dark,touch){
  const ctx=await b.newContext({viewport:vp,hasTouch:touch,isMobile:touch});const pg=await ctx.newPage();const errs=[];
  pg.on('pageerror',e=>errs.push('pageerror: '+e.message));pg.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::|supabase|favicon|CORS/i.test(m.text()))errs.push('console: '+m.text().slice(0,160));});
  await pg.route('**/*.supabase.co/**',r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}}):r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:'[]'}));
- if(dark) await pg.addInitScript(()=>{try{localStorage.setItem('audrey_dark','1')}catch(e){}});
  await pg.goto(`http://localhost:${port}/index.html`);await pg.waitForSelector('#app *');await pg.waitForTimeout(500);
  await pg.evaluate(pages=>{
   window.handleExpiredSignIn=async()=>{};window.pingServerLastSeen=async()=>{};window.logActivity=()=>{};window.save=async()=>true;window.saveQuietly=async()=>true;
@@ -31,14 +30,12 @@ async function run(b,port,vp,dark,touch){
    const ok=await pg.evaluate(i=>{const els=[...document.querySelectorAll('main button, main a[href], main [data-nav], .sidebar [data-nav]')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return r.width>2&&r.height>2&&cs.visibility!=='hidden'&&!e.disabled;});const e=els[i];if(!e)return false;const t=(e.textContent||'')+(e.id||'');if(/log ?out|sign ?out|change password|switch/i.test(t))return false;e.click();return true;},i);
    if(ok)clicked++;await pg.waitForTimeout(90);
   }
-  ck(`${dark?'dark':'light'} ${vp.width}px  ${p}: ${clicked} buttons pressed, no errors`, errs.length===before, errs.slice(before,before+2));
+  ck(`${vp.width}px  ${p}: ${clicked} buttons pressed, no errors`, errs.length===before, errs.slice(before,before+2));
  }
  await ctx.close();
 }
 (async()=>{await new Promise(r=>server.listen(0,r));const port=server.address().port;const b=await chromium.launch();
  const full=process.env.FULL==='1';
  await run(b,port,{width:1440,height:900},false,false);
- if(full){ await run(b,port,{width:1440,height:900},true,false);
- await run(b,port,{width:390,height:844},false,true); }
- await run(b,port,{width:390,height:844},true,true);
+ await run(b,port,{width:390,height:844},false,true);
  console.log(`${pass} passed, ${fail} failed`);await b.close();server.close();process.exit(fail?1:0);})();

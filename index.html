@@ -6,6 +6,7 @@
 <title>Audrey Care — Operations</title>
 <script>/* iOS native layer: on for phones unless this device opted out (localStorage audrey_ios_ui = "0" or ?ios=0); glass bars only where the screen is touch and blur is supported */
 try{var _r=document.documentElement,_q=/[?&]ios=0\b/.test(location.search),_o=localStorage.getItem('audrey_ios_ui')==='0';if(!_q&&!_o){_r.classList.add('ios-ui');}
+if(!/[?&]pcui=0\b/.test(location.search)&&localStorage.getItem('audrey_pc_ui')!=='0'){_r.classList.add('pc-min');}
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
@@ -5414,6 +5415,93 @@ html{ visibility:hidden; background:#F3F6FD; }
     html .hy-grid td{padding:4px;}
     html .hy-signbar input{font-size:16px;min-height:44px;}
   }
+
+/* ===================== AUDREY BLUE: PC layer (owner picked design 4 of 10 previews, 2026-12-12: "make the whole system like the reference") =====================
+   RESTYLE ONLY, no logic or data change. Scope = PC (>= 761 px) AND <html class="pc-min"> (added by the head script unless this device opted out:
+   localStorage audrey_pc_ui = "0" or ?pcui=0). Look: flat white surfaces on a pale blue-grey page, 1 px hair borders, 14 px corners, no gradients,
+   no decorative animations (entrances, hover lifts, icon wiggles, sunrise card). Colours come from the workspace accent (--accent*), never fixed blue. */
+@media (min-width:761px){
+  html.pc-min{--pc-bg:#F6F8FC;--pc-card:#fff;--pc-line:#E6EBF4;--pc-ink:#0F1B3D;--pc-mute:#6B7A99;--pc-soft:rgba(var(--accent-rgb),.09);--bg:#F6F8FC;--border:#E6EBF4;}
+  html.pc-min,html.pc-min body{background:var(--pc-bg) !important;color:var(--pc-ink);}
+  html.pc-min body::before,html.pc-min body::after{display:none !important;}
+  /* sidebar */
+  html.pc-min .sidebar{background:#fff !important;border-right:1px solid var(--pc-line) !important;box-shadow:none !important;}
+  html.pc-min .sidebar .brand{padding:22px 22px 14px;}
+  html.pc-min .sidebar .brand::after{display:none;}
+  html.pc-min .sidebar .brand .tagline{margin-top:4px;color:var(--pc-mute);font-weight:600;letter-spacing:.14em;}
+  html.pc-min .sidebar .brand .tagline::before{display:none;}
+  html.pc-min .nav-group{padding:6px 12px;gap:2px;}
+  html.pc-min .nav-item{border-radius:10px;color:#3B4A6B;font-weight:500;background:transparent !important;box-shadow:none !important;transform:none !important;}
+  html.pc-min .nav-item::before,html.pc-min .nav-item::after{display:none !important;}
+  html.pc-min .nav-item:hover{background:#F1F4FA !important;color:var(--pc-ink);}
+  html.pc-min .nav-item .nav-ico{background:transparent !important;box-shadow:none !important;color:#7584A4;border-radius:8px;transform:none !important;}
+  html.pc-min .nav-item .nav-ico svg{stroke-width:1.7;}
+  html.pc-min .nav-item.active{background:var(--pc-soft) !important;color:var(--accent-dark);font-weight:600;}
+  html.pc-min .nav-item.active .nav-ico{color:var(--accent) !important;background:transparent !important;}
+  html.pc-min .nav-item .nav-ico svg,html.pc-min .nav-item .nav-ico svg *{stroke:currentColor;}
+  html.pc-min .nav-item.active .nav-ico svg{color:var(--accent) !important;}
+  html.pc-min .nav-enter .nav-item,html.pc-min .nav-fresh .nav-ico,html.pc-min .nav-fresh .nav-item{animation:none !important;}
+  /* top bar */
+  html.pc-min .topbar{background:var(--pc-bg) !important;border-bottom:none !important;box-shadow:none !important;padding:18px 32px 6px;}
+  html.pc-min .topbar .page-title{font-size:13px;font-weight:600;color:var(--pc-mute);letter-spacing:.01em;}
+  html.pc-min .topbar .page-sub{display:none;}
+  html.pc-min .session-chip{background:#fff;border:1px solid var(--pc-line);color:var(--pc-ink);font-weight:500;}
+  html.pc-min .topbar-icon-btn{background:#fff;border:1px solid var(--pc-line);border-radius:10px;box-shadow:none;}
+  html.pc-min .header-right-links .header-menu-item{background:transparent;border:none;box-shadow:none;color:var(--pc-mute);font-weight:500;}
+  html.pc-min .header-right-links .header-menu-item:hover{background:#EEF2FA;color:var(--pc-ink);}
+  html.pc-min main.page{padding:8px 32px 70px;max-width:1480px;}
+  html.pc-min .ios-lt{display:none;}
+  /* surfaces */
+  html.pc-min .panel,html.pc-min .stat-card,html.pc-min .landing-card,html.pc-min .modal,html.pc-min .data-table-wrap{background:#fff !important;border:1px solid var(--pc-line) !important;border-radius:14px !important;box-shadow:none !important;}
+  html.pc-min .panel{padding:20px 22px;}
+  html.pc-min .modal{box-shadow:0 24px 60px -12px rgba(var(--shadow-rgb),.22) !important;}
+  html.pc-min .panel h2,html.pc-min .panel-title{font-size:15px;font-weight:700;color:var(--pc-ink);letter-spacing:-.005em;}
+  html.pc-min .stat-card{padding:18px 20px;}
+  html.pc-min .landing-card{transition:border-color .15s ease,background .15s ease;}
+  html.pc-min .landing-card:hover{border-color:rgba(var(--accent-rgb),.45) !important;background:#FBFCFF !important;transform:none !important;box-shadow:none !important;}
+  html.pc-min .landing-card:hover .landing-card-ico,html.pc-min .landing-card:hover svg{animation:none !important;transform:none !important;}
+  html.pc-min .landing-card::before,html.pc-min .landing-card::after{display:none !important;}
+  html.pc-min .data-table thead th{background:#F8FAFD;color:var(--pc-mute);font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--pc-line);}
+  html.pc-min .data-table tbody td{border-bottom:1px solid #EEF2F8;}
+  html.pc-min .data-table tbody tr:hover td{background:#FAFBFE;}
+  /* buttons and fields */
+  html.pc-min .btn{border-radius:10px;box-shadow:none;transition:background .15s ease,border-color .15s ease;}
+  html.pc-min .btn:not(.btn-primary):not(.btn-danger){background:#fff;border:1px solid var(--pc-line);color:var(--pc-ink);}
+  html.pc-min .btn:not(.btn-primary):not(.btn-danger):hover{background:#F4F7FD;border-color:#D5DDEC;}
+  html.pc-min .btn-primary{background:var(--accent) !important;border:1px solid var(--accent) !important;color:#fff !important;}
+  html.pc-min .btn-primary:hover{background:var(--accent-dark) !important;border-color:var(--accent-dark) !important;}
+  html.pc-min .btn:hover svg,html.pc-min .btn:active{transform:none !important;animation:none !important;}
+  html.pc-min input:not([type=checkbox]):not([type=radio]),html.pc-min select,html.pc-min textarea{border-radius:10px;border-color:var(--pc-line);background:#fff;}
+  html.pc-min input:focus,html.pc-min select:focus,html.pc-min textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.14);outline:none;}
+  /* bottom clock bar */
+  html.pc-min .live-clock-bar{background:#fff;border-top:1px solid var(--pc-line);box-shadow:none;color:var(--pc-mute);font-size:12px;}
+  html.pc-min .live-clock-bar .clock-company{color:var(--pc-ink);font-weight:700;}
+  /* no entrances, no lifts */
+  html.pc-min .page-enter > *,html.pc-min .page-enter .stat-grid > .stat-card,html.pc-min .shell-enter{animation:none !important;}
+  html.pc-min .overlay,html.pc-min .modal,html.pc-min .overlay.mz-in,html.pc-min .modal.mz-in,html.pc-min .drawer{animation:none !important;}
+  html.pc-min .oc-play *,html.pc-min .sp-wrap *{animation:none !important;}
+  html.pc-min .card:hover,html.pc-min .tm-card:hover,html.pc-min .dash-day:hover,html.pc-min .dw-row:hover,html.pc-min .dash-stat-card:hover,html.pc-min .page-dashboard .dash-stat-card:hover{transform:none !important;}
+  /* dashboard: greeting header instead of the sunrise card */
+  html.pc-min .dash-date{display:none !important;}
+  html.pc-min .dd-pc{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:6px 0 22px;}
+  html.pc-min .dd-pc-hi{font-size:14px;color:var(--pc-mute);font-weight:500;}
+  html.pc-min .dd-pc h1{margin:4px 0 6px;font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:var(--pc-ink);}
+  html.pc-min .dd-pc-sub{font-size:13.5px;color:var(--pc-mute);}
+  html.pc-min .dd-pc-act{display:flex;gap:10px;}
+  html.pc-min .dash-top{display:block;margin-bottom:18px;}
+  html.pc-min .shell.page-dashboard main.page{display:flex;flex-direction:column;}
+  html.pc-min .shell.page-dashboard .dd-pc{order:-2;}
+  html.pc-min .shell.page-dashboard .dash-stat-grid{order:-1;margin-bottom:18px;gap:16px;}
+  html.pc-min .shell.page-dashboard .gs-bar{display:none;}
+  html.pc-min .dash-week{background:#fff !important;border:1px solid var(--pc-line) !important;border-radius:14px !important;box-shadow:none !important;}
+  html.pc-min .dash-day{border-radius:12px;box-shadow:none !important;background:#fff;border:1px solid var(--pc-line);}
+  html.pc-min .dash-day.sel{background:var(--accent) !important;border-color:var(--accent) !important;color:#fff;}
+  html.pc-min .dash-day.sel *{color:#fff;}
+  html.pc-min .page-dashboard .dash-stat-card{box-shadow:none !important;border:1px solid var(--pc-line) !important;border-radius:14px !important;background:#fff !important;}
+  html.pc-min .page-dashboard .stat-icon-badge{background:var(--pc-soft) !important;color:var(--accent) !important;border-radius:12px !important;box-shadow:none !important;}
+  html.pc-min .page-dashboard .stat-icon-badge svg{stroke:var(--accent);}
+}
+@media (max-width:760px){ .dd-pc{display:none;} }
 </style>
 </head>
 <body>
@@ -20754,7 +20842,9 @@ function renderDashDateTop(midHtml){
   const shown = dd.list.slice(0, 6);
   const sel = dd.today, selD = sel.d;
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const pcWk = now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   return `
+  <div class="dd-pc"><div><div class="dd-pc-hi">${dashGreeting(now)}, ${esc(first)}</div><h1>Here's your operations overview</h1><div class="dd-pc-sub">${esc(pcWk)} · Week ${dashIsoWeek(now)} · ${daysInYear-dayOfYear} days left in ${now.getFullYear()}</div></div>${canOpen?'<div class="dd-pc-act"><button type="button" class="btn btn-primary" data-nav="orders">Open Packing board</button></div>':''}</div>
   <div class="dash-top">
     <section class="dash-date" aria-label="Today" data-tod="${dashTodKey(now)}" style="--ph6:-${((now.getTime()/1000)%6).toFixed(2)}s;--ph36:-${((now.getTime()/1000)%36).toFixed(2)}s">
       <div class="dd-sunw" aria-hidden="true"><span class="dd-halo"></span>${dashSunSvg(dashTodKey(now))}</div>

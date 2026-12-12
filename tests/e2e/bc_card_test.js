@@ -17,9 +17,10 @@ await pg.evaluate(()=>{window.handleExpiredSignIn=async()=>{};window.pingServerL
   {id:'B4',date:d,customerName:'cash customer',boxes:[{type:'Sample',qty:1}],boxCount:1,boxType:'Sample',enteredBy:'packing',at:t(8),ackedByAdmin:true}];
  state.page='orders';render();openModal('boxcount');});
 await pg.waitForTimeout(500);
-const m=await pg.evaluate(()=>{const cs=[...document.querySelectorAll('.bc-saved .bc-card')];const nm=cs.map(c=>c.querySelector('.bc2-name'));const fs=e=>parseFloat(getComputedStyle(e).fontSize);return {n:cs.length,nameFs:fs(nm[0]),kgFs:fs(cs[0].querySelector('.bc2-kg b')),pillFs:fs(cs[0].querySelector('.bc-pill')),h:Math.round(cs[0].getBoundingClientRect().height),dotsTop:cs.every(c=>{const d=c.querySelector('.bc2-dots').getBoundingClientRect(),r=c.getBoundingClientRect();return d.right<=r.right&&d.top-r.top<22&&r.right-d.right<20}),noMeta:!/packing ·|Rumesh ·/.test(document.querySelector('.bc-saved-list').innerText),kgTexts:cs.map(c=>c.querySelector('.bc2-kg').innerText.replace(/\s+/g,' ')),popHidden:[...document.querySelectorAll('.bc2-pop')].every(p=>p.hidden),truncOk:nm[2].scrollWidth>=nm[2].clientWidth,sideways:document.documentElement.scrollWidth>innerWidth+1};});
-check(name+': 4 cards, name 17px, kg 22px, chips 13.5px, cards compact',m.n===4&&m.nameFs===17&&m.kgFs===22&&m.pillFs===13.5&&m.h<100,m);
-check(name+': 3 dots sit in the upper right corner of every card',m.dotsTop);
+const m=await pg.evaluate(()=>{const cs=[...document.querySelectorAll('.bc-saved .bc-card')];const nm=cs.map(c=>c.querySelector('.bc2-name'));const fs=e=>parseFloat(getComputedStyle(e).fontSize);return {n:cs.length,nameFs:fs(nm[0]),kgFs:fs(cs[0].querySelector('.bc2-kg b')),pillFs:fs(cs[0].querySelector('.bc-pill')),h:Math.round(cs[0].getBoundingClientRect().height),dotsTop:cs.every(c=>{const d=c.querySelector('.bc2-dots').getBoundingClientRect(),r=c.getBoundingClientRect();return d.right<=r.right&&d.top-r.top<22&&r.right-d.right<20}),dotsRight:cs.every(c=>{const d=c.querySelector('.bc2-dots').getBoundingClientRect(),r=c.getBoundingClientRect();return r.right-d.right<20}),boxTexts:cs.map(c=>c.querySelector('.bc2-bx').textContent.trim()),noMeta:!/packing ·|Rumesh ·/.test(document.querySelector('.bc-saved-list').innerText),kgTexts:cs.map(c=>c.querySelector('.bc2-kg').innerText.replace(/\s+/g,' ')),popHidden:[...document.querySelectorAll('.bc2-pop')].every(p=>p.hidden),truncOk:nm[2].scrollWidth>=nm[2].clientWidth,sideways:document.documentElement.scrollWidth>innerWidth+1};});
+if(/desktop/.test(name)) check(name+': 4 one-line rows (PC): name 15px, kg 16px, chips 12px, each row shows its total boxes next to the kg',m.n===4&&m.nameFs===15&&m.kgFs===16&&m.pillFs===12&&m.h<80&&m.boxTexts.every(x=>/^\d+ box(es)?$/.test(x)),m);
+ else check(name+': 4 cards, name 17px, kg 22px, chips 13.5px, cards compact',m.n===4&&m.nameFs===17&&m.kgFs===22&&m.pillFs===13.5&&m.h<100,m);
+if(/desktop/.test(name)) check(name+': the 3 dots sit at the right end of every row',m.dotsRight); else check(name+': 3 dots sit in the upper right corner of every card',m.dotsTop);
 check(name+': who/when text is gone from the card face; kg shown, missing kg shows a dash',m.noMeta&&m.kgTexts[0]==='5 kg'&&m.kgTexts[2]==='45.5 kg'&&m.kgTexts[3]==='– kg',m.kgTexts);
 check(name+': menus start closed, no sideways overflow',m.popHidden&&!m.sideways);
 await pg.screenshot({path:`${OUT}/${name.replace(/\W+/g,'_')}-cards.png`});
@@ -38,7 +39,7 @@ check(name+': an outside click closes the menu, the Box Count window stays',awai
 await pg.click('[data-bc-menu="B1"]');await pg.keyboard.press('Escape');await pg.waitForTimeout(150);
 check(name+': Escape closes the menu',await pg.evaluate(()=>!document.querySelector('.bc2-pop-portal')));
 // opening another closes first
-await pg.click('[data-bc-menu="B1"]');await pg.waitForTimeout(100);await pg.click('[data-bc-menu="B2"]');await pg.waitForTimeout(150);
+await pg.click('[data-bc-menu="B1"]');await pg.waitForTimeout(100);await pg.evaluate(()=>document.querySelector('[data-bc-menu="B2"]').click());await pg.waitForTimeout(150);   // (B1's open menu now lies over B2's dots in the one-column PC list, so press B2's button from the page)
 check(name+': only one menu open at a time',await pg.evaluate(()=>document.querySelectorAll('.bc2-pop-portal').length===1&&document.querySelector('.bc2-pop-portal').dataset.bcPop==='B2'));
 await pg.keyboard.press('Escape');await pg.waitForTimeout(100);
 // Edit

@@ -21,22 +21,16 @@ async function open(b,port,{w,h,touch,pages}){
  const PAGES=['dashboard','orders','customers','customercare','settings','orderinquiry'];
  // ---------------- phone ----------------
  let {pg,errs}=await open(b,port,{w:390,h:844,touch:true,pages:PAGES});
- const m=await pg.evaluate(()=>{const q=s=>document.querySelector(s);const r=e=>e&&e.getBoundingClientRect();return {bar:!!q('.gs-bar'),barTop:Math.round(r(q('.gs-bar')).top),barH:Math.round(r(q('.gs-bar')).height),heroTop:Math.round(r(q('.dash-date')).top),shortTop:Math.round(r(q('.gs-short')).top),alertTop:Math.round(r(q('.gs-alert')).top),weekTop:Math.round(r(q('.dash-week')).top),tiles:[...document.querySelectorAll('.gs-tile .gs-tile-l')].map(x=>x.textContent),alert:q('.gs-alert b')&&q('.gs-alert b').textContent,sub:q('.gs-alert-t span').textContent,docW:document.documentElement.scrollWidth,vw:innerWidth};});
- check('phone: search bar is first, 44px+ high, above the hero',m.bar&&m.barH>=44&&m.barTop<m.heroTop,m);
- check('phone: order is search -> hero -> Go to -> banner -> week card',m.heroTop<m.shortTop&&m.shortTop<m.alertTop&&m.alertTop<m.weekTop,[m.barTop,m.heroTop,m.shortTop,m.alertTop,m.weekTop]);
- check('phone: Go to tiles list this role\'s pages (no Dashboard)',m.tiles.length>=3&&!m.tiles.includes('Dashboard')&&m.tiles.includes('Customers'),m.tiles);
- check('phone: banner counts the 2 overdue open orders (the picked-up one is ignored) and 1 high priority',/^2 overdue orders$/.test(m.alert)&&/1 high priority order is waiting/.test(m.sub),[m.alert,m.sub]);
+ const m=await pg.evaluate(()=>{const q=s=>document.querySelector(s);const r=e=>e&&e.getBoundingClientRect();const vis=s=>{const e=q(s);return !!e&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0};return {search:vis('.pdm-s'),searchH:Math.round(r(q('.pdm-s')).height),heroTop:Math.round(r(q('.pdm-card')).top),stageTop:Math.round(r(q('.pdm-seg')).top),attTop:Math.round(r(q('.pdm-list')).top),goto:vis('.gs-short'),oldBar:vis('.gs-bar'),docW:document.documentElement.scrollWidth,vw:innerWidth};});
+ check('phone: round search button is 40px+ and the old search bar / Go to row are gone',m.search&&m.searchH>=40&&!m.oldBar&&!m.goto,m);
+ check('phone: order is hero -> stages -> needs attention',m.heroTop<m.stageTop&&m.stageTop<m.attTop,m);
  check('phone: no sideways scroll',m.docW<=m.vw,m);
  await pg.screenshot({path:'/tmp/claude-0/-home-user-audrey-care-ops/a7666e23-bf19-5b02-8616-3d85883f3a1e/scratchpad/home_phone.png'});
- // tile navigates
- await pg.tap('.gs-tile[data-nav="customers"]');await pg.waitForTimeout(600);
- check('phone: a Go to tile opens that page',await pg.evaluate(()=>state.page)==='customers');
- await pg.evaluate(()=>{state.page='dashboard';render();});await pg.waitForTimeout(500);
- await pg.tap('.gs-alert-b');await pg.waitForTimeout(600);
- check('phone: the banner button opens the Orders board',await pg.evaluate(()=>state.page)==='orders');
+ await pg.tap('.pdm-sec button');await pg.waitForTimeout(600);
+ check('phone: View all (Needs attention) opens the Orders board',await pg.evaluate(()=>state.page)==='orders');
  await pg.evaluate(()=>{state.page='dashboard';render();});await pg.waitForTimeout(500);
  // search
- await pg.tap('.gs-bar');await pg.waitForTimeout(700);
+ await pg.tap('.pdm-s');await pg.waitForTimeout(700);
  check('phone: tapping the bar opens the search window with the box focused',await pg.evaluate(()=>state.modal==='gsearch'&&document.activeElement&&document.activeElement.id==='gs-input'));
  check('phone: empty search shows the hint (no recent searches yet)',await pg.evaluate(()=>/Search everything/.test(document.getElementById('gs-body').textContent)));
  await pg.type('#gs-input','pitch');await pg.waitForTimeout(250);
@@ -57,7 +51,7 @@ async function open(b,port,{w,h,touch,pages}){
  await pg.press('#gs-input','Enter');await pg.waitForTimeout(700);
  check('phone: Enter opens the first result (the Star Gate order) and remembers the search',await pg.evaluate(()=>/^order:O2/.test(state.modal||'')&&JSON.parse(localStorage.getItem('audrey_recent_search')||'[]')[0]==='star'),await pg.evaluate(()=>state.modal));
  await pg.evaluate(()=>{closeModal();});await pg.waitForTimeout(400);
- await pg.tap('.gs-bar');await pg.waitForTimeout(600);
+ await pg.tap('.pdm-s');await pg.waitForTimeout(600);
  check('phone: the next time the window shows the recent search',await pg.evaluate(()=>[...document.querySelectorAll('#gs-body [data-gs-recent]')].map(x=>x.textContent.trim()).includes('star')));
  await pg.tap('[data-gs-recent="star"]');await pg.waitForTimeout(300);
  check('phone: tapping a recent search fills the box and the results',await pg.evaluate(()=>document.getElementById('gs-input').value==='star'&&/Star Gate/.test(document.getElementById('gs-body').textContent)));
@@ -65,17 +59,14 @@ async function open(b,port,{w,h,touch,pages}){
  await pg.tap('.gs-cancel');await pg.waitForTimeout(400);
  check('phone: Cancel closes the window',await pg.evaluate(()=>!state.modal));
  // customer result opens the customer window (Admin can edit)
- await pg.tap('.gs-bar');await pg.waitForTimeout(500);await pg.fill('#gs-input','raawana');await pg.waitForTimeout(250);await pg.tap('[data-gs-cust="C1"]');await pg.waitForTimeout(900);
+ await pg.tap('.pdm-s');await pg.waitForTimeout(500);await pg.fill('#gs-input','raawana');await pg.waitForTimeout(250);await pg.tap('[data-gs-cust="C1"]');await pg.waitForTimeout(900);
  check('phone: a customer result opens that customer',await pg.evaluate(()=>state.page==='customers'&&state.modal==='customer:C1'),await pg.evaluate(()=>[state.page,state.modal]));
  check('phone: no page errors',errs.length===0,errs);
  // order on the phone dashboard: search, hero, Go to, banner, KPI cards, week card
  await pg.evaluate(()=>{closeModal();state.page='dashboard';render();});await pg.waitForTimeout(1500);
- const ord=await pg.evaluate(()=>{const t=s=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().top+scrollY):null};return {bar:t('.gs-bar'),hero:t('.dash-date'),short:t('.gs-short'),alert:t('.gs-alert'),kpi:t('.dash-stat-grid'),week:t('.dash-week')};});
- check('phone: KPI cards come right after the banner and BEFORE the week list',ord.alert<ord.kpi&&ord.kpi<ord.week,ord);
- const kp=await pg.evaluate(()=>{const c=[...document.querySelectorAll('.dash-stat-card')].map(e=>{const r=e.getBoundingClientRect();return {l:Math.round(r.left),w:Math.round(r.width),h:Math.round(r.height),dir:getComputedStyle(e).flexDirection}});return {n:c.length,c,vw:innerWidth};});
- check('phone: 4 KPI cards as a 2 x 2 grid of vertical tiles',kp.n===4&&kp.c[0].l===kp.c[2].l&&kp.c[1].l>kp.c[0].l&&kp.c.every(x=>x.dir==='column'&&x.w>150),kp);
  const ico=await pg.evaluate(()=>{const g=s=>{const e=document.querySelector(s);const r=e&&e.getBoundingClientRect();return r?[Math.round(r.width),Math.round(r.height)]:null};return {avatar:g('.header-menu-toggle'),bell:g('.topbar-bell-btn svg'),tile:g('.gs-tile-i'),tab:g('.mobile-tab svg'),h1:parseFloat(getComputedStyle(document.querySelector('.ios-lt h1')).fontSize)};});
- check('phone: icon sizes are consistent (avatar 36, bell 25, Go to tile 50, tab icon 24)',ico.avatar[0]===36&&ico.bell[0]===25&&ico.tile[0]===50&&ico.tab[0]===24,ico);
+ check('phone: icon sizes are consistent (avatar 36, bell 25, tab icon 22)',ico.avatar[0]===36&&ico.bell[0]===25&&ico.tab[0]===22,ico);
+ await pg.evaluate(()=>{state.page='orders';render();});await pg.waitForTimeout(700);
  const hdr=await pg.evaluate(()=>{const t=document.querySelector('.ios-lt h1').getBoundingClientRect(),a=document.querySelector('.header-menu-toggle').getBoundingClientRect();return {titleMid:Math.round(t.top+t.height/2),avatarMid:Math.round(a.top+a.height/2)};});
  check('phone: the large title and the avatar / bell are on the SAME row',Math.abs(hdr.titleMid-hdr.avatarMid)<=6,hdr);
  // Sections page = 3 small tiles per row, hubs = 2 slim cards per row (owner, 2026-12-10: small, so the page needs little scrolling)
@@ -88,10 +79,7 @@ async function open(b,port,{w,h,touch,pages}){
  await pg.evaluate(()=>{state.page='dashboard';render();});await pg.waitForTimeout(700);
  // role without orders: no banner
  await pg.evaluate((p)=>{state.userRoles[0].pages=p;closeModal();state.page='dashboard';render();},['dashboard','customers']);await pg.waitForTimeout(500);
- check('phone: a role without Orders gets no banner and no order results',await pg.evaluate(()=>!document.querySelector('.gs-alert')&&gsResults('pitch').orders.length===0));
- // a role with MANY pages: the Go to row scrolls inside itself, the page does not get wider
- await pg.evaluate((p)=>{state.userRoles[0].pages=p;state.page='dashboard';render();},['dashboard','orders','customercare','customers','suppliers','itemlist','blendingdept','staff','gmp','chat','settings','rnd']);await pg.waitForTimeout(1700);
- check('phone: 10+ tiles do not widen the page; the row scrolls inside itself',await pg.evaluate(()=>{const r=document.querySelector('.gs-short-row');return document.documentElement.scrollWidth<=innerWidth&&r.scrollWidth>r.clientWidth&&document.querySelector('.dash-top').getBoundingClientRect().width<=innerWidth;}));
+ check('phone: a role without Orders gets no Needs attention list and no order results',await pg.evaluate(()=>!document.querySelector('.pdm-list')&&gsResults('pitch').orders.length===0));
  const sbs=await pg.evaluate(()=>{const e=document.querySelector('.sidebar');return e?getComputedStyle(e).boxShadow:'none';});
  check('phone: the closed side menu casts no shadow onto the screen edge',sbs==='none',sbs);
  // shadows

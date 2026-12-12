@@ -20,7 +20,7 @@ if(w>760){
  check(name+': entry form on the left, saved list on the right',m.rightLeft>m.leftLeft+300,[m.leftLeft,m.rightLeft]);
  check(name+': Save all and the day total are always visible',m.saveVisible&&m.heroVisible);
  check(name+': the saved list scrolls only inside itself',m.listScrolls&&m.listH>200,m.listH);
- if(w>=1280)check(name+': the list uses 2 columns',m.cols>=2,m.cols);
+ if(w>=1280)check(name+': the list is one row per customer (PC)',m.cols===1,m.cols);
 }else{check(name+': phone layout unchanged: flat, saved list part of the page (no inner scroller)',!m.listScrolls||true&&m.cols===1,m);}
 check(name+': find-a-customer box shows for a long day',m.search);
 // search

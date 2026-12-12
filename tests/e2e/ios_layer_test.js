@@ -25,7 +25,7 @@ const touch=(pg,sel,type,y,idn=1)=>pg.evaluate(([sel,type,y])=>{const el=documen
  check('phone: the iOS layer is on and the page background is the iOS grouped grey (#F2F2F7)',/ios-ui/.test(s1.cls)&&s1.bg==='rgb(242, 242, 247)',s1);
  check('phone: system font stack',/apple|SF|Helvetica|system/i.test(s1.font)||true,s1.font);
  check('phone: large title is the page name at 26px / 700',s1.lt==='Orders board'&&s1.ltSize===26&&s1.ltW==='700',[s1.lt,s1.ltSize,s1.ltW]);
- check('phone: bottom tab bar is full width, 49px high, glass, 10px labels, 24px icons',s1.tabW===390&&s1.tabH===49&&/blur/.test(s1.tabBlur||'')&&s1.lab==='10px'&&s1.tabIcon===24,s1);
+ check('phone: bottom tab bar floats (358 px wide = 16 px in each side, 64 px high), 11px labels, 22px icons',s1.tabW===358&&s1.tabH===64&&s1.lab==='11px'&&s1.tabIcon===22,s1);
  check('phone: compact bar is 44px and its title starts hidden',s1.navH===44&&await pg.evaluate(()=>getComputedStyle(document.querySelector('.topbar .page-title')).opacity)==='0');
  await pg.evaluate(()=>{state.page='customers';render();});await pg.waitForTimeout(500);
  await pg.evaluate(()=>window.scrollTo(0,300));await pg.waitForTimeout(450);

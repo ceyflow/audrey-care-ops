@@ -21,7 +21,7 @@ for(const rm of ['no-preference','reduce']){
  const early=await pg.evaluate(()=>{const w=document.querySelector('.nw-win'),r=w.getBoundingClientRect();return {w:Math.round(r.width),cls:w.className,origin:w.style.transformOrigin,fab:(()=>{const f=document.getElementById('btn-notes-fab-toggle').getBoundingClientRect();return [Math.round(f.left+f.width/2),Math.round(f.top+f.height/2)]})(),box:[Math.round(r.left),Math.round(r.top)]}});
  if(rm==='no-preference'){
   check('open: the window starts SMALL near the bell (zoom from the bell)',early.w<700&&/nw-in/.test(early.cls),early);
-  await pg.waitForTimeout(1400);
+  await pg.waitForTimeout(1900);   // the helper classes are removed at about 1.5 s: 1.4 s was a coin flip
   const end=await pg.evaluate(()=>{const w=document.querySelector('.nw-win'),r=w.getBoundingClientRect();return {w:Math.round(r.width),cls:w.className,cc:document.querySelectorAll('.nw-cc').length,an:window.__an.join(',')}});
   check('open: it ends at full size, helper classes are cleaned up, animations ran',end.w>1100&&!/nw-in/.test(end.cls)&&end.cc===0&&/s:nw-zoom-in/.test(end.an)&&/e:nw-zoom-in/.test(end.an),end);
   // redraw must not replay

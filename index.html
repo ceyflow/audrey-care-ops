@@ -6211,6 +6211,22 @@ async function kvGetRaw(key){
   if(error){ console.error('kvGet '+key, error); return null; }
   return data ? data.value : null;
 }
+// A read that can tell a FAILED request apart from "no row". kvGetRaw() above answers null for both, which is fine for screens that only draw what they get, but it made a failed read look like
+// "this list was never saved" (owner, 2026-12-17: the attendance sheet lost 215 records). { ok:false } = the request failed; { ok:true, exists:false } = no row is visible to this sign-in.
+async function kvGetChecked(key){
+  const { data, error } = await supabaseClient.from('app_data').select('value').eq('key', key).maybeSingle();
+  if(error){ console.error('kvGet '+key, error); return { ok:false, error }; }
+  return { ok:true, exists: !!data && data.value != null, value: data ? data.value : null };
+}
+// Creates a row ONLY when none exists (INSERT ... ON CONFLICT DO NOTHING): it can never overwrite a real row, even one this sign-in cannot see. Every "seed an empty list" write uses this, never kvSet.
+async function kvSeedIfAbsent(key, value){
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session) return false;
+    const { error } = await supabaseClient.from('app_data').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key', ignoreDuplicates: true });
+    return !error;
+  }catch(e){ return false; }
+}
 // Does the archive row exist and can this sign-in read it? (a few bytes: only the key comes back). No row / no access = the split stays OFF and every save writes everything into `orders`, as before.
 async function ordersArchiveProbe(){
   try{
@@ -6447,8 +6463,29 @@ function reconcileRecordArray(key, serverArr){
   });
   return merged;
 }
+// Returned by mergeBeforeSave when there is nothing real to write; _saveOnce / _saveOnceQuietly then skip the write.
+const NOTHING_TO_SAVE = { nothingToSave: true };
 async function mergeBeforeSave(key){
+  // RULE (owner, 2026-12-17: "the attendance sheet lost 215 records ... don't ever let this happen again"): a device must never write a shared list it has not READ.
+  // A DEFERRED list that has not loaded here yet is loaded first (unsaved records made before that are kept, see _loadOneDeferred); if the read fails the save is refused
+  // (callers retry and show "Could not save") instead of replacing the shared list with whatever this device happens to hold, e.g. the one check-in it just made.
+  if(DEFERRED_KEYS.includes(key) && !state._deferredLoaded[key]){
+    await ensureDeferredKeysLoaded([key], { noRetry:true });
+    if(!state._deferredLoaded[key]) throw new Error(`mergeBeforeSave(${key}): this list could not be read on this device — refusing to overwrite the shared list`);
+  }
   const local = state[key];
+  // An EMPTY list cannot be diffed (isMergeableRecordArray needs 1+ records), so it used to be written exactly as it was: a wipe whenever this device simply had nothing (a failed or blocked read).
+  if(Array.isArray(local) && local.length===0){
+    const base = _syncBaseline[key];
+    if(!Array.isArray(base) || base.length===0){ await kvSeedIfAbsent(key, []); return NOTHING_TO_SAVE; }   // nothing was ever here and nothing was added: create the row if it is missing, never overwrite it
+    if(isMergeableRecordArray(base)){
+      // The person deleted every record this device knew. Keep what other people added meanwhile, and never write blind.
+      const serverNow = await kvGet(key);
+      if(!Array.isArray(serverNow)) throw new Error(`mergeBeforeSave(${key}): could not confirm the server's current contents — refusing to overwrite a shared list blind`);
+      const known = new Set(base.map(r=>r.id));
+      return serverNow.filter(r=>r && typeof r==='object' && 'id' in r && !known.has(r.id));
+    }
+  }
   if(!isMergeableRecordArray(local)) return local;
   if(!Array.isArray(_syncBaseline[key])) return local; // no baseline yet to diff against — save as-is
   // A fresh fetch here that comes back not-an-array is indistinguishable, from this one request,
@@ -9714,42 +9751,59 @@ async function refreshAppData(knownAuthenticated){
 // save()'s merge-before-write logic works correctly the first time this page's own form saves —
 // by the time any UI that could trigger a save on this key has rendered, this has already run.
 // Returns true if it actually fetched anything (caller re-renders only when that's the case).
-async function ensureDeferredKeysLoaded(keys){
-  const toFetch = (keys||[]).filter(k => !state._deferredLoaded[k]);
-  if(!toFetch.length) return false;
-  const results = await Promise.all(toFetch.map(k => kvGet(k).catch(()=>undefined)));
-  // A `null` result (vs. a real, possibly-empty, array) means this key has never been saved by
-  // anyone — true first-time-ever state, not "someone deleted all the rows". Only that case gets
-  // the starter rows below; an intentional empty list stays empty.
-  const neverSaved = new Set();
-  toFetch.forEach((k,i) => {
-    if(results[i] == null) neverSaved.add(k);
-    state[k] = results[i] != null ? results[i] : _syncedKeyDefault(k);
-    state._deferredLoaded[k] = true;
-    snapshotBaseline(k);
-  });
-  if(neverSaved.has('gmpPestPoints') && state.gmpPestPoints.length===0){
-    state.gmpPestPoints = GMP_DEFAULT_PEST_POINTS.map(name=>({id:uid('PESTPT'), name}));
-    save('gmpPestPoints').catch(()=>{});
+// Loads DEFERRED lists (read when their page opens, not at sign-in). SAFETY (owner, 2026-12-17: the attendance sheet lost 215 records): a read that FAILS, or that comes back empty
+// because this sign-in lapsed, is NOT the same as "this list was never saved". The old code treated both as "never saved": it set the list to [], called it loaded and then SAVED that empty
+// list over the real one. Now: a failed read leaves the list NOT loaded (nothing is touched, the load is retried a few times by itself, and a save of that list is refused until it has
+// loaded); "no row" is asked twice (after refreshing the sign-in heartbeat) before it is believed; and a really missing row is created INSERT-ONLY (kvSeedIfAbsent), which can never overwrite.
+const DEFERRED_RETRY_MS = [2000, 5000, 15000, 30000, 60000];
+const _deferredRetryN = {};
+const _deferredInflight = {};
+function scheduleDeferredRetry(k){
+  const n = _deferredRetryN[k] || 0;
+  if(n >= DEFERRED_RETRY_MS.length || state._deferredLoaded[k]) return;
+  _deferredRetryN[k] = n + 1;
+  setTimeout(()=>{
+    if(state._deferredLoaded[k]) return;
+    ensureDeferredKeysLoaded([k]).then(fetched => { if(fetched) render(); }).catch(()=>{});
+  }, DEFERRED_RETRY_MS[n]);
+}
+async function _loadOneDeferred(k, opts){
+  let r;
+  try{ r = await kvGetChecked(k); }catch(e){ r = { ok:false, error:e }; }
+  if(r.ok && !r.exists){
+    // No row visible. A real first-time list, OR a row hidden because this sign-in lapsed (the database answers an empty result, not an error). Refresh the heartbeat and look once more.
+    try{ _lastServerPingAt = 0; await pingServerLastSeen(); r = await kvGetChecked(k); }catch(e){ r = { ok:false, error:e }; }
   }
-  if(neverSaved.has('gmpCalibrationInstruments') && state.gmpCalibrationInstruments.length===0){
-    state.gmpCalibrationInstruments = GMP_DEFAULT_CALIBRATION_INSTRUMENTS.map(x=>({id:uid('CALINST'), serialNo:'', idCode:'', lastCalibrated:'', nextCalibration:'', nextSubmission:'', ...x}));
-    save('gmpCalibrationInstruments').catch(()=>{});
+  if(!r.ok){
+    console.warn('deferred load of '+k+' failed; leaving it unloaded (nothing is saved over it)');
+    if(!(opts && opts.noRetry)) scheduleDeferredRetry(k);
+    return false;
   }
-  // Every other never-saved key gets its empty default persisted right away rather than left to
-  // sit only in memory. Without this, the row for that key doesn't exist in app_data at all yet —
-  // so the FIRST real write anyone makes to it (the moment its local array goes from empty to
-  // non-empty) hits mergeBeforeSave's merge-safety check, which re-fetches the server copy to
-  // diff against, gets back `null` (no row), can't tell that apart from "RLS silently blocked the
-  // read", and refuses to save rather than risk clobbering a shared list it can't see — a
-  // permanent "Could not save X" for literally everyone until some write (any role) seeds the row.
-  // Confirmed concretely: boxCounts and attendanceEditRequests both had zero rows in the database
-  // despite their role_data_access grants being correct, which is exactly this gap, not a
-  // permissions problem. Seeding on the very first load here (by whoever opens the page first,
-  // any role) closes it before a real user ever hits it.
-  const giveStarterData = new Set(['gmpPestPoints','gmpCalibrationInstruments']);
-  neverSaved.forEach(k=>{ if(!giveStarterData.has(k)) save(k).catch(()=>{}); });
+  const neverSaved = !r.exists;
+  let base = r.exists ? r.value : _syncedKeyDefault(k);
+  if(neverSaved && k==='gmpPestPoints') base = GMP_DEFAULT_PEST_POINTS.map(name=>({id:uid('PESTPT'), name}));
+  if(neverSaved && k==='gmpCalibrationInstruments') base = GMP_DEFAULT_CALIBRATION_INSTRUMENTS.map(x=>({id:uid('CALINST'), serialNo:'', idCode:'', lastCalibrated:'', nextCalibration:'', nextSubmission:'', ...x}));
+  // Records this device already made BEFORE the list finished loading (a check-in or approval that landed first) are kept on top of what the server holds. Only when this device had never
+  // loaded the list: after a refresh the old copy is replaced as before (a record deleted elsewhere must not come back).
+  let next = base;
+  if(!Array.isArray(_syncBaseline[k]) && Array.isArray(base) && Array.isArray(state[k]) && state[k].length){
+    const have = new Set(base.map(x=>x && x.id));
+    const extra = state[k].filter(x=>x && typeof x==='object' && 'id' in x && !have.has(x.id));
+    if(extra.length) next = [...extra, ...base];
+  }
+  state[k] = base; snapshotBaseline(k); state[k] = next;   // the baseline is exactly what the server holds
+  state._deferredLoaded[k] = true;
+  _deferredRetryN[k] = 0;
+  // A list nobody ever saved gets its row at once, so the very first real write has something to merge against. INSERT-ONLY: it can never replace an existing row.
+  if(neverSaved) kvSeedIfAbsent(k, base).catch(()=>{});
   return true;
+}
+async function ensureDeferredKeysLoaded(keys, opts){
+  const need = (keys||[]).filter(k => !state._deferredLoaded[k]);
+  if(!need.length) return false;
+  // One load per list at a time: a save that needs the list and the page that opened it must not both load it and replace each other's result.
+  const results = await Promise.all(need.map(k => _deferredInflight[k] || (_deferredInflight[k] = _loadOneDeferred(k, opts).finally(()=>{ delete _deferredInflight[k]; }))));
+  return results.some(Boolean);
 }
 async function loadAll(){
   if(!BACKEND_CONFIGURED){ state.loaded = true; state.backendMissing = true; render(); return; }
@@ -10457,6 +10511,7 @@ async function _saveOnce(key){
       // most of the time (throttled to once per 60s server-side already).
       await pingServerLastSeen();
       const merged = await mergeBeforeSave(key);
+      if(merged === NOTHING_TO_SAVE) return true;
       // What THIS save sends, and what the screen looked like when it was sent. Edits made WHILE the save is on its way (quick clicks on the cleaning grid, a second tick, a fast second edit) must
       // not be lost: the old code re-snapshotted the baseline from the live state after the save, so a mark added mid-flight looked "already saved" to the NEXT save, which then wrote the server copy
       // without it and put the screen back to match (owner, 2026-12-05: "the app drops marks when I click too fast").
@@ -10503,6 +10558,7 @@ async function _saveOnceQuietly(key){
       // Same last_seen-freshness preflight as _saveOnce above, same reason.
       await pingServerLastSeen();
       const merged = await mergeBeforeSave(key);
+      if(merged === NOTHING_TO_SAVE) return true;
       const ok = await kvSet(key, merged);
       if(ok){
         state[key] = merged; snapshotBaseline(key);

@@ -7610,7 +7610,7 @@ function activeOrders(){ return state.orders.filter(o=>!o.archived); }
 // name-normalized lookup for "which salesperson owns this order", used by the Order Drawer's
 // hero chip and by the Ongoing orders view's own-orders filter, so both always agree.
 function orderSalesmanFor(o){
-  const c = state.customers.find(c=>c.name.trim().toLowerCase()===(o.customer||'').trim().toLowerCase());
+  const c = state.customers.find(c=>String(c.name||'').trim().toLowerCase()===(o.customer||'').trim().toLowerCase());
   return c && c.salesman;
 }
 // Employer code (User account setup) and Sales person (Customers) are meant to be the same short
@@ -13930,7 +13930,7 @@ function renderItemListPage(){
   const nameF = (state.filters.itemSearch||'').toLowerCase();
   const categoryF = (state.filters.itemCategoryFilter||'').toLowerCase();
   const rows = state.inventoryItems.filter(i => {
-    if(nameF && !i.name.toLowerCase().includes(nameF)) return false;
+    if(nameF && !String(i.name||'').toLowerCase().includes(nameF)) return false;
     if(categoryF && !(i.category||'').toLowerCase().includes(categoryF)) return false;
     return true;
   });
@@ -24106,7 +24106,7 @@ function renderOrderInquiryPage(){
   // customerFormModal. Indexed once per render rather than a per-row .find() over state.customers.
   // Built before the search filter below since the salesman filter needs it too.
   const salesmanByCustomerName = {};
-  state.customers.forEach(c=>{ if(c.salesman) salesmanByCustomerName[c.name.trim().toLowerCase()] = c.salesman; });
+  state.customers.forEach(c=>{ if(c.salesman) salesmanByCustomerName[String(c.name||'').trim().toLowerCase()] = c.salesman; });
   const allSalesmen = [...new Set(state.customers.map(c=>c.salesman).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const anyFilter = !!(q||orderNoF||salesmanF||deliveryStatusF||dateFrom||dateTo);
   // With years of history, archivedOrders() can hold thousands of rows — rendering all of them
@@ -25282,7 +25282,7 @@ function renderCustomersPage(){
   const allSalesmen = [...new Set(state.customers.map(c=>c.salesman).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const allTypes = [...new Set(state.customers.map(c=>c.type).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const rows = state.customers.filter(c => {
-    if(nameF && !c.name.toLowerCase().includes(nameF)) return false;
+    if(nameF && !String(c.name||'').toLowerCase().includes(nameF)) return false;
     if(phoneF && !(c.phone||'').toLowerCase().includes(phoneF)) return false;
     if(salesmanF && c.salesman!==salesmanF) return false;
     if(typeF && c.type!==typeF) return false;
@@ -25375,7 +25375,7 @@ function renderSuppliersPage(){
   const vendorIdF = (state.filters.supplierVendorIdFilter||'').toLowerCase();
   const statusF = state.filters.supplierStatus||'';
   const rows = state.suppliers.filter(s => {
-    if(nameF && !s.name.toLowerCase().includes(nameF)) return false;
+    if(nameF && !String(s.name||'').toLowerCase().includes(nameF)) return false;
     if(vendorIdF && !(s.vendorId||'').toLowerCase().includes(vendorIdF)) return false;
     if(statusF && s.status!==statusF) return false;
     return true;
@@ -29870,7 +29870,7 @@ function updateSheetBatchKg(input){
   const r = state._recipeDraft && byId(state.recipes, state._recipeDraft.id); if(!r) return;
   state._recipeDraft.sheetKg = input.value;
   const kg = parseFloat(input.value)||0;
-  r.materials.forEach(m=>{ const td = document.querySelector('.sheet-amt[data-mat-id="'+m.id+'"]'); if(td) td.textContent = recipeMaterialAmount(m.percent, kg).toFixed(3); });
+  (r.materials||[]).forEach(m=>{ const td = document.querySelector('.sheet-amt[data-mat-id="'+m.id+'"]'); if(td) td.textContent = recipeMaterialAmount(m.percent, kg).toFixed(3); });
   const tot = document.getElementById('sheet-total-amt'); if(tot) tot.textContent = recipeMaterialAmount(recipeMaterialsTotalPercent(r.materials), kg).toFixed(3);
   // the raw materials inside each production step follow the typed size too (kg, never percentages)
   document.querySelectorAll('#batchsheet-page .bs-qty[data-pct]').forEach(td=>{ td.textContent = phraseQtyText(parseFloat(td.dataset.pct)||0, kg); });
@@ -29879,7 +29879,7 @@ function buildRecipeDraft(id){
   const r = id ? byId(state.recipes, id) : null;
   return r
     ? {id:r.id, name:r.name, description:r.description||'', batchSizeKg:r.batchSizeKg||'', standardPH:r.standardPH||'', combineNote:r.combineNote||'',
-       materials: (r.materials||[]).map(m=>({...m})), steps: r.steps.map(s=>({...s}))}
+       materials: (r.materials||[]).map(m=>({...m})), steps: (r.steps||[]).map(s=>({...s}))}
     : {id:null, name:'', description:'', batchSizeKg:'', standardPH:'', combineNote:'', materials:[newMaterialDraft()], steps:[newStepDraft()]};
 }
 function openRecipeModal(id){
@@ -30176,7 +30176,7 @@ function deleteRecipe(id){
 async function startBatch(recipeId, extra){
   const r = byId(state.recipes, recipeId); if(!r) return false;
   if(!canStartBatchRun()){ showToast('You do not have permission to start a batch'); return false; }
-  if(!r.steps.length){ showToast('Add at least one production step to this recipe (Batch sheet) before starting a batch'); return false; }
+  if(!(r.steps||[]).length){ showToast('Add at least one production step to this recipe (Batch sheet) before starting a batch'); return false; }
   extra = extra || {};
   const machine = extra.machine !== undefined ? extra.machine : (r.machine||'');   // a batch started together with another one may run on a free machine without changing the sheet's own choice
   if(batchSlotBusy(machine)){ showToast(batchBusyMessage(machine)); return false; }
@@ -30194,7 +30194,7 @@ async function startBatch(recipeId, extra){
     // the next batch's starting "Initial Water pH Level"). Clone it the same way
     // finishBatchIntoBlendingBoard already does for its own snapshot.
     materials: (r.materials||[]).map(m=>({...m})),   // the sheet's raw materials as they were when the batch started (shown on the big screen)
-    steps: r.steps.map(copyRunStep), currentStep: 0,
+    steps: (r.steps||[]).map(copyRunStep), currentStep: 0,
     status: 'running', timer: null,   // no automatic countdown: the big screen's Timer button starts one by hand (see batchTimerOf)
     startedAt: new Date().toISOString(), startedBy: state.session.name
   };
@@ -30544,7 +30544,7 @@ function renderRecipeLibraryPage(){
   ${state.recipes.length===0 ? `<div class="empty-state">No recipes yet. ${state.session && roleCan(state.session.role,'costing_create_recipe')?'Create one to start guiding the blending team through a batch.':''}</div>` : `
   <div class="recipe-grid">
     ${state.recipes.map(r=>{
-      const totalMin = r.steps.reduce((sum,s)=>sum+(s.type!=='preparation' ? (s.waitMinutes||0) : 0),0);
+      const totalMin = (r.steps||[]).reduce((sum,s)=>sum+(s.type!=='preparation' ? (s.waitMinutes||0) : 0),0);
       const matCount = (r.materials||[]).length;
       const totalPct = recipeMaterialsTotalPercent(r.materials);
       const menuOpen = state._recipeMenuOpen===r.id;
@@ -30567,7 +30567,7 @@ function renderRecipeLibraryPage(){
         ${r.machine ? `<div>${machineChipHtml(r.machine)}</div>` : ''}
         ${r.description ? `<div class="rc-meta">${esc(r.description)}</div>` : ''}
         ${matCount ? `<div class="rc-meta">${matCount} raw material${matCount===1?'':'s'} · ${totalPct.toFixed(1)}%${r.batchSizeKg?(' · ref. '+r.batchSizeKg+'kg batch'):''}</div>` : ''}
-        <div class="rc-meta">${r.steps.length} step${r.steps.length===1?'':'s'}${' · ~'+totalMin+' min total'}${r.standardPH?(' · pH '+esc(r.standardPH)):''}</div>
+        <div class="rc-meta">${(r.steps||[]).length} step${(r.steps||[]).length===1?'':'s'}${' · ~'+totalMin+' min total'}${r.standardPH?(' · pH '+esc(r.standardPH)):''}</div>
       </div>`;
     }).join('')}
   </div>`}
@@ -31870,7 +31870,7 @@ function recipeBatchSheetInner(recipeId, asPage){
         <table class="bsmc-table">
           <thead><tr><th>No</th><th>Raw material</th><th>Percentage</th><th>Amount needed</th></tr></thead>
           <tbody>
-            ${r.materials.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.name)}</td><td>${m.percent.toFixed(3)}</td><td class="sheet-amt" data-mat-id="${m.id}">${recipeMaterialAmount(m.percent, batchSizeKg).toFixed(3)}</td></tr>`).join('')}
+            ${(r.materials||[]).map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.name)}</td><td>${(Number(m.percent)||0).toFixed(3)}</td><td class="sheet-amt" data-mat-id="${m.id}">${recipeMaterialAmount(m.percent, batchSizeKg).toFixed(3)}</td></tr>`).join('')}
             <tr class="bsmc-total"><td></td><td>Total</td><td>${totalPct.toFixed(3)}</td><td id="sheet-total-amt">${totalAmt.toFixed(3)}</td></tr>
           </tbody>
         </table>
@@ -34720,12 +34720,12 @@ function staffFormModal(id){
 // (background, width) can't be controlled via CSS and renders using OS/browser theming.
 function attachCustomerAutocomplete(input, suggestionsEl, applyMatch){
   if(!input || !suggestionsEl) return;
-  const matchByName = name => state.customers.find(cu=>cu.name.trim().toLowerCase()===name.trim().toLowerCase());
+  const matchByName = name => state.customers.find(cu=>String(cu.name||'').trim().toLowerCase()===name.trim().toLowerCase());
   const hide = ()=>{ suggestionsEl.style.display='none'; suggestionsEl.innerHTML=''; };
   const show = ()=>{
     const typed = input.value.trim().toLowerCase();
     if(!typed){ hide(); return; }
-    const matches = state.customers.filter(cu=>cu.name.toLowerCase().includes(typed)).slice(0,8);
+    const matches = state.customers.filter(cu=>String(cu.name||'').toLowerCase().includes(typed)).slice(0,8);
     if(matches.length===0){ hide(); return; }
     suggestionsEl.innerHTML = matches.map(cu=>`<div class="ac-item" data-name="${escAttr(cu.name)}">${esc(cu.name)}</div>`).join('');
     suggestionsEl.style.display='block';

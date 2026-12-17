@@ -18079,7 +18079,16 @@ function renderMyAttendancePage(){
   const entries = (state.tempAttendance||[]).filter(a=>a.staffName===myName && (a.date||'').slice(0,7)===ym);
   const byDate = {};
   entries.forEach(a=>{ (byDate[a.date] = byDate[a.date]||[]).push(a); });
-  const dates = Object.keys(byDate).sort((a,b)=>new Date(b)-new Date(a));
+  // EVERY day of the month up to today is listed (owner, 2026-12-17: a day with no check-in could not
+  // be requested because only days with a record showed). Newest first; a future day is never listed.
+  const todayIso = todayStr();
+  const lastDay = monthLastDay(y, m);
+  const dates = [];
+  for(let dd = Number(lastDay.slice(8,10)); dd >= 1; dd--){
+    const iso = ym+'-'+String(dd).padStart(2,'0');
+    if(iso <= todayIso || byDate[iso]) dates.push(iso);
+  }
+  const pendingDates = new Set((state.attendanceEditRequests||[]).filter(r=>r.staffName===myName && r.status==='pending').map(r=>r.date));
   const thisYear = new Date().getFullYear();
   const years = [thisYear-2, thisYear-1, thisYear];
   return `
@@ -18101,12 +18110,14 @@ function renderMyAttendancePage(){
         <button type="button" data-my-att-month="${i+1}" style="flex:none;border:none;background:none;cursor:pointer;font-weight:700;font-size:13px;padding:4px 2px;white-space:nowrap;${i+1===m?'color:#F2994A;':'color:var(--ink);'}">${label}</button>`).join('')}
       </div>
     </div>
-    ${dates.length===0 ? `<div class="empty-state" style="padding:20px;">No attendance recorded for ${fmtMonthLabel(ym)}.</div>` : dates.map(d=>{
-      const inE = byDate[d].find(a=>a.type==='in'), outE = byDate[d].find(a=>a.type==='out');
+    ${dates.length===0 ? `<div class="empty-state" style="padding:20px;">No days to show for ${fmtMonthLabel(ym)} yet.</div>` : dates.map(d=>{
+      const dayRows = byDate[d] || [];
+      const inE = dayRows.find(a=>a.type==='in'), outE = dayRows.find(a=>a.type==='out');
       return `
       <div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:12px;">
         ${myAttDayBadge(d)}
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+          ${pendingDates.has(d) ? '<div class="my-att-pending" style="font-size:11px;font-weight:700;color:#B45309;background:#FEF3C7;border-radius:999px;padding:1px 8px;align-self:flex-start;">Request pending</div>' : ''}
           <div style="display:flex;align-items:center;gap:6px;color:var(--s-received);font-weight:700;font-size:13px;">${myAttInIcon()}${inE?fmtTimeOnly(inE.at):'<span class="hint" style="font-weight:400;">—</span>'}</div>
           <div style="display:flex;align-items:center;gap:6px;color:var(--s-blending);font-weight:700;font-size:13px;">${myAttOutIcon()}${outE?fmtTimeOnly(outE.at):'<span class="hint" style="font-weight:400;">—</span>'}</div>
         </div>
@@ -18190,7 +18201,7 @@ function editAttendanceModal(date){
         <div style="display:flex;gap:10px;margin-top:10px;">
           <div class="field" style="flex:1;min-width:0;">
             <label>Out Date</label>
-            <input type="date" name="outDate" value="${esc(outE?outE.at.slice(0,10):'')}">
+            <input type="date" name="outDate" value="${esc(outE?outE.at.slice(0,10):date)}">
           </div>
           <div class="field" style="flex:1;min-width:0;">
             <label>Out Time</label>

@@ -8365,25 +8365,36 @@ function isPhotoExpired(uploadedAt){
 // feature existed still have plain URL strings — both are handled everywhere c.photos is read.
 function complaintPhotoUrl(p){ return typeof p==='string' ? p : p.url; }
 
-// Deletes any order/complaint photo uploaded more than PHOTO_EXPIRY_DAYS ago, both from Storage
-// and from the record referencing it. Legacy complaint photos (plain strings, no uploadedAt) are
-// left alone since we don't know their real age. Returns which collections changed, so the
-// caller knows what to save.
+// Deletes an order/complaint photo some time after the record is DONE with (both from Storage and
+// from the record referencing it) — never while it's still open. Before 2026-12-18 this counted
+// PHOTO_EXPIRY_DAYS from the UPLOAD date regardless of the record's own state, so a complaint that
+// stayed open past a week lost its evidence photos while people were still actively working it,
+// and an order that took a while to reach the last stage could already have its photo gone by the
+// time it archived into Order Inquiry (confirmed live, 2026-12-18: every complaint's photos were
+// gone and the complaint-photos Storage bucket was empty; most archived orders had none either).
+// Owner, 2026-12-18: "Keep complaint photos until the complaint is closed" — orders get the same
+// treatment (kept until picked up / completed), and the clock for both now starts at THAT closing
+// moment (closedAt / completedAt), not at upload, so there is always a real window to retrieve a
+// photo after the record is done, however old the upload itself was. Legacy complaint photos
+// (plain strings, no uploadedAt) are left alone since we don't know their real age. Returns which
+// collections changed, so the caller knows what to save. ARCHIVED orders are never revisited here
+// (the sweep only looks at state.orders, which no longer holds them once archived) — on purpose,
+// so a photo that made it to Order Inquiry stays there and this never has to load the archive.
 async function sweepExpiredPhotos(){
   if(!BACKEND_CONFIGURED) return {orders:false, complaints:false};
   let ordersChanged = false, complaintsChanged = false;
   for(const o of state.orders){
-    if(o.photo && isPhotoExpired(o.photoUploadedAt)){
+    if(o.photo && o.completedAt && isPhotoExpired(o.completedAt)){
       const path = storagePathFromUrl(o.photo, ORDER_PHOTOS_BUCKET);
       if(path){ try{ await supabaseClient.storage.from(ORDER_PHOTOS_BUCKET).remove([path]); }catch(e){ console.error('expired order photo delete failed', e); } }
       o.photo = null; o.photoUploadedAt = null; ordersChanged = true;
     }
   }
   for(const c of state.complaints){
-    if(!Array.isArray(c.photos) || !c.photos.length) continue;
+    if(!Array.isArray(c.photos) || !c.photos.length || !c.closedAt) continue;
     const keep = [];
     for(const p of c.photos){
-      if(typeof p!=='string' && isPhotoExpired(p.uploadedAt)){
+      if(typeof p!=='string' && isPhotoExpired(c.closedAt)){
         const path = storagePathFromUrl(p.url, COMPLAINT_PHOTOS_BUCKET);
         if(path){ try{ await supabaseClient.storage.from(COMPLAINT_PHOTOS_BUCKET).remove([path]); }catch(e){ console.error('expired complaint photo delete failed', e); } }
         complaintsChanged = true;

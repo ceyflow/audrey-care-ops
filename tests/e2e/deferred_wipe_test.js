@@ -8,7 +8,7 @@
 //      finished loading (the Attendance pages never wait for it) replaced the whole shared list with that one record.
 //   3. An EMPTY local list is not "mergeable", so it was written as it is too.
 // The real load / save / merge / kvSet code runs here against an in-memory app_data table (Supabase stubbed, nothing leaves the test).
-// Run it against an older copy of index.html as well: `node deferred_wipe_test.js <folder with that index.html and assets/>`; the old build fails.
+// Run it against an older copy of index.html as well: `node deferred_wipe_test.js <folder with that index.html and assets/>`; the build of 2026-12-13 fails 12 checks, the build of 2026-12-17 (first fix) still fails C1, C2 and A4.
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.argv[2] || path.resolve(__dirname, '..', '..');
 const server = http.createServer((q, r) => {
@@ -173,7 +173,8 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
     await pg.evaluate(async () => { await ensureDeferredKeysLoaded(['tempAttendance']); });
     let st = await pg.evaluate(() => ({ loaded: !!state._deferredLoaded.tempAttendance, n: (state.tempAttendance || []).length }));
     check('F1 first try fails: not loaded, the shared list untouched', !st.loaded && (await table(pg)).att.length === 215, st);
-    await pg.waitForTimeout(9000);
+    // the page retries by itself (about every 8 s); wait for it, up to 40 s
+    for (let i = 0; i < 40 && !(await pg.evaluate(() => !!state._deferredLoaded.tempAttendance)); i++) await pg.waitForTimeout(1000);
     st = await pg.evaluate(() => ({ loaded: !!state._deferredLoaded.tempAttendance, n: (state.tempAttendance || []).length }));
     check('F2 it retried by itself and now shows all 215', st.loaded && st.n === 215, st);
     check('F3 no page errors', errs.length === 0, errs);

@@ -10,7 +10,7 @@ if(!/[?&]pcui=0\b/.test(location.search)&&localStorage.getItem('audrey_pc_ui')!=
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261212204530">
+<meta name="app-build" content="20261218035119">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -6211,21 +6211,32 @@ async function kvGetRaw(key){
   if(error){ console.error('kvGet '+key, error); return null; }
   return data ? data.value : null;
 }
-// A read that can tell a FAILED request apart from "no row". kvGetRaw() above answers null for both, which is fine for screens that only draw what they get, but it made a failed read look like
-// "this list was never saved" (owner, 2026-12-17: the attendance sheet lost 215 records). { ok:false } = the request failed; { ok:true, exists:false } = no row is visible to this sign-in.
+// Like kvGetRaw, but a FAILED read is told apart from "no such row" ({ok:false} vs {ok:true, value:null}). kvGetRaw returns null for both, and a caller that treats null as "never saved" would then seed an empty
+// list over a perfectly good one after one network blip (the attendance check-ins wiped in Dec 2026 are the likely case). Anything that decides "this key has no data" must use this.
 async function kvGetChecked(key){
-  const { data, error } = await supabaseClient.from('app_data').select('value').eq('key', key).maybeSingle();
-  if(error){ console.error('kvGet '+key, error); return { ok:false, error }; }
-  return { ok:true, exists: !!data && data.value != null, value: data ? data.value : null };
+  try{
+    const { data, error } = await supabaseClient.from('app_data').select('value').eq('key', key).maybeSingle();
+    if(error){ console.error('kvGet '+key, error); return {ok:false, value:null}; }
+    return {ok:true, value: data ? data.value : null};
+  }catch(e){ console.error('kvGet '+key, e); return {ok:false, value:null}; }
 }
-// Creates a row ONLY when none exists (INSERT ... ON CONFLICT DO NOTHING): it can never overwrite a real row, even one this sign-in cannot see. Every "seed an empty list" write uses this, never kvSet.
-async function kvSeedIfAbsent(key, value){
+// Writes the row ONLY when none exists yet (INSERT ... ON CONFLICT DO NOTHING): it can never replace data, even when this sign-in cannot read the row. Used to seed an empty list and for saving an
+// EMPTY list from a tab that never held any record (an empty save from such a tab can only destroy someone else's data).
+async function kvInsertIfAbsent(key, value){
   try{
     const { data: { session } } = await supabaseClient.auth.getSession();
     if(!session) return false;
-    const { error } = await supabaseClient.from('app_data').upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key', ignoreDuplicates: true });
-    return !error;
   }catch(e){ return false; }
+  if(value===undefined || value===null) return false;
+  _recentSaveAt[key] = Date.now();
+  const snapshot = (typeof value==='object') ? JSON.parse(JSON.stringify(value)) : value;
+  const { error } = await supabaseClient.from('app_data').upsert({ key, value: snapshot, updated_at: new Date().toISOString() }, { onConflict:'key', ignoreDuplicates:true });
+  if(error){ console.error('kvInsertIfAbsent '+key, error); return false; }
+  return true;
+}
+// An EMPTY list is only written over the server's row when this tab really held records before (a genuine "deleted the last one"). A tab whose baseline is empty / unknown only inserts when the row is absent.
+function emptySaveIsBlind(key, merged){
+  return Array.isArray(merged) && merged.length===0 && !(Array.isArray(_syncBaseline[key]) && _syncBaseline[key].length>0);
 }
 // Does the archive row exist and can this sign-in read it? (a few bytes: only the key comes back). No row / no access = the split stays OFF and every save writes everything into `orders`, as before.
 async function ordersArchiveProbe(){
@@ -6316,6 +6327,8 @@ async function kvGetAuthWithRetry(attempts=3){
 // save() retry re-sends the same value with a new updated_at, or some other subtle mismatch) —
 // see the "recentlySavedByUs" guard where this is read.
 let _recentSaveAt = {};
+let _deferredRetryAt = {};   // key -> time before which a failed deferred read is not tried again
+const _deferredFailed = {};   // key -> true while its last read FAILED: saving it is refused (the screen only shows a blank default)
 async function kvSet(key, value){
   // Nothing in this app is saved by a logged-out visitor (the database refuses it anyway). The page used to try on
   // every logged-out load (seeding default lists it could not read, ~50 refused saves a day in the logs); now it
@@ -6463,29 +6476,18 @@ function reconcileRecordArray(key, serverArr){
   });
   return merged;
 }
-// Returned by mergeBeforeSave when there is nothing real to write; _saveOnce / _saveOnceQuietly then skip the write.
-const NOTHING_TO_SAVE = { nothingToSave: true };
 async function mergeBeforeSave(key){
-  // RULE (owner, 2026-12-17: "the attendance sheet lost 215 records ... don't ever let this happen again"): a device must never write a shared list it has not READ.
-  // A DEFERRED list that has not loaded here yet is loaded first (unsaved records made before that are kept, see _loadOneDeferred); if the read fails the save is refused
-  // (callers retry and show "Could not save") instead of replacing the shared list with whatever this device happens to hold, e.g. the one check-in it just made.
+  // RULE (owner, 2026-12-17: the attendance sheet lost 215 records): a device must never write a shared list it has not READ. A DEFERRED list that is not loaded here yet (the page draws at once and
+  // loads it in the background, so a check-in or an approval can land first; or the last read failed) is read NOW, and records this device already made are kept on top of what the server holds
+  // (see _ensureDeferredKeysLoadedNow). If the read still fails the save is refused (the caller retries and shows "Could not save"): it used to write the local list as it was, i.e. that one record.
   if(DEFERRED_KEYS.includes(key) && !state._deferredLoaded[key]){
-    await ensureDeferredKeysLoaded([key], { noRetry:true });
+    delete _deferredRetryAt[key];   // a save is a deliberate action: look again right now instead of waiting out the cool-down
+    await ensureDeferredKeysLoaded([key], { noFlush:true, quiet:true });
     if(!state._deferredLoaded[key]) throw new Error(`mergeBeforeSave(${key}): this list could not be read on this device — refusing to overwrite the shared list`);
   }
+  // The last read of this key FAILED, so the screen only shows a blank default: writing it would replace the real data with that blank.
+  if(_deferredFailed[key]) throw new Error(`mergeBeforeSave(${key}): this list has not been loaded yet — refusing to save over it`);
   const local = state[key];
-  // An EMPTY list cannot be diffed (isMergeableRecordArray needs 1+ records), so it used to be written exactly as it was: a wipe whenever this device simply had nothing (a failed or blocked read).
-  if(Array.isArray(local) && local.length===0){
-    const base = _syncBaseline[key];
-    if(!Array.isArray(base) || base.length===0){ await kvSeedIfAbsent(key, []); return NOTHING_TO_SAVE; }   // nothing was ever here and nothing was added: create the row if it is missing, never overwrite it
-    if(isMergeableRecordArray(base)){
-      // The person deleted every record this device knew. Keep what other people added meanwhile, and never write blind.
-      const serverNow = await kvGet(key);
-      if(!Array.isArray(serverNow)) throw new Error(`mergeBeforeSave(${key}): could not confirm the server's current contents — refusing to overwrite a shared list blind`);
-      const known = new Set(base.map(r=>r.id));
-      return serverNow.filter(r=>r && typeof r==='object' && 'id' in r && !known.has(r.id));
-    }
-  }
   if(!isMergeableRecordArray(local)) return local;
   if(!Array.isArray(_syncBaseline[key])) return local; // no baseline yet to diff against — save as-is
   // A fresh fetch here that comes back not-an-array is indistinguishable, from this one request,
@@ -6733,7 +6735,7 @@ async function sendOutstandingSms(){
   const tpl = state.outstandingReminderTemplate;
   if(!tpl || !tpl.text){ showToast('Save a payment reminder template first'); return; }
   const ids = [...state.bulkSmsCustomers].filter(id=>{ const r = findOutstandingRecipient(id); return r && r.phone && (Number(r.outstandingAmount)||0) > 0; });
-  if(!ids.length){ showToast('Select at least one recipient'); return; }
+  if(!ids.length){ showToast([...state.bulkSmsCustomers].length ? 'The selected people have no phone number — nothing to send' : 'Select at least one recipient'); return; }
   openConfirmModal({
     title: 'Send outstanding payment reminder', confirmLabel: 'Send',
     message: 'Send a personalized reminder to ' + ids.length + ' recipient' + (ids.length===1?'':'s') + '? This cannot be undone.',
@@ -6853,42 +6855,101 @@ function outstandingCsvFormatModal(){
     </div>
   </div>`;
 }
+// Header names an outstanding-balance CSV may use (compared after outKey(): lower case, punctuation -> one space). The FIRST alias in each list that exists in the file wins, so "Due Total Amount" beats a plain "Amount".
+const OUT_COL_ALIASES = {
+  name: ['name','customer name','full name','customer','client','client name','account name','party name','company','company name','debtor','debtor name'],
+  phone: ['phone','phone number','phone no','phone num','mobile','mobile number','mobile no','mobile phone','contact','contact number','contact no','contact phone','telephone','telephone number','telephone no','tel','tel no','tel number','cell','cell phone','cell number','whatsapp','whatsapp number','whatsapp no','sms phone','sms number','customer phone','customer mobile','customer contact','phone 1','mobile 1','contact 1'],
+  amount: ['due total amount','due amount','amount','outstanding','outstanding amount','total due','amount due','outstanding balance','balance due','balance','total outstanding','total balance','closing balance','due','amount outstanding','total amount due'],
+  date: ['due date','date due','payment due date','date','due on','payment date','invoice due date']
+};
+function outKey(s){ return String(s==null?'':s).replace(/^\ufeff/,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function outLooksPhone(v){ const d = String(v||'').replace(/\D/g,''); return d.length>=9 && d.length<=12 && /^(0|94|7)/.test(d); }
+// One phone cell -> one number: Excel's 7.71E+8 form is expanded, and "0771234567 / 0112345678" keeps the first number that looks like a mobile.
+function outCleanPhone(v){
+  let t = String(v==null?'':v).trim();
+  if(/^\d+(\.\d+)?e\+?\d+$/i.test(t)) t = String(Math.round(Number(t)));
+  const parts = t.split(/[\/,;]| and /i).map(x=>x.trim()).filter(Boolean);
+  if(parts.length>1) return parts.find(outLooksPhone) || parts[0];
+  return t;
+}
+// Finds the four columns in a CSV: exact header names first (see OUT_COL_ALIASES), then header words ("Mobile No.", "Tel", "Balance Due ..."), and for the phone a column whose VALUES look like phone numbers even when it has no usable header.
+function outstandingFindColumns(rows){
+  const header = rows[0].map(outKey), dataRows = rows.slice(1), used = new Set();
+  const exact = list => { for(const a of list){ const i = header.findIndex((h,ix)=>!used.has(ix) && h===a); if(i>-1) return i; } return -1; };
+  const word = (re, notRe) => header.findIndex((h,ix)=>!used.has(ix) && re.test(h) && !(notRe && notRe.test(h)));
+  const take = i => { if(i>-1) used.add(i); return i; };
+  const nameIdx = take(exact(OUT_COL_ALIASES.name) > -1 ? exact(OUT_COL_ALIASES.name) : word(/\b(name|customer|client|company|account|party|debtor)\b/, /phone|mobile|tel|contact no|email|address|code|\bid\b|number|date/));
+  let amountIdx = exact(OUT_COL_ALIASES.amount);
+  if(amountIdx===-1) amountIdx = word(/outstanding/, /date|phone|mobile/);
+  if(amountIdx===-1) amountIdx = word(/\b(due|balance)\b/, /date|phone|mobile/);
+  if(amountIdx===-1) amountIdx = word(/amount|total/, /date|phone|mobile/);
+  take(amountIdx);
+  let dateIdx = exact(OUT_COL_ALIASES.date);
+  if(dateIdx===-1) dateIdx = word(/date/, /phone|mobile/);
+  take(dateIdx);
+  let phoneIdx = exact(OUT_COL_ALIASES.phone), phoneBy = 'name';
+  if(phoneIdx===-1){ phoneIdx = word(/phone|mobile|\btel\b|telephone|contact|whatsapp|\bcell\b/, /name|email|address|person|date/); phoneBy = 'word'; }
+  if(phoneIdx===-1){
+    let best = -1, bestScore = 0;
+    header.forEach((h,ix)=>{
+      if(used.has(ix)) return;
+      const vals = dataRows.map(r=>String(r[ix]==null?'':r[ix]).trim()).filter(Boolean);
+      if(!vals.length) return;
+      const sc = vals.filter(outLooksPhone).length / vals.length;
+      if(sc>=.6 && sc>bestScore){ best = ix; bestScore = sc; }
+    });
+    phoneIdx = best; phoneBy = 'values';
+  }
+  return {nameIdx, phoneIdx, amountIdx, dateIdx, phoneBy};
+}
 async function importOutstandingCsv(file){
-  const text = await file.text();
-  const rows = parseCsvText(text).filter(r=>r.some(cell=>cell.trim()!==''));
+  let text = await file.text();
+  text = text.replace(/^\ufeff/,'');
+  // Excel in some regions saves CSV with ; or tab between columns: use whichever appears most in the first line.
+  const firstLine = text.split(/\r?\n/)[0] || '';
+  const cnt = ch => firstLine.split(ch).length - 1;
+  const delim = (cnt(';')>cnt(',') && cnt(';')>=cnt('\t')) ? ';' : (cnt('\t')>cnt(',') ? '\t' : ',');
+  const rows = parseCsvText(text, delim).filter(r=>r.some(cell=>cell.trim()!==''));
   if(rows.length===0){ showToast('That file has no rows to import'); return; }
-  const header = rows[0].map(h=>h.trim().toLowerCase());
-  const findCol = names => header.findIndex(h=>names.includes(h));
-  const nameIdx = findCol(['name','customer name','full name']);
-  const phoneIdx = findCol(['phone','mobile','mobile number','phone number','contact','contact number','sms phone']);
-  const amountIdx = findCol(['due total amount','due amount','amount','outstanding','outstanding amount','total due']);
-  const dateIdx = findCol(['due date','date due','payment due date','date']);
-  if(nameIdx===-1 && phoneIdx===-1){ showToast('Could not find a name or phone column in that file'); return; }
-  if(amountIdx===-1){ showToast('Could not find a due amount column in that file'); return; }
+  const cols = outstandingFindColumns(rows);
+  const {nameIdx, phoneIdx, amountIdx, dateIdx} = cols;
+  const headerNames = rows[0].map(h=>String(h).replace(/^\ufeff/,'').trim()).filter(Boolean);
+  const seen = 'Columns in your file: ' + (headerNames.join(', ') || '(none)') + '.';
+  if(nameIdx===-1 && phoneIdx===-1){ openAlertModal({title:'Could not read this file', message:'I could not find a name or a phone column.\n\n' + seen + '\n\nName the columns Name, Phone, Amount and (optionally) Due date, then import again.'}); return; }
+  if(amountIdx===-1){ openAlertModal({title:'Could not read this file', message:'I could not find the amount owed.\n\n' + seen + '\n\nName that column Amount (or Due amount / Outstanding / Balance), then import again.'}); return; }
   const dataRows = rows.slice(1);
-  const cell = (r, idx) => idx>-1 ? decodeHtmlEntities((r[idx]||'').trim()) : '';
+  const cell = (r, idx) => idx>-1 ? decodeHtmlEntities(String(r[idx]==null?'':r[idx]).trim()) : '';
   const normName = s => String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(!Array.isArray(state.outstandingRecipients)) state.outstandingRecipients = [];
-  let updated = 0, added = 0, skipped = 0;
+  let updated = 0, added = 0, skipped = 0, noPhone = 0, noAmount = 0, fromCustomers = 0;
   // A negative amount in the source file (a credit/overpayment) silently becomes positive once
   // non-numeric characters — including the minus sign — are stripped below, since this list only
   // ever tracks money owed. Flagging every row that had one rather than letting that flip happen
   // quietly, so whoever imported the file notices and can double-check the source.
   const overpaidRows = [];
   dataRows.forEach(r=>{
-    const name = cell(r, nameIdx), phone = cell(r, phoneIdx);
+    const name = cell(r, nameIdx);
+    let phone = outCleanPhone(cell(r, phoneIdx)), borrowed = false;
+    // A row with no phone borrows the number of the ONE customer with the same name (or short name) from the Customers list. This only READS the Customers list; nothing there is changed.
+    if(!phone && name && Array.isArray(state.customers) && state.customers.length){
+      const hits = state.customers.filter(c=>c.phone && (normName(c.name)===normName(name) || (c.shortName && normName(c.shortName)===normName(name))));
+      if(hits.length && new Set(hits.map(c=>normPhone(c.phone))).size===1){ phone = hits[0].phone; borrowed = true; fromCustomers++; }
+    }
     const rawAmount = cell(r, amountIdx);
     const amount = Number(rawAmount.replace(/[^0-9.]/g,'')) || 0;
     if(/^-/.test(rawAmount.trim())) overpaidRows.push({name: name || phone || '(unnamed row)', amount});
     const dueDate = dateIdx>-1 ? parseFlexibleDate(cell(r, dateIdx)) : null;
     if(!name && !phone){ skipped++; return; }
+    if(!phone) noPhone++;
+    if(!(amount>0)) noAmount++;
     const nPhone = normPhone(phone), nName = normName(name);
     // This list is entirely separate from the Customers table on purpose — it exists only to
     // carry whoever's in the uploaded CSV through to a reminder SMS, never to grow or edit the
     // real customer base. Matching/updating happens within this list itself (re-importing the
     // same name twice updates one row, not two), regardless of whether that name also happens to
     // be a real customer elsewhere in the app.
-    const match = state.outstandingRecipients.find(x=>(nPhone && normPhone(x.phone)===nPhone) || (nName && normName(x.name)===nName));
+    // A phone borrowed from the Customers list never merges two different CSV names into one row: those match by name only.
+    const match = state.outstandingRecipients.find(x=>(!borrowed && nPhone && normPhone(x.phone)===nPhone) || (nName && normName(x.name)===nName));
     if(match){
       match.name = name || match.name; match.phone = phone || match.phone;
       match.outstandingAmount = amount;
@@ -6906,8 +6967,21 @@ async function importOutstandingCsv(file){
   const notes = [];
   if(updated) notes.push(`${updated} updated`);
   if(added) notes.push(`${added} added for sending`);
+  if(fromCustomers) notes.push(`${fromCustomers} phone number${fromCustomers===1?'':'s'} taken from the Customers list`);
   if(skipped) notes.push(`skipped ${skipped} with no name or phone`);
   showToast(notes.length ? `Imported — ${notes.join(', ')}` : 'Nothing to import', 8000);
+  // What the import understood, so a wrong column is seen at once instead of an empty-looking list (owner, 2026-12-17: "only show imported notification but dont showing anything").
+  const colName = i => i>-1 ? `"${String(rows[0][i]).replace(/^\ufeff/,'').trim()}"` : 'not found';
+  const problems = [];
+  if(phoneIdx===-1 && fromCustomers===0) problems.push(`No phone column was found, so none of these rows can be sent a message. Name the phone column Phone, Mobile or Contact number and import the same file again: the people are matched by name, so nothing is duplicated. (A person whose name matches one customer in your Customers list gets that customer's number automatically.)`);
+  else if(noPhone) problems.push(`${noPhone} row${noPhone===1?'':'s'} had no phone number. They are listed marked "No phone" but cannot be sent a message.`);
+  if(noAmount) problems.push(`${noAmount} row${noAmount===1?'':'s'} had no amount owed (empty or 0). Those are not shown in the list.`);
+  if(problems.length){
+    openAlertModal({
+      title: 'Imported — please check',
+      message: `${added+updated} row${added+updated===1?'':'s'} read: ${added} added, ${updated} updated.\n\nColumns used:\nName: ${colName(nameIdx)}\nPhone: ${colName(phoneIdx)}${phoneIdx>-1 && cols.phoneBy==='values' ? ' (found by looking at the numbers)' : ''}\nAmount: ${colName(amountIdx)}\nDue date: ${colName(dateIdx)}\n\n${problems.join('\n\n')}`,
+    });
+  }
   if(overpaidRows.length){
     const list = overpaidRows.map(o=>`${o.name} — imported as Rs. ${o.amount.toFixed(2)}`).join('\n');
     openAlertModal({
@@ -9751,59 +9825,79 @@ async function refreshAppData(knownAuthenticated){
 // save()'s merge-before-write logic works correctly the first time this page's own form saves —
 // by the time any UI that could trigger a save on this key has rendered, this has already run.
 // Returns true if it actually fetched anything (caller re-renders only when that's the case).
-// Loads DEFERRED lists (read when their page opens, not at sign-in). SAFETY (owner, 2026-12-17: the attendance sheet lost 215 records): a read that FAILS, or that comes back empty
-// because this sign-in lapsed, is NOT the same as "this list was never saved". The old code treated both as "never saved": it set the list to [], called it loaded and then SAVED that empty
-// list over the real one. Now: a failed read leaves the list NOT loaded (nothing is touched, the load is retried a few times by itself, and a save of that list is refused until it has
-// loaded); "no row" is asked twice (after refreshing the sign-in heartbeat) before it is believed; and a really missing row is created INSERT-ONLY (kvSeedIfAbsent), which can never overwrite.
-const DEFERRED_RETRY_MS = [2000, 5000, 15000, 30000, 60000];
-const _deferredRetryN = {};
-const _deferredInflight = {};
-function scheduleDeferredRetry(k){
-  const n = _deferredRetryN[k] || 0;
-  if(n >= DEFERRED_RETRY_MS.length || state._deferredLoaded[k]) return;
-  _deferredRetryN[k] = n + 1;
-  setTimeout(()=>{
-    if(state._deferredLoaded[k]) return;
-    ensureDeferredKeysLoaded([k]).then(fetched => { if(fetched) render(); }).catch(()=>{});
-  }, DEFERRED_RETRY_MS[n]);
+// One load at a time: a save that needs a list and the page that opened it must not both load it and replace each other's result (that would drop a record this device made while the list was loading).
+// opts.noFlush = do not save records made before the load (the caller is a save that carries them itself); opts.quiet = no "trying again" toast.
+let _deferredLoadQ = Promise.resolve();
+function ensureDeferredKeysLoaded(keys, opts){
+  const wasLoaded = {}; (keys||[]).forEach(k=>{ wasLoaded[k] = !!state._deferredLoaded[k]; });
+  const run = _deferredLoadQ.then(()=>_ensureDeferredKeysLoadedNow(keys, opts), ()=>_ensureDeferredKeysLoadedNow(keys, opts));
+  _deferredLoadQ = run.catch(()=>{});
+  return run.then(r => r || (keys||[]).some(k => !wasLoaded[k] && state._deferredLoaded[k]));
 }
-async function _loadOneDeferred(k, opts){
-  let r;
-  try{ r = await kvGetChecked(k); }catch(e){ r = { ok:false, error:e }; }
-  if(r.ok && !r.exists){
-    // No row visible. A real first-time list, OR a row hidden because this sign-in lapsed (the database answers an empty result, not an error). Refresh the heartbeat and look once more.
-    try{ _lastServerPingAt = 0; await pingServerLastSeen(); r = await kvGetChecked(k); }catch(e){ r = { ok:false, error:e }; }
+async function _ensureDeferredKeysLoadedNow(keys, opts){
+  const now = Date.now();
+  const toFetch = (keys||[]).filter(k => !state._deferredLoaded[k] && !(_deferredRetryAt[k] > now));
+  if(!toFetch.length) return false;
+  const reads = await Promise.all(toFetch.map(k => kvGetChecked(k)));
+  // A `null` result with ok:true (vs. a real, possibly-empty, array) means this key has never been saved by
+  // anyone — true first-time-ever state, not "someone deleted all the rows". Only that case gets
+  // the starter rows below; an intentional empty list stays empty.
+  // A FAILED read (network blip, session refresh, RLS) is NOT "never saved": it used to be, and the empty list that was then
+  // seeded over the row wiped the staff attendance records. A failed key shows empty for now, is NOT marked loaded, seeds
+  // nothing, and is read again in a few seconds.
+  const neverSaved = new Set(); const failed = []; const pendingSave = [];
+  toFetch.forEach((k,i) => {
+    const r = reads[i];
+    if(!r.ok){
+      failed.push(k); _deferredFailed[k] = true;
+      if(state[k]===undefined) state[k] = _syncedKeyDefault(k);
+      _deferredRetryAt[k] = now + 8000;
+      return;
+    }
+    delete _deferredFailed[k];
+    if(r.value == null) neverSaved.add(k);
+    const fromServer = r.value != null ? r.value : _syncedKeyDefault(k);
+    // Records this device made BEFORE the list finished loading (a check-in or an approval that landed first, or while the read was failing) are kept on top of what the server holds. Only when this device
+    // had never loaded the list: after a refresh the old copy is replaced as before (a record deleted elsewhere must not come back).
+    let withPending = fromServer;
+    if(!Array.isArray(_syncBaseline[k]) && Array.isArray(fromServer) && Array.isArray(state[k]) && state[k].length){
+      const have = new Set(fromServer.map(x=>x && x.id));
+      const extra = state[k].filter(x=>x && typeof x==='object' && 'id' in x && !have.has(x.id));
+      if(extra.length){ withPending = [...extra, ...fromServer]; pendingSave.push(k); }
+    }
+    state[k] = fromServer;
+    state._deferredLoaded[k] = true;
+    snapshotBaseline(k);   // the baseline is exactly what the server holds
+    state[k] = withPending;
+  });
+  if(failed.length){
+    if(!(opts && opts.quiet)) showToast('Some data could not be loaded yet. Trying again…', 3500);
+    setTimeout(()=>{ ensureDeferredKeysLoaded(failed).then(done=>{ if(done) render(); }).catch(()=>{}); }, 8200);
   }
-  if(!r.ok){
-    console.warn('deferred load of '+k+' failed; leaving it unloaded (nothing is saved over it)');
-    if(!(opts && opts.noRetry)) scheduleDeferredRetry(k);
-    return false;
+  if(neverSaved.has('gmpPestPoints') && state.gmpPestPoints.length===0){
+    state.gmpPestPoints = GMP_DEFAULT_PEST_POINTS.map(name=>({id:uid('PESTPT'), name}));
+    save('gmpPestPoints').catch(()=>{});
   }
-  const neverSaved = !r.exists;
-  let base = r.exists ? r.value : _syncedKeyDefault(k);
-  if(neverSaved && k==='gmpPestPoints') base = GMP_DEFAULT_PEST_POINTS.map(name=>({id:uid('PESTPT'), name}));
-  if(neverSaved && k==='gmpCalibrationInstruments') base = GMP_DEFAULT_CALIBRATION_INSTRUMENTS.map(x=>({id:uid('CALINST'), serialNo:'', idCode:'', lastCalibrated:'', nextCalibration:'', nextSubmission:'', ...x}));
-  // Records this device already made BEFORE the list finished loading (a check-in or approval that landed first) are kept on top of what the server holds. Only when this device had never
-  // loaded the list: after a refresh the old copy is replaced as before (a record deleted elsewhere must not come back).
-  let next = base;
-  if(!Array.isArray(_syncBaseline[k]) && Array.isArray(base) && Array.isArray(state[k]) && state[k].length){
-    const have = new Set(base.map(x=>x && x.id));
-    const extra = state[k].filter(x=>x && typeof x==='object' && 'id' in x && !have.has(x.id));
-    if(extra.length) next = [...extra, ...base];
+  if(neverSaved.has('gmpCalibrationInstruments') && state.gmpCalibrationInstruments.length===0){
+    state.gmpCalibrationInstruments = GMP_DEFAULT_CALIBRATION_INSTRUMENTS.map(x=>({id:uid('CALINST'), serialNo:'', idCode:'', lastCalibrated:'', nextCalibration:'', nextSubmission:'', ...x}));
+    save('gmpCalibrationInstruments').catch(()=>{});
   }
-  state[k] = base; snapshotBaseline(k); state[k] = next;   // the baseline is exactly what the server holds
-  state._deferredLoaded[k] = true;
-  _deferredRetryN[k] = 0;
-  // A list nobody ever saved gets its row at once, so the very first real write has something to merge against. INSERT-ONLY: it can never replace an existing row.
-  if(neverSaved) kvSeedIfAbsent(k, base).catch(()=>{});
+  // Every other never-saved key gets its empty default persisted right away rather than left to
+  // sit only in memory. Without this, the row for that key doesn't exist in app_data at all yet —
+  // so the FIRST real write anyone makes to it (the moment its local array goes from empty to
+  // non-empty) hits mergeBeforeSave's merge-safety check, which re-fetches the server copy to
+  // diff against, gets back `null` (no row), can't tell that apart from "RLS silently blocked the
+  // read", and refuses to save rather than risk clobbering a shared list it can't see — a
+  // permanent "Could not save X" for literally everyone until some write (any role) seeds the row.
+  // Confirmed concretely: boxCounts and attendanceEditRequests both had zero rows in the database
+  // despite their role_data_access grants being correct, which is exactly this gap, not a
+  // permissions problem. Seeding on the very first load here (by whoever opens the page first,
+  // any role) closes it before a real user ever hits it.
+  const giveStarterData = new Set(['gmpPestPoints','gmpCalibrationInstruments']);
+  neverSaved.forEach(k=>{ if(!giveStarterData.has(k)) kvInsertIfAbsent(k, state[k]).catch(()=>{}); });
+  // Records made before the load finished were never saved (the save was refused or is still waiting): send them now, merged with what the server holds.
+  if(!(opts && opts.noFlush)) pendingSave.forEach(k=>{ save(k).catch(()=>{}); });
   return true;
-}
-async function ensureDeferredKeysLoaded(keys, opts){
-  const need = (keys||[]).filter(k => !state._deferredLoaded[k]);
-  if(!need.length) return false;
-  // One load per list at a time: a save that needs the list and the page that opened it must not both load it and replace each other's result.
-  const results = await Promise.all(need.map(k => _deferredInflight[k] || (_deferredInflight[k] = _loadOneDeferred(k, opts).finally(()=>{ delete _deferredInflight[k]; }))));
-  return results.some(Boolean);
 }
 async function loadAll(){
   if(!BACKEND_CONFIGURED){ state.loaded = true; state.backendMissing = true; render(); return; }
@@ -10511,12 +10605,11 @@ async function _saveOnce(key){
       // most of the time (throttled to once per 60s server-side already).
       await pingServerLastSeen();
       const merged = await mergeBeforeSave(key);
-      if(merged === NOTHING_TO_SAVE) return true;
       // What THIS save sends, and what the screen looked like when it was sent. Edits made WHILE the save is on its way (quick clicks on the cleaning grid, a second tick, a fast second edit) must
       // not be lost: the old code re-snapshotted the baseline from the live state after the save, so a mark added mid-flight looked "already saved" to the NEXT save, which then wrote the server copy
       // without it and put the screen back to match (owner, 2026-12-05: "the app drops marks when I click too fast").
       const sentJson = JSON.stringify(merged), localAtSend = JSON.stringify(state[key]);
-      const ok = await kvSet(key, merged);
+      const ok = emptySaveIsBlind(key, merged) ? await kvInsertIfAbsent(key, merged) : await kvSet(key, merged);
       if(ok){
         if(JSON.stringify(state[key]) === localAtSend){
           state[key] = merged; snapshotBaseline(key);
@@ -10558,8 +10651,7 @@ async function _saveOnceQuietly(key){
       // Same last_seen-freshness preflight as _saveOnce above, same reason.
       await pingServerLastSeen();
       const merged = await mergeBeforeSave(key);
-      if(merged === NOTHING_TO_SAVE) return true;
-      const ok = await kvSet(key, merged);
+      const ok = emptySaveIsBlind(key, merged) ? await kvInsertIfAbsent(key, merged) : await kvSet(key, merged);
       if(ok){
         state[key] = merged; snapshotBaseline(key);
         if(key==='branding') _cacheBrandingForLoggedOutView();
@@ -13332,7 +13424,34 @@ function deleteCustomer(id){
   });
 }
 // Parses CSV text into rows of cells, honoring quoted fields (with "" as an escaped quote).
-function parseCsvText(text){
+// Shared by the Customers / Item List / Suppliers imports (the Outstanding import has its own, smarter one): a BOM, a ; or tab separated file and a header written with other punctuation ("Mobile No.", "City / Area")
+// no longer make a column "missing" (a missing name column made the header row itself import as a customer and every column shift).
+function csvDelimFor(text){
+  const firstLine = String(text||'').split(/\r?\n/)[0] || '';
+  const cnt = ch => firstLine.split(ch).length - 1;
+  return (cnt(';')>cnt(',') && cnt(';')>=cnt('\t')) ? ';' : (cnt('\t')>cnt(',') ? '\t' : ',');
+}
+function csvHeaderKeys(row){ return row.map(h=>outKey(h)); }
+function csvFindIdx(keys, aliases, wordRe){
+  for(const a of aliases){ const i = keys.indexOf(outKey(a)); if(i>-1) return i; }
+  if(wordRe){ const i = keys.findIndex(k=>wordRe.test(k)); if(i>-1) return i; }
+  return -1;
+}
+// A column whose VALUES look like phone numbers (used only when no header says "phone").
+function csvPhoneByValues(dataRows, skipIdx){
+  const n = Math.max(0, ...dataRows.map(r=>r.length));
+  let best = -1, bestScore = 0;
+  for(let ix=0; ix<n; ix++){
+    if(skipIdx.includes(ix)) continue;
+    const vals = dataRows.map(r=>String(r[ix]==null?'':r[ix]).trim()).filter(Boolean);
+    if(vals.length<1) continue;
+    const sc = vals.filter(outLooksPhone).length / vals.length;
+    if(sc>=.6 && sc>bestScore){ best = ix; bestScore = sc; }
+  }
+  return best;
+}
+function parseCsvText(text, delim){
+  delim = delim || ',';
   const rows = []; let row = [], field = '', inQuotes = false;
   for(let i=0;i<text.length;i++){
     const ch = text[i];
@@ -13340,7 +13459,7 @@ function parseCsvText(text){
       if(ch==='"'){ if(text[i+1]==='"'){ field+='"'; i++; } else { inQuotes=false; } }
       else field += ch;
     } else if(ch==='"'){ inQuotes = true; }
-    else if(ch===','){ row.push(field); field=''; }
+    else if(ch===delim){ row.push(field); field=''; }
     else if(ch==='\n' || ch==='\r'){
       if(ch==='\r' && text[i+1]==='\n') i++;
       row.push(field); field='';
@@ -13392,15 +13511,21 @@ async function downloadFullBackup(){
   await ensureOrdersArchiveLoaded(true);   // the backup holds EVERY order, archived ones included
   const data = {};
   SYNCED_KEYS.forEach(k => { data[k] = state[k]; });
-  const deferredPairs = await Promise.all(DEFERRED_KEYS.map(async k => [k, await kvGet(k)]));
-  deferredPairs.forEach(([k, v]) => { data[k] = (v===null || v===undefined) ? (state[k] ?? null) : v; });
+  // A key whose read FAILED is not the same as a key with no data: it is read again once, and anything still unreadable is named in the backup file and in the message (the file used to look complete).
+  let reads = await Promise.all(DEFERRED_KEYS.map(async k => [k, await kvGetChecked(k)]));
+  const retry = reads.filter(([,r])=>!r.ok).map(([k])=>k);
+  if(retry.length){ await new Promise(r=>setTimeout(r, 1500)); const again = await Promise.all(retry.map(async k => [k, await kvGetChecked(k)])); reads = reads.filter(([k])=>!retry.includes(k)).concat(again); }
+  const unreadable = [];
+  reads.forEach(([k, r]) => { if(!r.ok){ unreadable.push(k); data[k] = state[k] ?? null; } else data[k] = (r.value===null || r.value===undefined) ? (state[k] ?? null) : r.value; });
   // the activity log is no longer a synced key (it is database rows): fetch it for the backup (Admin only)
   try{ const { data: logRows, error: logErr } = await supabaseClient.rpc('activity_log_recent', {p_limit: 5000}); if(!logErr && Array.isArray(logRows)) data.activityLog = logRows.map(r=>({id:String(r.id), at:r.at, actor:r.actor, role:r.role, message:r.message})); }catch(e){ console.error('backup: activity log not included', e); }
   const payload = {app: 'Audrey Care Ops', exportedAt: new Date().toISOString(), data};
+  if(unreadable.length) payload.incomplete = {note: 'These lists could not be read from the server when this backup was made; their entries here may be missing or out of date.', keys: unreadable};
   const stamp = todayStr();
   downloadFile(`audrey-care-ops-backup-${stamp}.json`, JSON.stringify(payload, null, 2), 'application/json');
-  logActivity('Downloaded a full data backup');
-  showToast('Backup downloaded');
+  logActivity('Downloaded a full data backup' + (unreadable.length ? ' (INCOMPLETE: '+unreadable.join(', ')+' could not be read)' : ''));
+  if(unreadable.length) openAlertModal({title:'Backup downloaded, but it is NOT complete', message:'These lists could not be read from the server just now:\n\n' + unreadable.join(', ') + '\n\nTheir entries in the file may be missing. Wait a minute and download the backup again.'});
+  else showToast('Backup downloaded');
 }
 async function downloadOrdersCsv(){
   await ensureOrdersArchiveLoaded(true);
@@ -13482,26 +13607,28 @@ function decodeHtmlEntities(str){
 async function readCsvFileSmart(file){
   const buf = await file.arrayBuffer();
   const utf8 = new TextDecoder('utf-8', {fatal:false}).decode(buf);
-  if(!utf8.includes('�')) return utf8;
-  try{ return new TextDecoder('windows-1252').decode(buf); }catch(e){ return utf8; }
+  if(!utf8.includes('�')) return utf8.replace(/^\ufeff/,'');
+  try{ return new TextDecoder('windows-1252').decode(buf).replace(/^\u00ef\u00bb\u00bf/,''); }catch(e){ return utf8.replace(/^\ufeff/,''); }
 }
 async function importCustomersCsv(file){
   const text = await readCsvFileSmart(file);
-  const rows = parseCsvText(text).filter(r=>r.some(cell=>cell.trim()!==''));
+  const rows = parseCsvText(text, csvDelimFor(text)).filter(r=>r.some(cell=>cell.trim()!==''));
   if(rows.length===0){ showToast('That file has no rows to import'); return; }
-  const header = rows[0].map(h=>h.trim().toLowerCase());
-  const findCol = names => header.findIndex(h=>names.includes(h));
-  const nameIdx = findCol(['name','customer name','full name']);
-  const phoneIdx = findCol(['phone','mobile','mobile number','phone number','contact','sms phone']);
-  const addressIdx = findCol(['address','addr']);
-  const cityIdx = findCol(['city','area','city/area']);
-  const shortNameIdx = findCol(['short name','shortname']);
-  const branchNameIdx = findCol(['branch name','branchname','branch']);
-  const salesmanIdx = findCol(['salesman','sales man','sales person','salesperson']);
-  const typeIdx = findCol(['sales type','type','customer type']);
-  const paymentTermsIdx = findCol(['payment terms','terms']);
-  const salesGroupIdx = findCol(['sales group','group']);
-  const statusIdx = findCol(['status']);
+  const header = csvHeaderKeys(rows[0]);
+  const findCol = (names, re) => csvFindIdx(header, names, re);
+  const nameIdx = findCol(['name','customer name','full name','customer','client','client name','account name','company','company name','party name'], /^(customer|client|account|company|party) name$/);
+  let phoneIdx = findCol(OUT_COL_ALIASES.phone.concat(['telephone']), /\b(mobile|phone|tel|telephone|whatsapp|cell)\b/);
+  const addressIdx = findCol(['address','addr','address 1','street address'], /\baddress\b/);
+  const cityIdx = findCol(['city','area','city area','town','district'], null);
+  const shortNameIdx = findCol(['short name','shortname','short code'], null);
+  const branchNameIdx = findCol(['branch name','branchname','branch'], null);
+  const salesmanIdx = findCol(['salesman','sales man','sales person','salesperson','sales rep','rep'], null);
+  const typeIdx = findCol(['sales type','type','customer type'], null);
+  const paymentTermsIdx = findCol(['payment terms','terms','credit terms'], null);
+  const salesGroupIdx = findCol(['sales group','group'], null);
+  const statusIdx = findCol(['status'], null);
+  // No phone header: a column whose values look like phone numbers is still the phone column.
+  if(phoneIdx===-1 && nameIdx!==-1) phoneIdx = csvPhoneByValues(rows.slice(1), [nameIdx, addressIdx]);
   const dataRows = nameIdx===-1 ? rows : rows.slice(1);
   const cols = nameIdx===-1
     ? {name:0, phone:1, address:2, city:-1, shortName:-1, branchName:-1, salesman:-1, type:-1, paymentTerms:-1, salesGroup:-1, status:-1}
@@ -13562,7 +13689,8 @@ async function importCustomersCsv(file){
   const notes = [];
   if(updated) notes.push(`updated ${updated} existing`);
   if(errorRows.length) notes.push(`${errorRows.length} need a look`);
-  showToast(`Imported ${added} new customer${added===1?'':'s'}${notes.length?`, ${notes.join(', ')}`:''}`);
+  if(nameIdx!==-1 && cols.phone===-1) notes.push('no phone column found in the file');
+  showToast(`Imported ${added} new customer${added===1?'':'s'}${notes.length?`, ${notes.join(', ')}`:''}`, notes.length?6000:undefined);
   if(errorRows.length) openModal('customerimportreview');
 }
 function customerImportReviewModal(){
@@ -13642,15 +13770,15 @@ function parseItemNumber(v){
 }
 async function importItemsCsv(file){
   const text = await readCsvFileSmart(file);
-  const rows = parseCsvText(text).filter(r=>r.some(cell=>cell.trim()!==''));
+  const rows = parseCsvText(text, csvDelimFor(text)).filter(r=>r.some(cell=>cell.trim()!==''));
   if(rows.length===0){ showToast('That file has no rows to import'); return; }
-  const header = rows[0].map(h=>h.trim().toLowerCase());
-  const findCol = names => header.findIndex(h=>names.includes(h));
-  const categoryIdx = findCol(['category','code','item code']);
-  const nameIdx = findCol(['raw material','name','item']);
-  const shortCodeIdx = findCol(['rm short code','short code']);
-  const uomIdx = findCol(['uom','unit']);
-  const costIdx = findCol(['current standard cost','standard cost','cost']);
+  const header = csvHeaderKeys(rows[0]);
+  const findCol = (names, re) => csvFindIdx(header, names, re);
+  const categoryIdx = findCol(['category','code','item code','rm code','material code'], null);
+  const nameIdx = findCol(['raw material','name','item','item name','material','material name','raw material name','description'], null);
+  const shortCodeIdx = findCol(['rm short code','short code','shortcode','short name'], null);
+  const uomIdx = findCol(['uom','unit','unit of measure','units'], null);
+  const costIdx = findCol(['current standard cost','standard cost','cost','unit cost','std cost','price'], null);
   if(categoryIdx===-1 && nameIdx===-1){ showToast('Could not find a Category or Raw Material column in that file'); return; }
   const dataRows = rows.slice(1);
   const cell = (r, idx) => idx>-1 ? decodeHtmlEntities((r[idx]||'').trim()) : '';
@@ -13938,18 +14066,18 @@ function deleteSupplier(id){
   });
 }
 async function importSuppliersCsv(file){
-  const text = await file.text();
-  const rows = parseCsvText(text).filter(r=>r.some(cell=>cell.trim()!==''));
+  const text = (await file.text()).replace(/^\ufeff/,'');
+  const rows = parseCsvText(text, csvDelimFor(text)).filter(r=>r.some(cell=>cell.trim()!==''));
   if(rows.length===0){ showToast('That file has no rows to import'); return; }
-  const header = rows[0].map(h=>h.trim().toLowerCase());
-  const findCol = names => header.findIndex(h=>names.includes(h));
-  const nameIdx = findCol(['name','supplier name','company','vendor name','vendor','supplier']);
-  const vendorIdIdx = findCol(['vendor id','vendorid','vendor code','vendorcode','vendor no','vendor number','supplier id','sup id','supplier code','id','code']);
-  const contactIdx = findCol(['contact','contact person']);
-  const phoneIdx = findCol(['phone','mobile','phone number','contact number']);
-  const emailIdx = findCol(['email','email address']);
-  const addressIdx = findCol(['address','addr']);
-  const statusIdx = findCol(['status']);
+  const header = csvHeaderKeys(rows[0]);
+  const findCol = (names, re) => csvFindIdx(header, names, re);
+  const nameIdx = findCol(['name','supplier name','company','company name','vendor name','vendor','supplier'], null);
+  const vendorIdIdx = findCol(['vendor id','vendorid','vendor code','vendorcode','vendor no','vendor number','supplier id','sup id','supplier code','id','code'], null);
+  const contactIdx = findCol(['contact','contact person'], null);
+  const phoneIdx = findCol(['phone','phone number','phone no','mobile','mobile no','mobile number','contact number','contact no','telephone','tel','tel no'], /\b(mobile|phone|tel|telephone)\b/);
+  const emailIdx = findCol(['email','email address','e mail'], /\bemail\b/);
+  const addressIdx = findCol(['address','addr','address 1'], /\baddress\b/);
+  const statusIdx = findCol(['status'], null);
   const dataRows = nameIdx===-1 ? rows : rows.slice(1);
   const cols = nameIdx===-1
     ? {name:0, vendorId:-1, contact:1, phone:2, email:3, address:4, status:5}
@@ -17880,6 +18008,10 @@ function renderAttendanceEditRequestsList(){
 function renderAttendanceStaffList(){
   const names = [...new Set([...(state.tempAttendance||[]), ...(state.attendanceAbsences||[])].map(a=>a.staffName))].sort((a,b)=>a.localeCompare(b));
   const sumYm = state._attSumMonth || state._attRecordsMonth || todayStr().slice(0,7);
+  // People on the Staff page who have NO attendance record at all are still listed (below), so an Admin can open them to mark days absent / print a sheet.
+  // Before, only people who already had a record appeared, so someone who never checked in (or whose records were lost) could not be reached.
+  const haveLower = new Set(names.map(n=>String(n||'').trim().toLowerCase()));
+  const otherNames = [...new Set((state.staff||[]).map(x=>String(x&&x.name||'').trim()).filter(Boolean))].filter(n=>!haveLower.has(n.toLowerCase())).sort((a,b)=>a.localeCompare(b));
   return `
   ${can('attendance_print') && names.length ? `<div class="att-sumbar">
     <div class="att-sumbar-t"><b>All staff on one page</b><span class="hint">Worked, late, early leave, overtime${attRules().rate?' and pay':''} for every person in one month, ready to print for payroll.</span></div>
@@ -17903,6 +18035,13 @@ function renderAttendanceStaffList(){
         <span class="hint">Last: ${last?fmtDateTime(last.at):'—'}</span>
       </div>`;
     }).join('')}
+    ${otherNames.length ? `<div class="hint" style="padding:12px 16px 4px;font-weight:600;">Other staff — nothing recorded yet <span style="font-weight:400;">(open one to mark days absent or print a sheet)</span></div>
+    ${otherNames.map(n=>`
+      <div class="list-row" data-att-staff-row="${escAttr(n)}">
+        ${staffAvatarHtml(n, 30)}
+        <span class="lr-name">${esc(n)}</span>
+        <span class="hint">No attendance recorded</span>
+      </div>`).join('')}` : ''}
   </div>`;
 }
 function renderAttendanceStaffReport(staffName){
@@ -18062,7 +18201,16 @@ function renderMyAttendancePage(){
   const entries = (state.tempAttendance||[]).filter(a=>a.staffName===myName && (a.date||'').slice(0,7)===ym);
   const byDate = {};
   entries.forEach(a=>{ (byDate[a.date] = byDate[a.date]||[]).push(a); });
-  const dates = Object.keys(byDate).sort((a,b)=>new Date(b)-new Date(a));
+  // EVERY day of the month up to today is listed (owner, 2026-12-17: a day with no check-in could not
+  // be requested because only days with a record showed). Newest first; a future day is never listed.
+  const todayIso = todayStr();
+  const lastDay = monthLastDay(y, m);
+  const dates = [];
+  for(let dd = Number(lastDay.slice(8,10)); dd >= 1; dd--){
+    const iso = ym+'-'+String(dd).padStart(2,'0');
+    if(iso <= todayIso || byDate[iso]) dates.push(iso);
+  }
+  const pendingDates = new Set((state.attendanceEditRequests||[]).filter(r=>r.staffName===myName && r.status==='pending').map(r=>r.date));
   const thisYear = new Date().getFullYear();
   const years = [thisYear-2, thisYear-1, thisYear];
   return `
@@ -18084,12 +18232,14 @@ function renderMyAttendancePage(){
         <button type="button" data-my-att-month="${i+1}" style="flex:none;border:none;background:none;cursor:pointer;font-weight:700;font-size:13px;padding:4px 2px;white-space:nowrap;${i+1===m?'color:#F2994A;':'color:var(--ink);'}">${label}</button>`).join('')}
       </div>
     </div>
-    ${dates.length===0 ? `<div class="empty-state" style="padding:20px;">No attendance recorded for ${fmtMonthLabel(ym)}.</div>` : dates.map(d=>{
-      const inE = byDate[d].find(a=>a.type==='in'), outE = byDate[d].find(a=>a.type==='out');
+    ${dates.length===0 ? `<div class="empty-state" style="padding:20px;">No days to show for ${fmtMonthLabel(ym)} yet.</div>` : dates.map(d=>{
+      const dayRows = byDate[d] || [];
+      const inE = dayRows.find(a=>a.type==='in'), outE = dayRows.find(a=>a.type==='out');
       return `
       <div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:12px;">
         ${myAttDayBadge(d)}
         <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">
+          ${pendingDates.has(d) ? '<div class="my-att-pending" style="font-size:11px;font-weight:700;color:#B45309;background:#FEF3C7;border-radius:999px;padding:1px 8px;align-self:flex-start;">Request pending</div>' : ''}
           <div style="display:flex;align-items:center;gap:6px;color:var(--s-received);font-weight:700;font-size:13px;">${myAttInIcon()}${inE?fmtTimeOnly(inE.at):'<span class="hint" style="font-weight:400;">—</span>'}</div>
           <div style="display:flex;align-items:center;gap:6px;color:var(--s-blending);font-weight:700;font-size:13px;">${myAttOutIcon()}${outE?fmtTimeOnly(outE.at):'<span class="hint" style="font-weight:400;">—</span>'}</div>
         </div>
@@ -18173,7 +18323,7 @@ function editAttendanceModal(date){
         <div style="display:flex;gap:10px;margin-top:10px;">
           <div class="field" style="flex:1;min-width:0;">
             <label>Out Date</label>
-            <input type="date" name="outDate" value="${esc(outE?outE.at.slice(0,10):'')}">
+            <input type="date" name="outDate" value="${esc(outE?outE.at.slice(0,10):date)}">
           </div>
           <div class="field" style="flex:1;min-width:0;">
             <label>Out Time</label>
@@ -26817,8 +26967,11 @@ function renderBulkSmsOutstandingTab(){
   // Entirely separate from the Customers table — this list only ever exists to carry whoever
   // was in the last uploaded CSV through to a reminder SMS, never to grow or edit the real
   // customer base. See importOutstandingCsv / executeOutstandingSend.
-  const owing = (state.outstandingRecipients||[]).filter(r=>r.phone && (Number(r.outstandingAmount)||0) > 0);
-  const rows = owing.filter(r=> !q || r.name.toLowerCase().includes(q) || (r.phone||'').includes(q))
+  // Every row that owes money is listed; one without a phone number is marked and cannot be sent to (it used to be hidden, so a CSV whose phone column was not recognised looked like an empty import).
+  const owing = (state.outstandingRecipients||[]).filter(r=>(Number(r.outstandingAmount)||0) > 0);
+  const noPhoneCount = owing.filter(r=>!r.phone).length;
+  const sendableCount = [...state.bulkSmsCustomers].filter(id=>{ const r = findOutstandingRecipient(id); return r && r.phone && (Number(r.outstandingAmount)||0) > 0; }).length;
+  const rows = owing.filter(r=> !q || (r.name||'').toLowerCase().includes(q) || (r.phone||'').includes(q))
     .sort((a,b)=>(Number(b.outstandingAmount)||0)-(Number(a.outstandingAmount)||0));
   const selectedCount = state.bulkSmsCustomers.size;
   const allShownChecked = rows.length>0 && rows.every(r=>state.bulkSmsCustomers.has(r.id));
@@ -26828,6 +26981,7 @@ function renderBulkSmsOutstandingTab(){
   <div class="stat-grid" style="margin-bottom:16px;">
     <div class="stat-card"><div class="label">Owing (from CSV)</div><div class="value"><span class="stat-num" data-target="${owing.length}">${owing.length}</span></div></div>
     <div class="stat-card"><div class="label">Total outstanding</div><div class="value accent">Rs. ${totalOwed.toFixed(2)}</div></div>
+    ${noPhoneCount?`<div class="stat-card"><div class="label">Without a phone number</div><div class="value" style="color:var(--danger,#E5484D);">${noPhoneCount}</div></div>`:''}
   </div>
   <div class="panel">
     <div class="panel-head"><h3>Payment reminder message template</h3></div>
@@ -26856,6 +27010,7 @@ function renderBulkSmsOutstandingTab(){
     </div>
     <div class="panel-body">
       <div class="hint" style="margin-bottom:12px;">A CSV with columns for name, contact number, due amount and (optionally) due date builds this sending list — it never touches your Customers list, even when a name matches someone already there.</div>
+      ${noPhoneCount?`<div class="hint" id="outstanding-nophone-hint" style="margin-bottom:12px;color:var(--danger,#E5484D);font-weight:600;">${noPhoneCount} of ${owing.length} ${noPhoneCount===1?'has':'have'} no phone number, so a reminder cannot be sent to ${noPhoneCount===1?'them':'them'}. Make sure the CSV has a Phone / Mobile / Contact number column and import it again (the same people are updated, not duplicated).</div>`:''}
       ${owing.length===0 ? `<div class="empty-state">Nothing to send yet — import a CSV above.</div>` : `
       <div class="field">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
@@ -26869,10 +27024,10 @@ function renderBulkSmsOutstandingTab(){
           ${rows.length===0 ? `<div class="hint" style="padding:14px;">No matches.</div>` : rows.map(r=>`
           <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--border);cursor:pointer;">
             <input type="checkbox" class="bulksms-customer-row" data-customer-id="${r.id}" ${state.bulkSmsCustomers.has(r.id)?'checked':''}>
-            <span style="flex:1;font-size:13.5px;">${esc(r.name)}</span>
+            <span style="flex:1;font-size:13.5px;">${esc(r.name)}${r.phone?'':' <span class="out-nophone" style="color:var(--danger,#E5484D);font-size:11.5px;font-weight:700;margin-left:6px;">No phone</span>'}</span>
             <span class="hint" style="min-width:76px;">${r.outstandingDueDate?esc(fmtDateShort(r.outstandingDueDate)):'—'}</span>
             <span style="font-weight:600;min-width:90px;text-align:right;">Rs. ${(Number(r.outstandingAmount)||0).toFixed(2)}</span>
-            <button type="button" class="btn btn-sm" data-preview-outstanding="${r.id}" style="flex-shrink:0;" ${(!tpl||!tpl.text)?'disabled title="Save a template first"':'title="View the actual message for this recipient"'} onclick="event.stopPropagation()">👁 View</button>
+            <button type="button" class="btn btn-sm" data-preview-outstanding="${r.id}" style="flex-shrink:0;" ${(!tpl||!tpl.text)?'disabled title="Save a template first"':(!r.phone?'disabled title="No phone number for this person"':'title="View the actual message for this recipient"')} onclick="event.stopPropagation()">👁 View</button>
           </label>`).join('')}
         </div>
       </div>`}
@@ -26881,7 +27036,7 @@ function renderBulkSmsOutstandingTab(){
   <div class="panel">
     <div class="panel-body" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
       <div class="hint" id="bulksms-progress">${SMS_CONFIGURED ? (tpl&&tpl.text ? '' : 'Save a template above before sending.') : 'SMS is not set up yet.'}</div>
-      <button type="button" class="btn btn-primary" id="btn-send-outstanding-sms" ${(!SMS_CONFIGURED || !tpl || !tpl.text)?'disabled':''}>Send to <span id="bulksms-send-count">${selectedCount}</span> recipient${selectedCount===1?'':'s'}</button>
+      <button type="button" class="btn btn-primary" id="btn-send-outstanding-sms" ${(!SMS_CONFIGURED || !tpl || !tpl.text)?'disabled':''}>Send to <span id="bulksms-send-count">${sendableCount}</span> recipient${sendableCount===1?'':'s'}</button>
     </div>
   </div>
   `;
@@ -26916,7 +27071,8 @@ function outstandingTemplateModal(){
 function renderBulkSmsCampaignTab(){
   const q = (state.filters.bulkSmsCustomerSearch||'').toLowerCase();
   const withPhone = state.customers.filter(c=>c.phone);
-  const rows = withPhone.filter(c=> !q || c.name.toLowerCase().includes(q) || (c.phone||'').includes(q));
+  const rows = withPhone.filter(c=> !q || String(c.name||'').toLowerCase().includes(q) || (c.phone||'').includes(q));
+  const noPhoneCount = state.customers.length - withPhone.length;
   const campaigns = (state.smsCampaigns||[]).slice().sort((a,b)=>new Date(b.at)-new Date(a.at));
   const selectedCount = state.bulkSmsCustomers.size;
   const allShownChecked = rows.length>0 && rows.every(c=>state.bulkSmsCustomers.has(c.id));
@@ -26945,7 +27101,7 @@ function renderBulkSmsCampaignTab(){
   </div>
 
   <div class="panel">
-    <div class="panel-head"><h3>Recipients</h3><span class="hint" id="bulksms-recipient-count">${selectedCount} recipient${selectedCount===1?'':'s'} selected</span></div>
+    <div class="panel-head"><h3>Recipients</h3><span class="hint" id="bulksms-recipient-count">${selectedCount} recipient${selectedCount===1?'':'s'} selected${noPhoneCount>0?` · ${noPhoneCount} customer${noPhoneCount===1?'':'s'} with no phone number not listed`:''}</span></div>
     <div class="panel-body">
       <div class="field">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
@@ -30089,9 +30245,11 @@ async function startBatch(recipeId, extra){
 // writing; if not, drop the stale local copy instead of overwriting whatever's really there now.
 async function verifyActiveBatchStillCurrent(key, expectedId){
   try{
-    const server = await kvGet(key);
-    return !!server && server.id === expectedId;
-  }catch(e){ return true; } // can't check — don't block the action over a network hiccup
+    // kvGet answers null for a FAILED read as well as for "no such row": a network blip used to look like "this batch was ended elsewhere" and the running batch vanished from the screen.
+    const r = await kvGetChecked(key);
+    if(!r.ok) return true; // can't check — don't block the action over a network hiccup
+    return !!r.value && r.value.id === expectedId;
+  }catch(e){ return true; }
 }
 function dropStaleActiveBatch(key, message){
   state[key] = null;
@@ -30248,7 +30406,9 @@ async function removeBatchFromGuide(key, doneMessage){
   const same = await verifyActiveBatchStillCurrent(key, b.id);
   if(!same){
     // already ended elsewhere (or another batch took its place): show what the server really has
-    const server = await kvGet(key).catch(()=>null);
+    const rr = await kvGetChecked(key);
+    if(!rr.ok){ render(); showToast('Could not check the batch right now. Try again in a moment.', 5000); return; }   // a failed read must not clear a batch that may still be running
+    const server = rr.value;
     state[key] = (server && server.id!==b.id) ? server : null;
     render();
     showToast('This batch was already ended elsewhere');
@@ -37041,7 +37201,7 @@ function attachShellHandlers(){
     const sendCountEl = byIdEl('bulksms-send-count');
     const deleteSelectedBtn = byIdEl('btn-delete-selected-outstanding');
     if(countEl) countEl.textContent = total + ' recipient' + (total===1?'':'s') + ' selected';
-    if(sendCountEl) sendCountEl.textContent = total;
+    if(sendCountEl) sendCountEl.textContent = byIdEl('btn-send-outstanding-sms') ? [...state.bulkSmsCustomers].filter(id=>{ const r = findOutstandingRecipient(id); return r && r.phone && (Number(r.outstandingAmount)||0) > 0; }).length : total;
     if(deleteSelectedBtn) deleteSelectedBtn.disabled = total===0;
   }
   const bulkSmsRowBoxes = [...document.querySelectorAll('.bulksms-customer-row')];

@@ -34,6 +34,7 @@ const check = (n, ok, x) => { (ok ? pass++ : fail++); console.log((ok ? 'PASS ' 
     window.save = async k => { window.__saves.push(k); await sleep(window.__delay); return window.__mode === 'ok'; };
     window.saveActiveBatchVerified = async () => { await sleep(window.__delay); return window.__mode === 'ok'; };
     window.kvGet = async k => state[k] ? JSON.parse(JSON.stringify(state[k])) : null;
+    window.kvGetChecked = async k => ({ ok: true, value: state[k] ? JSON.parse(JSON.stringify(state[k])) : null });
     window.kvSet = async () => true;
     state.session = { name: 'Admin', role: 'Admin', staffName: 'Admin' }; state.loaded = true; state._navReplace = true;
     const steps = [1, 2, 3].map(i => ({ id: 's' + i, type: 'phrase', ingredient: 'Step ' + i, waitMinutes: 0 }));

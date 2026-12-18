@@ -7633,13 +7633,16 @@ function sweepCompletedOrders(){
   state.orders.forEach(o=>{
     if(o.stage!==lastStage || o.archived) return;
     const completedMs = o.completedAt ? new Date(o.completedAt).getTime() : NaN;
-    if(!o.completedAt || isNaN(completedMs)){
+    // An order restored from the Archive (restoreOrder) gets its 2 hours again, counted from the restore, not from the old pickup (it used to be archived again within 2 minutes).
+    const restoredMs = o.restoredAt ? new Date(o.restoredAt).getTime() : NaN;
+    if(isNaN(completedMs) && isNaN(restoredMs)){
       // Missing or unparseable completedAt (completed before archiving existed, or a malformed
       // timestamp from old data) — archive it now rather than leaving it stuck forever, since
       // `now - NaN` is always NaN and would never clear the >= check below.
       o.archived = true; o.archivedAt = new Date().toISOString(); changed = true; return;
     }
-    if(now - completedMs >= ORDER_ARCHIVE_AFTER_MS){
+    const sinceMs = Math.max(isNaN(completedMs) ? -Infinity : completedMs, isNaN(restoredMs) ? -Infinity : restoredMs);
+    if(now - sinceMs >= ORDER_ARCHIVE_AFTER_MS){
       o.archived = true; o.archivedAt = new Date().toISOString(); changed = true;
     }
   });
@@ -11836,13 +11839,27 @@ async function _submitOrderEditInner(f, o){
   if((trackingChanged || phoneChanged) && o.phone) await triggerAutoOrderSms(o, 'trackingUpdated');
   else closeModal();
 }
+// RESTORE from the Archive (owner, 2026-12-18: "when restore order from archive its not transferred to picked by delivery"). ROOT CAUSE: restoring only cleared `archived`, so the order kept its
+// OLD `completedAt` (every archived order is at the last stage and was picked up long ago) and the archive sweep (at load and every 2 minutes, on every open page) archived it AGAIN within
+// minutes: it never stayed in the Picked Up by Delivery column. The list also kept showing the row until some other redraw. NOW: the order is put at the last stage explicitly, gets a
+// `restoredAt` stamp + a history line ("Picked Up by Delivery", `restored:true`) and `sweepCompletedOrders` counts its 2 hours from the LATER of `completedAt` / `restoredAt` (the real pickup
+// time `completedAt` is left alone, so the Dashboard / Order inquiry dates do not move). The row leaves the Archive at once; a failed save puts everything back. An order whose delivery service
+// has no list on the board (e.g. "Pickme", a deleted list) is restored too but cannot be drawn there (no catch-all section by the owner's choice), so the toast says so.
 async function restoreOrder(id){
   if(!state.session || !roleCan(state.session.role, 'orders_restore_archived')) return;
   const o = byId(state.orders,id); if(!o || !o.archived) return;
   const snap = recordSnap(o);
+  const last = STAGES.length-1, now = new Date().toISOString();
   o.archived = false; o.archivedAt = null;
-  if(!(await save('orders'))){ recordRestore(o, snap); render(); return; }
-  showToast('Order restored to the board');
+  o.stage = last; o.restoredAt = now;
+  if(!Array.isArray(o.history)) o.history = [];
+  o.history.push({stage:last, at:now, by:state.session.name, restored:true});
+  render();
+  if(!(await save('orders'))){ recordRestore(o, snap); render(); showToast('Could not restore the order: the connection failed. It is back in the Archive, please try again.', 5000); return; }
+  logActivity(`Restored order ${o.orderNumber||o.id}${o.customer?' ('+o.customer+')':''} from the Archive`);
+  const line = (state.deliveryLines||[]).find(l=>!l.hidden && l.key===(o.courierService||''));
+  if(line) showToast(`Order restored to ${STAGES[last]} (${line.label})`);
+  else showToast(`Order restored to ${STAGES[last]}, but ${o.courierService?'"'+o.courierService+'"':'its delivery service'} has no list on the board. Add a list with that name in Manage Lists to see it there.`, 9000);
 }
 // INSTANT DELETE with rollback (owner, 2026-11-25: "sometimes when deleting an order it won't quickly delete ... find anything else if there are bugs"). The delete questions used to do
 // `state.x = ...filter(); await save()` INSIDE onConfirm: the confirm window waits for onConfirm, so on a slow connection it stayed open for seconds (people pressed Delete again), and a save that

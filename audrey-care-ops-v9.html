@@ -2056,6 +2056,37 @@ html{ visibility:hidden; background:#F3F6FD; }
   .rnd-stat-tile-label{font-size:10px;font-weight:700;white-space:nowrap;}
   .rnd-stat-tile-success{background:var(--accent-soft);color:var(--accent-dark);}
   .rnd-stat-tile-quarantined{background:var(--danger-soft);color:var(--danger);}
+  /* PHONE R&D = Version A (2026-12-19): search, one stage strip with counts, 3-dots menu for Success / Quarantined / Outcome not set */
+  .rnd-c-meta{display:none;}
+  .rnd-m-search{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:11px;background:rgba(118,118,128,.12);color:var(--muted);margin:0 0 10px;}
+  .rnd-m-search input{flex:1;min-width:0;border:0;background:none;box-shadow:none;outline:none;font-size:16px;color:var(--ink);min-height:0;padding:0;}
+  .rnd-m-strip{position:relative;display:flex;gap:8px;align-items:stretch;margin-bottom:10px;}
+  .rnd-m-stages{flex:1;min-width:0;display:flex;background:#fff;border-radius:14px;padding:4px;box-shadow:var(--sh-1);}
+  .rnd-m-stage{flex:1;min-width:0;border:0;background:none;border-radius:11px;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--muted);font-family:inherit;min-height:44px;}
+  .rnd-m-stage b{font-size:18px;line-height:1.1;font-weight:700;color:var(--ink);}
+  .rnd-m-stage span{font-size:10.5px;font-weight:600;white-space:nowrap;}
+  .rnd-m-stage.on{background:var(--accent);color:#fff;}.rnd-m-stage.on b{color:#fff;}
+  .rnd-m-dots{position:relative;width:46px;flex:none;border:0;border-radius:14px;background:#fff;color:var(--ink);box-shadow:var(--sh-1);display:grid;place-items:center;}
+  .rnd-m-dots.open{color:var(--accent);}
+  .rnd-m-reddot{position:absolute;top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:#FF3B30;}
+  .rnd-m-bg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.18);}
+  .rnd-m-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:61;width:236px;background:#fff;border-radius:16px;box-shadow:0 14px 38px rgba(var(--shadow-rgb),.28);padding:6px;}
+  .rnd-m-menu-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 12px 4px;}
+  .rnd-m-row{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;border-radius:11px;font-family:inherit;font-size:15px;color:var(--ink);min-height:48px;text-align:left;}
+  .rnd-m-row b{flex:1;font-weight:600;}.rnd-m-row>span:last-child{color:var(--muted);font-weight:600;}
+  .rnd-m-row.on{background:var(--bg);}
+  .rnd-m-ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:14px;}
+  .rnd-m-ic.ic-ok{background:#E3F6E8;color:#1E7A3C;}.rnd-m-ic.ic-bad{background:#FDE6E4;color:#B3261E;}.rnd-m-ic.ic-wn{background:#FFF1DA;color:#A15C00;}
+  .rnd-m-chiprow{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12.5px;color:var(--muted);}
+  .rnd-m-chip{border:0;border-radius:99px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:700;background:var(--accent-soft);color:var(--accent-dark);min-height:36px;}
+  .rnd-m-chip b{margin-left:4px;opacity:.7;}
+  @media (max-width:760px){
+    .page-rnd .ios-lt p{display:none;}
+    .rnd-c-meta{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;color:var(--muted);}
+    .rnd-c-av{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;flex:none;}
+    .rnd-c-days{margin-left:auto;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:99px;background:#ECECF1;color:#555;}
+    .rnd-c-days.late{background:#FFF1DA;color:#A15C00;}
+  }
   .rnd-pill-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
   .rnd-pill-tab{border:none;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:700;background:var(--bg);color:var(--muted);white-space:nowrap;}
   .rnd-pill-tab.active{background:var(--accent-soft);color:var(--accent-dark);}
@@ -20944,7 +20975,7 @@ function renderShell(freshPage){
   const freshBroadcast = broadcastId !== _lastAdminBroadcastId;
   _lastAdminBroadcastId = broadcastId;
   return `
-  <div class="shell ${justLoggedIn?'shell-enter':''} ${state._headerMenuOpen?'menu-open':''} ${state.page==='chat'?'page-chat':''} ${state.page==='dashboard'?'page-dashboard':''} ${state.page==='orders'?'page-orders':''}">
+  <div class="shell ${justLoggedIn?'shell-enter':''} ${state._headerMenuOpen?'menu-open':''} ${state.page==='chat'?'page-chat':''} ${state.page==='dashboard'?'page-dashboard':''} ${state.page==='orders'?'page-orders':''} ${state.page==='rnd'?'page-rnd':''}">
     ${state.sidebarOpen ? (()=>{ const fresh = state._sidebarFresh; state._sidebarFresh = false; return `<div class="sidebar-backdrop${fresh?' anim':''}" id="sidebar-backdrop"></div>`; })() : ''}
     <aside class="sidebar ${state.sidebarOpen?'open':''} ${justLoggedIn?'nav-enter':''} ${freshPage?'nav-fresh':''}">
       <div class="brand">
@@ -24876,21 +24907,7 @@ function renderRndPage(){
           </span>`
         : (canCreateRndProject() ? `<button type="button" class="rnd-mobile-fab-inline" id="btn-new-rnd-m" aria-label="Add product">+</button>` : '')}
     </div>
-    ${view!=='chemists' ? `
-    <div class="rnd-mobile-stats">
-      <button type="button" class="rnd-stat-tile rnd-stat-tile-all${inOutcome&&ok==='all'?' on':''}" data-rnd-outcome-view="all">
-        <span class="rnd-stat-tile-num">${completedCount}</span><span class="rnd-stat-tile-label">Completed</span>
-      </button>
-      <button type="button" class="rnd-stat-tile rnd-stat-tile-success" data-rnd-outcome-view="success">
-        <span class="rnd-stat-tile-num">${successCount}</span><span class="rnd-stat-tile-label">✓ Success</span>
-      </button>
-      <button type="button" class="rnd-stat-tile rnd-stat-tile-quarantined" data-rnd-outcome-view="quarantined">
-        <span class="rnd-stat-tile-num">${quarantinedCount}</span><span class="rnd-stat-tile-label">⚠ Quarantined</span>
-      </button>
-      ${unsetCount ? `<button type="button" class="rnd-stat-tile rnd-stat-tile-unset${inOutcome&&ok==='unset'?' on':''}" data-rnd-outcome-view="unset">
-        <span class="rnd-stat-tile-num">${unsetCount}</span><span class="rnd-stat-tile-label">Not set</span>
-      </button>` : ''}
-    </div>` : ''}
+    ${view!=='chemists' ? rndPhoneHeadHtml(view, completedCount, successCount, quarantinedCount, unsetCount) : ''}
   </div>
   ${view==='chemists' ? renderRndChemistsTab()
     : view==='outcome' ? renderRndOutcomeView(state.filters.rndOutcomeKind)
@@ -24907,6 +24924,50 @@ function renderRndPage(){
   </div>
   ${renderRndBoardMobile()}`)}
   `;
+}
+// PHONE R&D = "Version A" (owner picked it from 4 image previews, 2026-12-19: "build version A with the 3-dots menu"): search box, ONE stage strip (Trial list / Formulating / Review / Completed with
+// counts; tap = that stage), and a 3-dots button at its right whose menu opens the Completed views Success / Quarantined / Outcome not set (a red dot = some completed product has no outcome yet).
+// While one of those views is open a removable chip names it. View state only (nothing saved). PC keeps its toolbar (the .rnd-toolbar-desktop part of renderRndPage).
+const RND_STAGE_SHORT = ['Trial list','Formulating','Review','Completed'];
+function rndPhoneHeadHtml(view, completedCount, successCount, quarantinedCount, unsetCount){
+  const inOutcome = view==='outcome', kind = state.filters.rndOutcomeKind;
+  const last = RND_STAGES.length-1;
+  const activeStage = inOutcome ? last : (state._rndBoardMobileStage || 0);
+  const count = i => i===last ? completedCount : state.rndProjects.filter(p=>p.stage===i).length;
+  const kindLabel = {success:'\u2713 Success', quarantined:'\u26A0 Quarantined', unset:'Outcome not set'}[kind];
+  const kindCount = {success:successCount, quarantined:quarantinedCount, unset:unsetCount}[kind];
+  const menuRow = (k, label, n, cls, ic)=> `<button type="button" class="rnd-m-row${inOutcome&&kind===k?' on':''}" role="menuitem" data-rnd-outcome-view="${k}"><span class="rnd-m-ic ${cls}">${ic}</span><b>${label}</b><span>${n}</span></button>`;
+  return `
+    <label class="rnd-m-search">${OL_ICON.search}<input type="search" id="rnd-m-search" placeholder="Search products" value="${escAttr(state._rndMq||'')}" autocomplete="off" aria-label="Search products"></label>
+    <div class="rnd-m-strip">
+      <div class="rnd-m-stages">
+        ${RND_STAGES.map((nm,i)=>`<button type="button" class="rnd-m-stage${i===activeStage?' on':''}" ${i===last?'data-rnd-outcome-view="all"':`data-rnd-mobile-tab-stage="${i}" data-rnd-stage-go="1"`}><b>${count(i)}</b><span>${RND_STAGE_SHORT[i]||esc(nm)}</span></button>`).join('')}
+      </div>
+      <button type="button" class="rnd-m-dots${state._rndMenuOpen?' open':''}" id="btn-rnd-m-dots" aria-haspopup="menu" aria-expanded="${state._rndMenuOpen?'true':'false'}" aria-label="Completed products: Success, Quarantined, Outcome not set">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>${unsetCount?'<i class="rnd-m-reddot"></i>':''}
+      </button>
+      ${state._rndMenuOpen ? `<div class="rnd-m-bg" id="rnd-m-bg"></div>
+      <div class="rnd-m-menu" role="menu">
+        <div class="rnd-m-menu-h">Completed products</div>
+        ${menuRow('success','Success',successCount,'ic-ok','\u2713')}
+        ${menuRow('quarantined','Quarantined',quarantinedCount,'ic-bad','\u26A0')}
+        ${menuRow('unset','Outcome not set',unsetCount,'ic-wn','\u2022')}
+      </div>` : ''}
+    </div>
+    ${inOutcome && kindLabel ? `<div class="rnd-m-chiprow"><button type="button" class="rnd-m-chip" data-rnd-outcome-view="all" aria-label="Show all completed products">${kindLabel} \u00B7 ${kindCount} <b>\u2715</b></button><span>in Completed</span></div>` : ''}`;
+}
+// "Maria - 9 days": who is on it and how long it has been in its current stage (phone cards only, CSS hides it on a PC)
+function rndCardMetaHtml(p){
+  const h = (Array.isArray(p.history)?p.history:[]).filter(x=>x && x.stage===p.stage);
+  const since = h.length ? h[h.length-1].at : p.createdAt;
+  const days = since && !isNaN(new Date(since)) ? Math.max(0, Math.floor((Date.now()-new Date(since).getTime())/86400000)) : null;
+  const who = (p.chemist||'').trim();
+  if(!who && days===null) return '';
+  return `<div class="rnd-c-meta">${who?`<span class="rnd-c-av">${esc(who.charAt(0).toUpperCase())}</span><span class="rnd-c-who">${esc(who)}</span>`:''}${days!==null && p.stage<RND_STAGES.length-1 ? `<span class="rnd-c-days${days>=7?' late':''}">${days===0?'today':days+(days===1?' day':' days')}</span>`:''}</div>`;
+}
+function rndApplyPhoneSearch(){
+  const q = String(state._rndMq||'').trim().toLowerCase();
+  document.querySelectorAll('.board-mobile .card[data-rnd], .rnd-outcome-grid .card[data-rnd]').forEach(c=>{ c.style.display = (!q || c.innerText.toLowerCase().includes(q)) ? '' : 'none'; });
 }
 function renderRndColumn(stageName, i){
   const key = RND_STAGE_KEYS[i]; const style = RND_STAGE_STYLE[key];
@@ -24929,14 +24990,6 @@ function renderRndBoardMobile(){
   const projects = state.rndProjects.filter(p=>p.stage===activeIdx).sort((a,b)=>rndOrderOf(a)-rndOrderOf(b));
   return `
   <div class="board-mobile">
-    <div class="rnd-pill-tabs">
-      ${RND_STAGES.slice(0,-1).map((stageName,i)=>{
-        const key = RND_STAGE_KEYS[i]; const style = RND_STAGE_STYLE[key];
-        const count = state.rndProjects.filter(p=>p.stage===i).length;
-        const on = i===activeIdx;
-        return `<button type="button" class="rnd-pill-tab ${on?'active':''}" data-rnd-mobile-tab-stage="${i}" style="${on?`background:${style.bg};color:${style.c};`:''}">${esc(stageName)} · ${count}</button>`;
-      }).join('')}
-    </div>
     <div class="column-body" data-rnd-stage="${activeIdx}">
       ${projects.length===0 ? `<div class="empty-col">Nothing here</div>` : projects.map(p=>renderRndCard(p)).join('')}
     </div>
@@ -24955,7 +25008,7 @@ function renderRndOutcomeView(kind){
   <div class="landing-section-title" style="margin-bottom:10px;">${esc(label)} <span class="hint">(${projects.length})</span></div>
   ${(kind==='all'||kind==='unset') && projects.length ? `<div class="hint" style="margin-bottom:10px;">Use the Set Success / Set Quarantined buttons on a product (or open it) to set its outcome.</div>` : ''}
   ${projects.length===0 ? `<div class="empty-col">None yet</div>` : `
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
+  <div class="rnd-outcome-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;">
     ${projects.map(p=>renderRndCard(p)).join('')}
   </div>`}
   `;
@@ -24964,6 +25017,7 @@ function renderRndCard(p){
   return `
   <div class="card" draggable="${canMoveRnd()?'true':'false'}" data-rnd="${p.id}" ${canMoveRnd()?'style="cursor:grab;"':''}>
     <div class="top-row"><span class="customer">${esc(p.name)}</span></div>
+    ${rndCardMetaHtml(p)}
     ${p.stage===RND_STAGES.length-1 ? `<div style="margin-top:6px;"><span class="rnd-outcome-label ${p.outcome==='success'?'rnd-outcome-success':p.outcome==='quarantined'?'rnd-outcome-quarantined':''}">${p.outcome==='success'?'✓ Success':p.outcome==='quarantined'?'⚠ Quarantined':'Outcome not set'}</span></div>` : ''}
     ${p.outcome==='quarantined' && p.quarantineReason ? `<div class="hint" style="margin-top:4px;">${esc(p.quarantineReason)}</div>` : ''}
     ${(p.stage===RND_STAGES.length-1 && canEditRndProject()) ? `<div class="rnd-set-row">
@@ -35517,8 +35571,15 @@ function attachShellHandlers(){
   }
   document.querySelectorAll('[data-rnd-mobile-tab-stage]').forEach(btn=>btn.addEventListener('click', ()=>{
     state._rndBoardMobileStage = parseInt(btn.dataset.rndMobileTabStage, 10);
+    if(btn.dataset.rndStageGo){ state.filters.rndView = 'board'; }   // the phone stage strip also leaves an outcome view
+    state._rndMenuOpen = false;
     render();
   }));
+  // phone R&D: the 3-dots menu (Success / Quarantined / Outcome not set) and the in-place search box
+  if(byIdEl('btn-rnd-m-dots')) byIdEl('btn-rnd-m-dots').addEventListener('click', ()=>{ state._rndMenuOpen = !state._rndMenuOpen; render(); });
+  if(byIdEl('rnd-m-bg')) byIdEl('rnd-m-bg').addEventListener('click', ()=>{ state._rndMenuOpen = false; render(); });
+  if(byIdEl('rnd-m-search')) byIdEl('rnd-m-search').addEventListener('input', e=>{ state._rndMq = e.target.value; rndApplyPhoneSearch(); });
+  rndApplyPhoneSearch();
 
   // Drag-and-drop for kanban cards. Orders board dragging is opt-in (Settings → SMS settings →
   // Kanban drag & drop) — off by default so a card can't be bumped to the wrong stage by accident.
@@ -36029,7 +36090,7 @@ function attachShellHandlers(){
   if(byIdEl('btn-new-rnd-2')) byIdEl('btn-new-rnd-2').onclick = ()=>openModal('rnd:new');
   if(byIdEl('btn-new-rnd-m')) byIdEl('btn-new-rnd-m').onclick = ()=>openModal('rnd:new');
   document.querySelectorAll('[data-rnd-view-mode]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.rndView = b.dataset.rndViewMode; render(); }));
-  document.querySelectorAll('[data-rnd-outcome-view]').forEach(b=>b.addEventListener('click', ()=>{ state.filters.rndView = 'outcome'; state.filters.rndOutcomeKind = b.dataset.rndOutcomeView; render(); }));
+  document.querySelectorAll('[data-rnd-outcome-view]').forEach(b=>b.addEventListener('click', ()=>{ state._rndMenuOpen = false; state.filters.rndView = 'outcome'; state.filters.rndOutcomeKind = b.dataset.rndOutcomeView; render(); }));
   document.querySelectorAll('[data-delete-rnd-attendance]').forEach(b=>b.addEventListener('click', ()=>deleteRndAttendance(b.dataset.deleteRndAttendance)));
   document.querySelectorAll('[data-rnd-set]').forEach(b=>b.addEventListener('click', e=>{
     e.stopPropagation(); e.preventDefault();

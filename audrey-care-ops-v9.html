@@ -10,7 +10,7 @@ if(!/[?&]pcui=0\b/.test(location.search)&&localStorage.getItem('audrey_pc_ui')!=
 if(window.matchMedia&&matchMedia('(hover:none) and (pointer:coarse)').matches&&window.CSS&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))){_r.classList.add('ios-glass');}}catch(e){}
 </script>
 
-<meta name="app-build" content="20261219141545">
+<meta name="app-build" content="20261219144411">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 /* Clickjacking defense, part 1: hide the whole page by default. The unhide-if-top-level
@@ -2056,6 +2056,45 @@ html{ visibility:hidden; background:#F3F6FD; }
   .rnd-stat-tile-label{font-size:10px;font-weight:700;white-space:nowrap;}
   .rnd-stat-tile-success{background:var(--accent-soft);color:var(--accent-dark);}
   .rnd-stat-tile-quarantined{background:var(--danger-soft);color:var(--danger);}
+  /* PHONE product window = grouped rows + stage stepper + pinned update box and action bar (2026-12-19). The PC window keeps its old look (everything below sits inside the phone media query). */
+  .rnd-stepper{display:none;}
+  @media (max-width:760px){
+    .drawer.rnd-d{overflow-x:hidden;}
+    .rnd-d .drawer-hero{margin:-22px -22px 14px;padding:18px 22px 18px;}
+    .rnd-d .stage-badge{display:none;}
+    .rnd-stepper{display:flex;margin:4px 0 14px;}
+    .rnd-stepper .rs{flex:1;text-align:center;min-width:0;}
+    .rnd-stepper .rs-line{display:flex;align-items:center;}
+    .rnd-stepper .rs-line i{flex:1;height:3px;background:#D5D8E4;}
+    .rnd-stepper .rs:first-child .rs-line i:first-child,.rnd-stepper .rs:last-child .rs-line i:last-child{background:transparent;}
+    .rnd-stepper .rs.done .rs-line i,.rnd-stepper .rs.on .rs-line i:first-child{background:var(--accent);}
+    .rnd-stepper .rs-line span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:#fff;border:2px solid #D5D8E4;color:#9AA0B4;flex:none;}
+    .rnd-stepper .rs.done .rs-line span{background:var(--accent);border-color:var(--accent);color:#fff;}
+    .rnd-stepper .rs.on .rs-line span{border:3px solid var(--accent);color:var(--accent);}
+    .rnd-stepper small{display:block;margin-top:4px;font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap;}
+    .rnd-stepper .rs.on small{color:var(--accent-dark);font-weight:700;}
+    .rnd-d form#form-rnd-edit{background:#fff;border-radius:16px;box-shadow:var(--sh-1);overflow:hidden;margin-bottom:12px;}
+    .rnd-d form#form-rnd-edit .field-row{display:block;margin:0;}
+    .rnd-d form#form-rnd-edit .field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:4px 14px;min-height:52px;border-top:1px solid #F0F0F4;flex-wrap:wrap;}
+    .rnd-d form#form-rnd-edit>.field:first-child{border-top:0;}
+    .rnd-d form#form-rnd-edit .field>label{margin:0;font-size:15px;font-weight:400;color:var(--ink);flex:none;}
+    .rnd-d form#form-rnd-edit .field :is(input,select){flex:1;min-width:0;max-width:100%;width:auto;border:0;background:transparent;box-shadow:none;text-align:right;text-align-last:right;min-height:44px;padding:0;font-size:16px;color:var(--muted);-webkit-appearance:none;appearance:none;}
+    .rnd-d form#form-rnd-edit .field input[readonly]{color:var(--muted);}
+    .rnd-d form#form-rnd-edit .field .hint{flex-basis:100%;text-align:right;padding-bottom:8px;}
+    .rnd-d .rnd-log-timeline{margin-top:6px;}
+    .rnd-d{padding-bottom:0 !important;}
+    .rnd-pin{position:sticky;bottom:0;z-index:5;margin:18px -22px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid #E6E6EC;}
+    .rnd-upd{display:flex;gap:8px;align-items:flex-end;margin:0 0 10px;}
+    .rnd-upd textarea{flex:1;min-height:44px;max-height:120px;border-radius:22px;padding:11px 16px;font-size:16px;line-height:1.3;resize:none;}
+    .rnd-upd-send{width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;}
+    .rnd-pin-btns{display:flex;gap:10px;align-items:stretch;}
+    .rnd-pin-btns .btn{flex:1;min-height:48px;justify-content:center;font-weight:700;}
+    .rnd-pin-move{background:var(--accent-soft);color:var(--accent-dark);border-color:transparent;}
+    .rnd-more-btn{width:48px;flex:none;border:1px solid var(--border);border-radius:13px;background:#fff;color:var(--ink);display:grid;place-items:center;}
+    .rnd-more-bg{position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.2);}
+    .rnd-more-menu{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);z-index:7;background:#fff;border-radius:16px;box-shadow:0 14px 38px rgba(var(--shadow-rgb),.28);padding:8px;display:flex;flex-direction:column;gap:8px;}
+    .rnd-more-menu .btn{width:100%;min-height:48px;justify-content:center;}
+  }
   /* PHONE R&D = Version A (2026-12-19): search, one stage strip with counts, 3-dots menu for Success / Quarantined / Outcome not set */
   .rnd-c-meta{display:none;}
   .rnd-m-search{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:11px;background:rgba(118,118,128,.12);color:var(--muted);margin:0 0 10px;}
@@ -34144,16 +34183,48 @@ function newRndProjectModal(){
     </div>
   </div>`;
 }
+// PHONE product window (owner, 2026-12-19: "B but C add an update space include", from 4 image previews): a stage stepper, the details as grouped rows (the real fields, restyled by CSS), the whole log,
+// and ONE pinned bar at the bottom: the update box (same form id `form-rnd-log`, same handler) above Save + the "Move on" button; the other actions (go back, Quarantine, Mark Success, Delete) sit in a ... menu
+// (same button ids, drawn once: the PC window is untouched). Decided when the window is drawn (`ph` in renderRndDrawer).
+function rndStepperHtml(stage){
+  const names = ['Trial list','Formulating','Review','Completed'];
+  return `<div class="rnd-stepper" aria-label="Stage ${stage+1} of ${RND_STAGES.length}">${RND_STAGES.map((nm,i)=>`<div class="rs${i<stage?' done':i===stage?' on':''}"><div class="rs-line"><i></i><span>${i<stage?'\u2713':i+1}</span><i></i></div><small>${esc(names[i]||nm)}</small></div>`).join('')}</div>`;
+}
+function rndPhoneBarHtml(p, ro, canAdv){
+  const last = RND_STAGES.length-1;
+  const more = [
+    (!ro && p.stage===last-1) ? `<button type="button" class="btn" id="btn-back-rnd">Transfer to ${esc(RND_STAGES[p.stage-1])}</button>` : '',
+    (!ro && p.stage===last-1) ? `<button type="button" class="btn btn-danger" id="btn-quarantine-rnd">Transfer to Quarantined</button>` : '',
+    (p.stage===last && canMoveRnd()) ? `<button type="button" class="btn" id="btn-rnd-to-review">Back to ${esc(RND_STAGES[last-1])}</button>` : '',
+    (!ro && p.stage===last && p.outcome!=='success') ? `<button type="button" class="btn" id="btn-rnd-success">Mark as Success</button>` : '',
+    (!ro && p.stage===last && p.outcome!=='quarantined') ? `<button type="button" class="btn btn-danger" id="btn-quarantine-rnd">Mark as Quarantined</button>` : '',
+    (state.session && roleCan(state.session.role, 'rnd_delete')) ? `<button type="button" class="btn btn-danger" id="btn-delete-rnd">Delete</button>` : '',
+  ].filter(Boolean);
+  const open = !!state._rndMoreOpen && more.length;
+  return `
+  <div class="rnd-pin">
+    ${!ro ? `<form id="form-rnd-log" data-project-id="${p.id}" class="rnd-upd"><textarea name="logtext" rows="1" placeholder="Add an update\u2026" aria-label="Add an update" required></textarea><button type="submit" class="rnd-upd-send" aria-label="Add the update"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>` : ''}
+    <div class="rnd-pin-btns">
+      ${more.length ? `<button type="button" class="rnd-more-btn${open?' open':''}" id="btn-rnd-more" aria-haspopup="menu" aria-expanded="${open?'true':'false'}" aria-label="More actions"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>` : ''}
+      ${!ro && canAdv && RND_NEXT_ACTION_LABEL[p.stage] ? `<button type="button" class="btn rnd-pin-move" id="btn-advance-rnd">${RND_NEXT_ACTION_LABEL[p.stage]}</button>` : ''}
+      ${!ro ? `<button type="submit" form="form-rnd-edit" class="btn btn-primary rnd-pin-save">Save changes</button>` : `<button type="button" class="btn rnd-pin-save" id="btn-cancel-modal-2">Close</button>`}
+    </div>
+    ${open ? `<div class="rnd-more-bg" id="rnd-more-bg"></div><div class="rnd-more-menu" role="menu">${more.join('')}</div>` : ''}
+  </div>`;
+}
 function renderRndDrawer(id){
   const p = byId(state.rndProjects,id); if(!p) return '';
   const key = RND_STAGE_KEYS[p.stage]; const style = RND_STAGE_STYLE[key] || RND_STAGE_STYLE[RND_STAGE_KEYS[0]];
   const canAdv = canAdvanceRnd(p.stage);
   const ro = !canEditRndProject();
   const roAttr = ro ? 'readonly' : '';
+  // PHONE (owner, 2026-12-19: "B but C add an update space include"): grouped rows + stage stepper + the update box pinned above Save / Move on (decided when the window is drawn)
+  const ph = !!(window.matchMedia && window.matchMedia('(max-width:760px)').matches);
+  const lastIx = RND_STAGES.length-1;
   const log = Array.isArray(p.log) ? p.log : [];
   return `
   <div class="drawer-overlay" id="overlay"></div>
-  <div class="drawer">
+  <div class="drawer rnd-d${ph?' rnd-d-ph':''}">
     <button class="drawer-close" id="btn-cancel-modal" aria-label="Close" style="color:#fff;">✕</button>
     <div class="drawer-hero">
       <div>
@@ -34166,6 +34237,7 @@ function renderRndDrawer(id){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center;justify-content:space-between;">
       <span class="stage-badge" style="background:${style.bg};color:${style.c};">${RND_STAGES[p.stage]}</span>
     </div>
+    ${ph ? rndStepperHtml(p.stage) : ''}
 
     ${ro ? `<div class="hint" style="margin-bottom:14px;">View only.</div>` : ''}
     <form id="form-rnd-edit" data-project-id="${p.id}">
@@ -34195,7 +34267,7 @@ function renderRndDrawer(id){
 
     <div class="field" style="margin-top:10px;">
       <label>Log</label>
-      ${!ro ? `
+      ${(!ro && !ph) ? `
       <form id="form-rnd-log" data-project-id="${p.id}" style="display:flex;gap:8px;margin-bottom:14px;">
         <textarea name="logtext" placeholder="Type an update and press Enter to save — Shift+Enter for a new line" rows="3" style="flex:1;min-height:76px;" required></textarea>
         <button type="submit" class="btn btn-primary" style="align-self:flex-end;">Add</button>
@@ -34209,7 +34281,7 @@ function renderRndDrawer(id){
       <div class="timeline">${(Array.isArray(p.history)?p.history:[]).filter(Boolean).map(h=>`<div class="item">${RND_STAGES[h.stage]||'—'} <div class="t">${fmtDateTime(h.at)} · ${esc(h.by)}</div></div>`).join('')}</div>
     </div>
 
-    <div class="modal-actions" style="justify-content:space-between;margin-top:16px;">
+    ${ph ? rndPhoneBarHtml(p, ro, canAdv) : `    <div class="modal-actions" style="justify-content:space-between;margin-top:16px;">
       <div>${state.session && roleCan(state.session.role, 'rnd_delete') ? `<button type="button" class="btn btn-danger" id="btn-delete-rnd">Delete</button>` : ''}</div>
       <div style="display:flex;gap:8px;">
         ${!ro && p.stage===RND_STAGES.length-2 ? `<button type="button" class="btn" id="btn-back-rnd">Transfer to ${esc(RND_STAGES[p.stage-1])}</button>` : ''}
@@ -34220,7 +34292,7 @@ function renderRndDrawer(id){
         ${!ro && p.stage===RND_STAGES.length-1 && p.outcome!=='quarantined' ? `<button type="button" class="btn btn-danger" id="btn-quarantine-rnd">Mark as Quarantined</button>` : ''}
         ${!ro ? `<button type="submit" form="form-rnd-edit" class="btn btn-primary">Save</button>` : `<button type="button" class="btn" id="btn-cancel-modal-2">Close</button>`}
       </div>
-    </div>
+    </div>`}
   </div>`;
 }
 function rndChemistFormModal(id){
@@ -35576,6 +35648,8 @@ function attachShellHandlers(){
     render();
   }));
   // phone R&D: the 3-dots menu (Success / Quarantined / Outcome not set) and the in-place search box
+  if(byIdEl('btn-rnd-more')) byIdEl('btn-rnd-more').addEventListener('click', ()=>{ state._rndMoreOpen = !state._rndMoreOpen; render(); });
+  if(byIdEl('rnd-more-bg')) byIdEl('rnd-more-bg').addEventListener('click', ()=>{ state._rndMoreOpen = false; render(); });
   if(byIdEl('btn-rnd-m-dots')) byIdEl('btn-rnd-m-dots').addEventListener('click', ()=>{ state._rndMenuOpen = !state._rndMenuOpen; render(); });
   if(byIdEl('rnd-m-bg')) byIdEl('rnd-m-bg').addEventListener('click', ()=>{ state._rndMenuOpen = false; render(); });
   if(byIdEl('rnd-m-search')) byIdEl('rnd-m-search').addEventListener('input', e=>{ state._rndMq = e.target.value; rndApplyPhoneSearch(); });

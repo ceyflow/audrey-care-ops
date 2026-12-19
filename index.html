@@ -2059,8 +2059,9 @@ html{ visibility:hidden; background:#F3F6FD; }
   /* PHONE product window = the approved "B + Add an update" design, full screen (2026-12-19). Sizes are copied from the approved preview. The PC window keeps its old look. */
   .rnd-stepper{display:none;}
   @media (max-width:760px){
-    .drawer.rnd-d{background:#F2F2F7 !important;position:fixed;inset:0;width:100%;max-width:none;height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow-x:hidden;padding:env(safe-area-inset-top) 0 0 !important;animation:none;}
+    .drawer.rnd-d{background:#F2F2F7 !important;position:fixed;inset:0;width:100%;max-width:none;height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow:hidden !important;padding:env(safe-area-inset-top) 0 0 !important;animation:none;}
     .drawer.rnd-d>*{flex:none;}
+    .drawer.rnd-d>.rnd-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
     .rnd-d .rnd-top{position:relative;display:flex;align-items:center;justify-content:space-between;padding:4px 12px;height:44px;}
     .rnd-d .rnd-back{display:flex;align-items:center;color:var(--accent);font-size:16px;font-weight:400;background:none;border:0;padding:0;}
     .rnd-d .rnd-more-btn{color:var(--accent);background:none;border:0;padding:0 2px;display:flex;align-items:center;}
@@ -2092,7 +2093,7 @@ html{ visibility:hidden; background:#F3F6FD; }
     .rnd-d form#form-rnd-edit .field input[type=date]{-webkit-appearance:none;}
     .rnd-d form#form-rnd-edit .field input[type=date]::-webkit-calendar-picker-indicator{display:none;}
     .rnd-d form#form-rnd-edit .field .hint{flex-basis:100%;text-align:right;padding-bottom:8px;}
-    .rnd-logs{padding:0 16px 150px;}
+    .rnd-logs{padding:0 16px 8px;}
     .rnd-li{display:flex;gap:10px;}
     .rnd-lc{display:flex;flex-direction:column;align-items:center;}
     .rnd-lc .d{width:10px;height:10px;border-radius:50%;background:var(--accent);margin-top:6px;flex:none;}
@@ -2100,7 +2101,7 @@ html{ visibility:hidden; background:#F3F6FD; }
     .rnd-lb{flex:1;min-width:0;background:#fff;border-radius:14px;padding:10px 13px;margin-bottom:9px;box-shadow:0 2px 8px rgba(12,28,56,.06);}
     .rnd-lb .tx{font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;}
     .rnd-lb .mt{font-size:12px;color:#6E6E73;margin-top:4px;}
-    .rnd-pin{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(255,255,255,.96);border-top:1px solid #E6E6EC;padding:10px 14px calc(26px + env(safe-area-inset-bottom) - 20px);}
+    .rnd-pin{position:relative;flex:none;z-index:5;background:rgba(255,255,255,.96);border-top:1px solid #E6E6EC;padding:10px 14px calc(26px + env(safe-area-inset-bottom) - 20px);}
     .rnd-upd{display:flex;gap:8px;align-items:flex-end;margin:0 0 9px;}
     .rnd-upd textarea{flex:1;min-height:0;max-height:120px;border-radius:20px;padding:10px 15px;font-size:15px;line-height:1.35;resize:none;background:#fff;border:1px solid #DADCE6;box-shadow:none;}
     .rnd-upd textarea:focus{border:2px solid var(--accent);padding:9px 14px;outline:0;}
@@ -34310,8 +34311,8 @@ function renderRndDrawer(id){
       </div>` : ''}
     </form>
 
-    ${ph ? `<div class="rnd-sec"><span>Log · ${log.length}</span>${log.length>1?'<span class="nf">newest first</span>':''}</div>
-    <div class="rnd-logs">${log.length===0?'<div class="hint" style="padding:0 4px;">No log entries yet.</div>':log.slice().reverse().map((l,i,arr)=>`<div class="rnd-li"><div class="rnd-lc"><i class="d"></i>${i<arr.length-1?'<i class="ln"></i>':''}</div><div class="rnd-lb"><div class="tx">${escBody(l.text)}</div><div class="mt">${rndLogStamp(l.at)} · ${esc(l.by)}</div></div></div>`).join('')}</div>` : `
+    ${ph ? `<div class="rnd-scroll"><div class="rnd-sec"><span>Log · ${log.length}</span>${log.length>1?'<span class="nf">newest first</span>':''}</div>
+    <div class="rnd-logs">${log.length===0?'<div class="hint" style="padding:0 4px;">No log entries yet.</div>':log.slice().reverse().map((l,i,arr)=>`<div class="rnd-li"><div class="rnd-lc"><i class="d"></i>${i<arr.length-1?'<i class="ln"></i>':''}</div><div class="rnd-lb"><div class="tx">${escBody(l.text)}</div><div class="mt">${rndLogStamp(l.at)} · ${esc(l.by)}</div></div></div>`).join('')}</div></div>` : `
     <div class="field" style="margin-top:10px;">
       <label>Log</label>
       ${(!ro && !ph) ? `

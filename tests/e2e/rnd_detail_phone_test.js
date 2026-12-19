@@ -22,6 +22,11 @@ check('phone: no sideways overflow',await pg.evaluate(()=>{const d=document.quer
 check('phone: pinned bar with update box, Move on and Save',await q('.rnd-pin #form-rnd-log')&&await q('.rnd-pin #btn-advance-rnd')&&await q('.rnd-pin button[form="form-rnd-edit"]'));
 check('phone: pinned bar is inside the screen',await pg.evaluate(()=>{const r=document.querySelector('.rnd-pin').getBoundingClientRect();return r.bottom<=innerHeight+1&&r.top>300}));
 check('phone: only ONE log form and no duplicate ids',await pg.evaluate(()=>document.querySelectorAll('#form-rnd-log').length===1&&document.querySelectorAll('#btn-advance-rnd').length===1));
+await pg.evaluate(()=>{byId(state.rndProjects,'P7').log=Array.from({length:14},(_,i)=>({text:'Update number '+i+' with some longer text so it wraps over lines on a phone screen',at:new Date().toISOString(),by:'S'}));closeModal();openModal('rnd:P7')});await pg.waitForTimeout(500);
+check('phone: the whole window does not scroll, only the log list does',await pg.evaluate(()=>{const d=document.querySelector('.drawer'),l=document.querySelector('.rnd-scroll');return d.scrollHeight<=d.clientHeight+1&&l.scrollHeight>l.clientHeight+50&&getComputedStyle(l).overflowY==='auto'}));
+check('phone: the pinned bar ends at the very bottom of the screen',await pg.evaluate(()=>Math.abs(document.querySelector('.rnd-pin').getBoundingClientRect().bottom-innerHeight)<2));
+await pg.evaluate(()=>{document.querySelector('.rnd-scroll').scrollTop=9999});await pg.waitForTimeout(150);
+check('phone: the log list scrolls to its end while header and bar stay',await pg.evaluate(()=>{const l=document.querySelector('.rnd-scroll');return l.scrollTop>50&&document.querySelector('.rnd-stepper').getBoundingClientRect().top>0}));
 await pg.fill('#form-rnd-log textarea','Viscosity too low');await pg.click('.rnd-upd-send');await pg.waitForTimeout(500);
 check('phone: the update box adds a log entry',await pg.evaluate(()=>byId(state.rndProjects,'P7').log.some(l=>l.text==='Viscosity too low')));
 check('phone: rows are editable and Save keeps the change',await (async()=>{await pg.fill('input[name="name"]','Gel Review 2');await pg.evaluate(()=>document.querySelector('.rnd-pin button[form="form-rnd-edit"]').click());await pg.waitForTimeout(500);return pg.evaluate(()=>byId(state.rndProjects,'P7').name==='Gel Review 2')})());
